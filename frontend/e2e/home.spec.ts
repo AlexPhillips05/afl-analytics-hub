@@ -66,3 +66,20 @@ test("colour mode: forcing dark survives a reload", async ({ page }) => {
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
 });
+
+for (const [label, path, title] of [
+  ["Ladder", "/ladder", "Projected ladder"],
+  ["Brownlow", "/brownlow", "Brownlow predictor"],
+  ["Fantasy", "/fantasy", "Fantasy scores"],
+]) {
+  test(`${label} is in the menu and shows a coming soon page`, async ({ page }) => {
+    await page.goto("/about");
+
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: label }).click();
+
+    await expect(page).toHaveURL(path);
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(page.getByText("Coming soon", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
+  });
+}
