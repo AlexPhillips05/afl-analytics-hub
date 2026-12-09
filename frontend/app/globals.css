@@ -1,26 +1,143 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/*
+ * Design tokens (see DESIGN.md). Each colour is light-dark(light, dark): the page follows the device's colour
+ * scheme, and .light / .dark force one (the style guide shows both side by side). Components use these tokens
+ * (bg-ground, text-ink, bg-marker ...), never raw hex, except club colours from lib/teams.ts.
+ */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:not(:where(.light, .light *)) {
+      @slot;
+    }
+  }
+  &:where(.dark, .dark *) {
+    @slot;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+:root {
+  color-scheme: light dark;
+}
+.light {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+}
+
+/* Declared on .light and .dark too, so each forced-mode wrapper resolves light-dark() to its own values. */
+:root,
+.light,
+.dark {
+  /* Chalk ground, ink type, hairline rules */
+  --ground: light-dark(#f2f2ee, #121210);
+  --surface: light-dark(#fbfbf8, #1b1b18);
+  --ink: light-dark(#141414, #ecece6);
+  --muted: light-dark(#55554f, #a5a59d);
+  --rule: light-dark(#d6d6cf, #2e2e2a);
+  --rule-strong: light-dark(#141414, #ecece6);
+
+  /* The ink band: header and season record */
+  --band: light-dark(#141414, #262622);
+  --band-ink: #f2f2ee;
+  --band-muted: #a8a8a0;
+  --band-rule: light-dark(#34342f, #3d3d38);
+
+  /* The model's voice: tip, correct result, record ticks. Nothing else is fluoro. */
+  --marker: #e4ff3a;
+  --marker-ink: #141414;
+
+  /* Club colour fields get a faint edge in dark mode so navy and black clubs stay visible */
+  --field-edge: light-dark(transparent, rgb(255 255 255 / 0.18));
+  --focus: light-dark(#141414, #e4ff3a);
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-band: var(--band);
+  --color-band-ink: var(--band-ink);
+  --color-band-muted: var(--band-muted);
+  --color-band-rule: var(--band-rule);
+  --color-marker: var(--marker);
+  --color-marker-ink: var(--marker-ink);
+  --color-focus: var(--focus);
+
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* Archivo's width axis: the condensed jumper-number voice for codes, numerals and titles. */
+@utility cond {
+  font-variation-settings: "wdth" 62;
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+@layer base {
+  * {
+    border-color: var(--rule);
+  }
+  html {
+    @apply font-sans;
+    scrollbar-color: var(--muted) var(--ground);
+  }
+  body {
+    /* Every number lines up in columns (scores, percentages, margins). */
+    @apply bg-ground text-ink tabular-nums antialiased;
+    caret-color: var(--ink);
+  }
+  ::selection {
+    background: var(--marker);
+    color: var(--marker-ink);
+  }
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1.5px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .on-band :focus-visible {
+    outline-color: var(--marker);
+  }
+}
+
+/* The seam: each game's home field slides out from the 50% axis to its win chance, once, on arrival. */
+@keyframes seam-in {
+  from {
+    width: 50%;
+  }
+}
+.seam-field {
+  animation: seam-in 520ms var(--ease-out-quart) both;
+  animation-delay: calc(var(--row, 0) * 28ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .seam-field {
+    animation: none;
+  }
+}
+
+/* Loading rows breathe; content is never hidden behind this. */
+@keyframes breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+.breathe {
+  animation: breathe 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .breathe {
+    animation: none;
+  }
 }

@@ -1,65 +1,119 @@
-import Image from "next/image";
+import Link from "next/link";
 
-export default function Home() {
+import { GameRow } from "@/components/game-row";
+import { Notice } from "@/components/notice";
+import { RecordBar } from "@/components/record-bar";
+import { RoundPicker } from "@/components/round-picker";
+import { ApiError, getAccuracy, getRounds, getSeasons, getTips, type Accuracy, type Source } from "@/lib/api";
+import { firstWithGames, parseTipsQuery, roundStatus, sourceFor } from "@/lib/home";
+import { roundMark } from "@/lib/working";
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+async function accuracyOrNull(season: number | undefined, source: Source): Promise<Accuracy | null> {
+  try {
+    return await getAccuracy({ season, source });
+  } catch {
+    return null;
+  }
+}
+
+export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
+  const query = parseTipsQuery(await searchParams);
+
+  let seasons, tips;
+  try {
+    seasons = await getSeasons();
+    tips = await getTips({ ...query, source: sourceFor(seasons, query.season) });
+  } catch (error) {
+    const missing = error instanceof ApiError && error.status === 404;
+    return (
+      <Page>
+        <Notice title={missing ? "No tips for that round" : "Tips are unavailable right now"}>
+          {missing ? (
+            <>
+              That round has no tips yet, or doesn&apos;t exist.{" "}
+              <Link href="/" className="font-semibold text-ink underline">
+                Go to this round&apos;s tips
+              </Link>
+              .
+            </>
+          ) : (
+            "The tips service isn't responding. Try again in a few minutes."
+          )}
+        </Notice>
+      </Page>
+    );
+  }
+
+  const [rounds, seasonAccuracy, latestBacktest] = await Promise.all([
+    getRounds({ season: tips.season, source: tips.source }).catch(() => []),
+    accuracyOrNull(tips.season, tips.source),
+    accuracyOrNull(undefined, "backtest"),
+  ]);
+  // This season's record once games are played; before that (e.g. pre-season), the latest backtest season.
+  const accuracy = firstWithGames(seasonAccuracy, latestBacktest);
+  const status = roundStatus(tips.games);
+  const backtest = tips.source === "backtest";
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <>
+      {accuracy ? <RecordBar accuracy={accuracy} /> : null}
+      <Page>
+        <section aria-labelledby="round-heading">
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-5 pb-5 sm:items-end sm:gap-x-6">
+            <p aria-hidden="true" className="cond text-[4rem] leading-[0.78] tracking-[-0.01em] sm:text-[6rem]">
+              {roundMark(tips.round_name)}
+            </p>
+            <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-none">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <h1 id="round-heading" className="cond text-[1.75rem] leading-none sm:text-[2rem]">
+                  {tips.round_name}, {tips.season}
+                </h1>
+                <span className="cond px-1.5 py-0.5 text-xs tracking-wider ring-[1.5px] ring-ink ring-inset">{status}</span>
+                {backtest ? (
+                  <span className="cond bg-ink px-1.5 py-0.5 text-xs tracking-wider text-ground">Backtest</span>
+                ) : null}
+              </div>
+              <p className="max-w-[60ch] text-sm leading-6 text-muted">
+                {tips.games.length} {tips.games.length === 1 ? "game" : "games"} ·{" "}
+                {backtest
+                  ? "the tips the model would have made, without having seen this season"
+                  : "tips update until first bounce, then lock for good"}
+              </p>
+            </div>
+            <div className="w-full sm:ml-auto sm:w-auto">
+              <RoundPicker seasons={seasons} rounds={rounds} season={tips.season} round={tips.round_number} />
+            </div>
+          </div>
+
+          <div className="relative border-b md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:left-[calc(12.5rem+(100%-35.5rem)/2)] md:before:border-l-2 md:before:border-dashed md:before:border-rule">
+            <div
+              aria-hidden="true"
+              className="hidden grid-cols-[11.5rem_minmax(0,1fr)_22rem] gap-x-4 pb-2 text-xs font-semibold tracking-wide text-muted uppercase md:grid"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+              <span>When · where</span>
+              <span className="grid grid-cols-3">
+                <span>Home</span>
+                <span className="text-center whitespace-nowrap">Win chance · 50%</span>
+                <span className="text-right">Away</span>
+              </span>
+              <span className="pl-2">Tip · margin</span>
+            </div>
+            {tips.games.map((game, i) => (
+              <GameRow key={game.fixture_id} game={game} row={i} />
+            ))}
+          </div>
+        </section>
+      </Page>
+    </>
+  );
+}
+
+function Page({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="mx-auto flex w-full max-w-[90rem] flex-col gap-8 px-4 pt-6 pb-16 sm:px-8 sm:pt-7 lg:px-12">
+      {children}
+    </main>
   );
 }

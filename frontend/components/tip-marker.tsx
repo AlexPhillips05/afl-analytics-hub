@@ -1,0 +1,81 @@
+import { CrossIcon, EqualsIcon, LockIcon, TickIcon } from "@/components/icons";
+import type { Game } from "@/lib/api";
+import { percent, signedBits, tipMarginText } from "@/lib/format";
+import { team } from "@/lib/teams";
+
+/** Who was tipped, at what chance, and how it came out. */
+export function tipOf(game: Game) {
+  const tipIsHome = game.tip === game.home_team;
+  const tipped = team(game.tip);
+  const chance = tipIsHome ? game.home_win_prob : 1 - game.home_win_prob;
+  const outcome = !game.result
+    ? "pending"
+    : game.result.home_margin === 0
+      ? "draw"
+      : game.result.tip_correct
+        ? "correct"
+        : "wrong";
+  return { tipIsHome, tipped, chance, outcome } as const;
+}
+
+const OUTCOME_LABEL = { pending: "Tip", correct: "Correct tip", wrong: "Wrong tip", draw: "Draw, counted as correct. Tip" };
+
+/**
+ * The model's voice: a fluoro marker with the tipped club's code and win chance. A correct tip keeps the fluoro and
+ * gains a tick; a wrong one loses it, outlined and struck through. Never red or green: club colours own those.
+ */
+export function TipMarker({ game }: { game: Game }) {
+  const { tipped, chance, outcome } = tipOf(game);
+  const wrong = outcome === "wrong";
+  const Icon = outcome === "correct" ? TickIcon : outcome === "wrong" ? CrossIcon : outcome === "draw" ? EqualsIcon : null;
+  return (
+    <p
+      className={`cond inline-flex h-9 shrink-0 items-center gap-1.5 px-2 text-[1.625rem] leading-none whitespace-nowrap ${
+        wrong ? "text-ink ring-[1.5px] ring-ink ring-inset" : "bg-marker text-marker-ink"
+      }`}
+    >
+      <span className="sr-only">
+        {OUTCOME_LABEL[outcome]}: {tipped.name}, {percent(chance)} chance.
+      </span>
+      {Icon ? <Icon className="size-4" /> : null}
+      <span aria-hidden="true" className={wrong ? "line-through decoration-[1.5px]" : undefined}>
+        {tipped.code} {percent(chance)}
+      </span>
+    </p>
+  );
+}
+
+/** The line under the marker: the margin before the game, the result after it. */
+export function TipDetail({ game }: { game: Game }) {
+  const { tipIsHome } = tipOf(game);
+  const { result } = game;
+  if (result) {
+    const home = team(game.home_team);
+    const away = team(game.away_team);
+    const { home_score: h, away_score: a } = result;
+    const score = h === a ? `Drawn ${h}–${a}` : h > a ? `${home.code} won ${h}–${a}` : `${away.code} won ${a}–${h}`;
+    return (
+      <div className="flex min-w-0 flex-col text-[0.8125rem] leading-5 whitespace-nowrap">
+        <span className="font-semibold">{score}</span>
+        <span className="text-muted">
+          out by {Math.round(result.margin_error)} · {signedBits(result.bits)} bits
+        </span>
+      </div>
+    );
+  }
+  const margin = tipMarginText(game.pred_home_margin, tipIsHome);
+  return (
+    <p className="flex items-center gap-1.5 text-[0.8125rem] leading-5 whitespace-nowrap text-muted">
+      {game.locked ? (
+        <>
+          <LockIcon className="size-3.5" />
+          <span>
+            Locked{" "}<span className="sr-only">at first bounce{" "}</span>· {margin}
+          </span>
+        </>
+      ) : (
+        <span className="font-semibold text-ink">{margin}</span>
+      )}
+    </p>
+  );
+}
