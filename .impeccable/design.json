@@ -1,0 +1,479 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T07:08:46+00:00",
+  "title": "Design System: AFL Analytics Hub",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Chalk",
+        "canonical": "oklch(96.0% 0.005 106)",
+        "light": "#f2f2ee",
+        "tonalRamp": [
+          "#0b0b09",
+          "#272724",
+          "#454542",
+          "#666663",
+          "#898986",
+          "#aeaeaa",
+          "#d1d1cd",
+          "#efefeb"
+        ],
+        "dark": "#121210"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Scoresheet Paper",
+        "canonical": "oklch(98.7% 0.004 106)",
+        "light": "#fbfbf8",
+        "tonalRamp": [
+          "#0b0b09",
+          "#272724",
+          "#454543",
+          "#666664",
+          "#898987",
+          "#aeaeab",
+          "#d1d1ce",
+          "#efefec"
+        ],
+        "dark": "#1b1b18"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(19.1% 0.000 90)",
+        "light": "#141414",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ],
+        "dark": "#ecece6"
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "oklch(44.8% 0.010 107)",
+        "light": "#55554f",
+        "tonalRamp": [
+          "#0c0b07",
+          "#272721",
+          "#454540",
+          "#666660",
+          "#8a8a83",
+          "#aeaea8",
+          "#d1d1ca",
+          "#efefe8"
+        ],
+        "dark": "#a5a59d"
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(87.4% 0.009 107)",
+        "light": "#d6d6cf",
+        "tonalRamp": [
+          "#0c0b07",
+          "#272722",
+          "#454540",
+          "#666660",
+          "#8a8a83",
+          "#aeaea8",
+          "#d1d1ca",
+          "#efefe8"
+        ],
+        "dark": "#2e2e2a"
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Strong Rule",
+        "canonical": "oklch(19.1% 0.000 90)",
+        "light": "#141414",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ],
+        "dark": "#ecece6"
+      },
+      "band": {
+        "role": "neutral",
+        "displayName": "Ink Band",
+        "canonical": "oklch(19.1% 0.000 90)",
+        "light": "#141414",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ],
+        "dark": "#262622"
+      },
+      "band-ink": {
+        "role": "neutral",
+        "displayName": "Band Chalk",
+        "canonical": "oklch(96.0% 0.005 106)",
+        "light": "#f2f2ee",
+        "tonalRamp": [
+          "#0b0b09",
+          "#272724",
+          "#454542",
+          "#666663",
+          "#898986",
+          "#aeaeaa",
+          "#d1d1cd",
+          "#efefeb"
+        ]
+      },
+      "band-muted": {
+        "role": "neutral",
+        "displayName": "Band Graphite",
+        "canonical": "oklch(72.9% 0.011 107)",
+        "light": "#a8a8a0",
+        "tonalRamp": [
+          "#0b0b09",
+          "#272723",
+          "#454540",
+          "#676760",
+          "#8a8a83",
+          "#aeaea9",
+          "#d1d1cd",
+          "#efefeb"
+        ]
+      },
+      "band-rule": {
+        "role": "neutral",
+        "displayName": "Band Rule",
+        "canonical": "oklch(32.3% 0.009 107)",
+        "light": "#34342f",
+        "tonalRamp": [
+          "#0b0b07",
+          "#272722",
+          "#454540",
+          "#666661",
+          "#898a84",
+          "#aeaea8",
+          "#d1d1cb",
+          "#efefe8"
+        ],
+        "dark": "#3d3d38"
+      },
+      "marker": {
+        "role": "primary",
+        "displayName": "Fluoro Marker",
+        "canonical": "oklch(94.9% 0.205 118)",
+        "light": "#e4ff3a",
+        "tonalRamp": [
+          "#0a0d00",
+          "#242a00",
+          "#424b04",
+          "#616e03",
+          "#839312",
+          "#a7ba41",
+          "#cbdb84",
+          "#e9f7b5"
+        ]
+      },
+      "marker-ink": {
+        "role": "primary",
+        "displayName": "Marker Ink",
+        "canonical": "oklch(19.1% 0.000 90)",
+        "light": "#141414",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "focus": {
+        "role": "neutral",
+        "displayName": "Focus Ring",
+        "canonical": "oklch(19.1% 0.000 90)",
+        "light": "#141414",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ],
+        "dark": "#e4ff3a"
+      },
+      "field-edge": {
+        "role": "neutral",
+        "displayName": "Field Edge",
+        "canonical": "light-dark(transparent, rgb(255 255 255 / 0.18))",
+        "light": "transparent",
+        "dark": "rgb(255 255 255 / 0.18)",
+        "purpose": "Inset 1px edge on club fields and swatches, dark mode only."
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Round Mark",
+        "purpose": "The round mark beside the round heading; 64px on phones. One per page."
+      },
+      "headline": {
+        "displayName": "Page Title",
+        "purpose": "Page titles (About, style guide); 44px on phones."
+      },
+      "title": {
+        "displayName": "Round Heading",
+        "purpose": "The round heading; 28px on phones."
+      },
+      "code": {
+        "displayName": "Jumper Code",
+        "purpose": "Club codes on fields, the tip marker, About section headings, club swatches."
+      },
+      "title-small": {
+        "displayName": "Stack Title",
+        "purpose": "Club names atop Working stacks, the gap figure, style guide headings."
+      },
+      "body-reading": {
+        "displayName": "Reading",
+        "purpose": "About prose, max 68ch."
+      },
+      "body": {
+        "displayName": "UI Body",
+        "purpose": "Navigation, selects, Working panel, notices, sublines. The UI floor."
+      },
+      "meta": {
+        "displayName": "Row Meta",
+        "purpose": "A game row's time and venue and the line under the tip marker. Caption step."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Select labels, record stat labels, footer, column labels (uppercase). The caption floor."
+      }
+    },
+    "shadows": [
+      {
+        "name": "field-edge",
+        "value": "inset 0 0 0 1px var(--field-edge)",
+        "purpose": "Club fields and swatches only; transparent in light mode, white at 18% in dark mode. Not elevation."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-quart",
+        "value": "cubic-bezier(0.25, 1, 0.5, 1)",
+        "purpose": "The seam arrival and the Working reveal."
+      },
+      {
+        "name": "seam-in",
+        "value": "520ms ease-out-quart, delay row x 28ms",
+        "purpose": "Each home field slides from the 50% axis to its probability, once on load. Off under reduced motion."
+      },
+      {
+        "name": "working-reveal",
+        "value": "grid-template-rows 0fr to 1fr, 300ms ease-out-quart",
+        "purpose": "Opening a row's Working panel. Instant under reduced motion."
+      },
+      {
+        "name": "chevron-turn",
+        "value": "transform 200ms",
+        "purpose": "The Working chevron turning 180 degrees."
+      },
+      {
+        "name": "state-colour",
+        "value": "color / background-color 150ms",
+        "purpose": "Hover on nav, selects and the Working toggle."
+      },
+      {
+        "name": "breathe",
+        "value": "opacity 1 to 0.55, 1.6s ease-in-out infinite, rows staggered 60ms",
+        "purpose": "Loading skeleton rows only. Off under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "field-name",
+        "value": "8.5rem (container)",
+        "purpose": "A club field shows its short name from this width."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Team Fields",
+      "kind": "custom",
+      "refersTo": "team-field",
+      "description": "The signature: home and away club colour fields meeting at the fluoro seam at the win probability, over the shared dashed 50% axis.",
+      "html": "<div class=\"ds-fields\" role=\"img\" aria-label=\"Sydney Swans 62%, Geelong Cats 38%\"><span class=\"ds-field ds-field-home\" style=\"width:62%;background:#D3231A;color:#ffffff\"><span class=\"ds-field-code\">SYD</span><span class=\"ds-field-name\">Sydney</span><span class=\"ds-seam\"></span></span><span class=\"ds-field ds-field-away\" style=\"background:#1C3C63;color:#ffffff\"><span class=\"ds-field-name\">Geelong</span><span class=\"ds-field-code\">GEE</span></span><span class=\"ds-axis\"></span></div>",
+      "css": ".ds-fields { position: relative; display: flex; height: 44px; width: 100%; } .ds-field { display: flex; align-items: center; gap: 8px; padding: 0 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--field-edge, transparent); } .ds-field-home { position: relative; z-index: 1; animation: ds-seam-in 520ms cubic-bezier(0.25, 1, 0.5, 1) both; } .ds-field-away { flex: 1; justify-content: flex-end; } .ds-field-code { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; font-size: 1.625rem; line-height: 1; } .ds-field-name { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 600; white-space: nowrap; } .ds-seam { position: absolute; top: -4px; bottom: -4px; right: -3px; width: 6px; z-index: 2; background: var(--marker, #e4ff3a); box-shadow: 0 0 0 1.5px var(--ink, #141414); } .ds-axis { position: absolute; top: 0; bottom: 0; left: 50%; z-index: 1; border-left: 2px dashed rgb(255 255 255 / 0.7); mix-blend-mode: difference; pointer-events: none; } @keyframes ds-seam-in { from { width: 50%; } } @media (prefers-reduced-motion: reduce) { .ds-field-home { animation: none; } }"
+    },
+    {
+      "name": "Tip Marker",
+      "kind": "custom",
+      "refersTo": "tip-marker",
+      "description": "The model's voice: the tipped club's code and win chance on fluoro; a correct tip gains a tick.",
+      "html": "<p class=\"ds-tip\"><span class=\"ds-tip-icon\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\" aria-hidden=\"true\"><path d=\"M3 8.5 6.5 12 13 4.5\"/></svg></span>SYD 62%</p>",
+      "css": ".ds-tip { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px; margin: 0; font-size: 1.625rem; line-height: 1; white-space: nowrap; background: var(--marker, #e4ff3a); color: var(--marker-ink, #141414); border-radius: 0; } .ds-tip-icon { display: inline-flex; }"
+    },
+    {
+      "name": "Tip Marker, wrong",
+      "kind": "custom",
+      "refersTo": "tip-marker-wrong",
+      "description": "A tip that missed: hollow ink outline, struck through, with a cross. Never red.",
+      "html": "<p class=\"ds-tip-wrong\"><span class=\"ds-tip-icon\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\" aria-hidden=\"true\"><path d=\"M4 4l8 8M12 4l-8 8\"/></svg></span><span class=\"ds-tip-strike\">GEE 54%</span></p>",
+      "css": ".ds-tip-wrong { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px; margin: 0; font-size: 1.625rem; line-height: 1; white-space: nowrap; background: transparent; color: var(--ink, #141414); box-shadow: inset 0 0 0 1.5px var(--ink, #141414); border-radius: 0; } .ds-tip-icon { display: inline-flex; } .ds-tip-strike { text-decoration: line-through; text-decoration-thickness: 1.5px; }"
+    },
+    {
+      "name": "Working Disclosure",
+      "kind": "button",
+      "refersTo": "working-disclosure",
+      "description": "A game row's only button: a text toggle that opens the working, chevron turning when open.",
+      "html": "<button type=\"button\" class=\"ds-working\" aria-expanded=\"false\">Working <span class=\"ds-working-chev\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\" aria-hidden=\"true\"><path d=\"M4 6l4 4 4-4\"/></svg></span></button>",
+      "css": ".ds-working { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 4px; font-size: 0.8125rem; font-weight: 600; color: var(--muted, #55554f); background: none; border: 0; border-radius: 0; cursor: pointer; transition: color 150ms; } .ds-working:hover, .ds-working[aria-expanded=\"true\"] { color: var(--ink, #141414); } .ds-working:focus-visible { outline: 2px solid var(--focus, #141414); outline-offset: 2px; } .ds-working-chev { display: inline-flex; transition: transform 200ms; } .ds-working[aria-expanded=\"true\"] .ds-working-chev { transform: rotate(180deg); }"
+    },
+    {
+      "name": "Round Select",
+      "kind": "input",
+      "refersTo": "select",
+      "description": "Native select with a drawn chevron and a label above; square, 1.5px ink border.",
+      "html": "<label class=\"ds-select-label\">Round<span class=\"ds-select-wrap\"><select class=\"ds-select\"><option>Round 1</option><option>Round 2</option></select><span class=\"ds-select-chev\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\" aria-hidden=\"true\"><path d=\"M4 6l4 4 4-4\"/></svg></span></span></label>",
+      "css": ".ds-select-label { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; font-weight: 600; color: var(--muted, #55554f); width: 15rem; } .ds-select-wrap { position: relative; } .ds-select { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; width: 100%; height: 40px; padding: 0 36px 0 12px; appearance: none; font-size: 0.875rem; font-weight: 600; color: var(--ink, #141414); background: var(--surface, #fbfbf8); border: 1.5px solid var(--ink, #141414); border-radius: 0; transition: background-color 150ms; } .ds-select:hover { background: var(--ground, #f2f2ee); } .ds-select:focus-visible { outline: 2px solid var(--focus, #141414); outline-offset: 2px; } .ds-select-chev { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: inline-flex; color: var(--ink, #141414); pointer-events: none; }"
+    },
+    {
+      "name": "Site Header",
+      "kind": "nav",
+      "refersTo": "site-header",
+      "description": "The ink band: condensed wordmark and Tips/About, active item underlined 3px.",
+      "html": "<header class=\"ds-header\"><a class=\"ds-wordmark\" href=\"#\">Footy Model</a><nav aria-label=\"Main\"><a class=\"ds-nav ds-nav-active\" href=\"#\" aria-current=\"page\">Tips</a><a class=\"ds-nav\" href=\"#\">About</a></nav></header>",
+      "css": ".ds-header { display: flex; align-items: center; gap: 32px; height: 56px; padding: 0 48px; background: var(--band, #141414); color: var(--band-ink, #f2f2ee); } .ds-header nav { display: flex; gap: 24px; } .ds-wordmark { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; font-size: 1.375rem; line-height: 1; letter-spacing: 0.025em; color: inherit; text-decoration: none; } .ds-nav { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; display: inline-block; padding: 18px 0 15px; font-size: 0.875rem; font-weight: 600; color: var(--band-muted, #a8a8a0); text-decoration: none; border-bottom: 3px solid transparent; transition: color 150ms; } .ds-nav:hover { color: var(--band-ink, #f2f2ee); } .ds-nav-active { color: var(--band-ink, #f2f2ee); border-bottom-color: var(--band-ink, #f2f2ee); } .ds-header a:focus-visible { outline: 2px solid var(--marker, #e4ff3a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Record Bar",
+      "kind": "custom",
+      "refersTo": "record-bar",
+      "description": "The season record on the ink band with its round-by-round fluoro proof strip.",
+      "html": "<section class=\"ds-record\"><h2 class=\"ds-record-label\">2026 season · backtest</h2><dl class=\"ds-record-stats\"><div><dd>157/218</dd><dt>tips</dt></div><div><dd>72.0%</dd><dt>correct</dt></div><div><dd>25.8</dd><dt>MAE, pts</dt></div><div><dd>0.216</dd><dt>bits per game</dt></div></dl><div class=\"ds-strip\" role=\"img\" aria-label=\"Tips correct by round\"><span><i style=\"height:67%\"></i></span><span><i style=\"height:78%\"></i></span><span><i style=\"height:56%\"></i></span><span><i style=\"height:89%\"></i></span><span><i style=\"height:67%\"></i></span><span><i style=\"height:44%\"></i></span><span><i style=\"height:78%\"></i></span><span><i style=\"height:100%\"></i></span></div><a class=\"ds-record-link\" href=\"#\">How we measure <svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\" aria-hidden=\"true\"><path d=\"M2.5 8h10M9 4.5 12.5 8 9 11.5\"/></svg></a></section>",
+      "css": ".ds-record { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; padding: 12px 48px; background: var(--band, #141414); color: var(--band-ink, #f2f2ee); border-top: 1px solid var(--band-rule, #34342f); } .ds-record-label { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; margin: 0; font-size: 0.875rem; letter-spacing: 0.025em; color: var(--band-muted, #a8a8a0); } .ds-record-stats { display: flex; gap: 28px; margin: 0; } .ds-record-stats div { display: flex; align-items: baseline; gap: 6px; } .ds-record-stats dd { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; order: -1; margin: 0; font-size: 1.5rem; line-height: 1; } .ds-record-stats dt { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; color: var(--band-muted, #a8a8a0); } .ds-strip { display: flex; align-items: flex-end; gap: 3px; height: 28px; } .ds-strip span { display: flex; flex-direction: column; justify-content: flex-end; width: 5px; height: 100%; background: var(--band-rule, #34342f); } .ds-strip i { display: block; background: var(--marker, #e4ff3a); } .ds-record-link { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 0.875rem; font-weight: 600; color: var(--band-ink, #f2f2ee); text-decoration: none; text-underline-offset: 4px; } .ds-record-link:hover { text-decoration: underline; } .ds-record-link:focus-visible { outline: 2px solid var(--marker, #e4ff3a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Status and Backtest Chips",
+      "kind": "chip",
+      "refersTo": "status-chip",
+      "description": "Round status (outlined) and the Backtest label (filled ink); square, condensed, 12px.",
+      "html": "<span class=\"ds-chip\">Upcoming</span> <span class=\"ds-chip ds-chip-backtest\">Backtest</span>",
+      "css": ".ds-chip { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; display: inline-block; padding: 2px 6px; font-size: 0.75rem; letter-spacing: 0.05em; color: var(--ink, #141414); box-shadow: inset 0 0 0 1.5px var(--ink, #141414); border-radius: 0; } .ds-chip-backtest { background: var(--ink, #141414); color: var(--ground, #f2f2ee); box-shadow: none; }"
+    },
+    {
+      "name": "Notice",
+      "kind": "card",
+      "refersTo": "notice",
+      "description": "Empty and error states: a ruled block under a 3px ink rule, never a floating card.",
+      "html": "<div class=\"ds-notice\" role=\"status\"><h2 class=\"ds-notice-title\">No tips for that round</h2><p class=\"ds-notice-body\">That round has no tips yet, or doesn&#39;t exist. <a href=\"#\">Go to this round&#39;s tips</a>.</p></div>",
+      "css": ".ds-notice { max-width: 672px; padding-top: 16px; border-top: 3px solid var(--ink, #141414); } .ds-notice-title { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; margin: 0; font-size: 1.5rem; line-height: 1.25; color: var(--ink, #141414); } .ds-notice-body { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; margin: 8px 0 0; font-size: 0.875rem; line-height: 1.5rem; color: var(--muted, #55554f); } .ds-notice-body a { font-weight: 600; color: var(--ink, #141414); text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1.5px; } .ds-notice-body a:focus-visible { outline: 2px solid var(--focus, #141414); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Guernsey",
+    "overview": "Club colour is the material. Every game is two full-bleed club colour fields, home from the left and away from the right, meeting at a fluoro seam placed at the model's win probability. Every seam in a round sits on one shared dashed 50% axis, so a round's confidence reads as a single stepped shape before any number is read. Around that, the page is a scoresheet: a chalk ground, an ink band carrying the wordmark and the season record, hairline rules between rows, and condensed black caps for codes and numerals, like the number on a jumper.\n\nThe system is dense and flat. There are no cards, no rounded corners and no drop shadows; separation comes from rules, the ink band and the club fields themselves. One colour belongs to the model: a fluoro marker that appears only where the model speaks (its tip, a tip that came in, the record's round-by-round proof). Everything else is ink on chalk, so the fluoro is never confused with decoration and club colours are never confused with outcomes.\n\nThe page follows the device's light or dark setting. Dark mode is the same world at night: a near-black ground, an ink band lifted one step so it still reads as a band, and a faint edge on club fields so navy and black clubs hold their shape.",
+    "keyCharacteristics": [
+      "Two club colour fields per game, meeting at a fluoro seam on a shared dashed 50% axis.",
+      "Chalk ground, ink band header running into the season record bar.",
+      "Fluoro (#e4ff3a) is the model's voice only.",
+      "Archivo variable: condensed black caps (wdth 62, weight 850) for codes, numerals and titles; normal width (wdth 100) for everything read as text.",
+      "Square corners, no cards, no shadows; hairline rules separate rows.",
+      "Light and dark from one set of `light-dark()` tokens."
+    ],
+    "rules": [
+      {
+        "name": "The Model's Voice Rule",
+        "body": "Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the seam, the Working result. The only other uses are system affordances (text selection, and the focus ring in dark mode and on the ink band). Never use it for links, buttons, headings or decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Hollow Miss Rule",
+        "body": "A wrong tip loses its fluoro: the marker becomes hollow (1.5px ink outline), its text is struck through and it gains a cross. A tip that came in keeps its fluoro and gains a tick; a draw gains an equals sign. Outcomes are never red or green; club colours own those hues.",
+        "section": "colors"
+      },
+      {
+        "name": "The Club Colour Is Material Rule",
+        "body": "Club colours appear only as fields: the team fields, the club swatches, and the 3px club-coloured rule atop each side of the Working panel. Never use a club colour as text on chalk, and never put text on one without `readableTextOn`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Jumper Number Rule",
+        "body": "Condensed black caps (`cond`: wdth 62, weight 850, uppercase) are for codes, numerals and titles only. Anything read as a sentence, and every control label, is normal width.",
+        "section": "typography"
+      },
+      {
+        "name": "The Floor Rule",
+        "body": "UI text is 14px or larger; 12px is the minimum for captions and labels; nothing smaller ships.",
+        "section": "typography"
+      },
+      {
+        "name": "The Shared Axis Rule",
+        "body": "Every probability in a list is drawn on the same 50% line. Never give a row its own scale or centre a field independently.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Field Rule",
+        "body": "No drop shadows, glows or blurs. If something needs separating, rule it.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Square Corner Rule",
+        "body": "Radius is 0 throughout. A rounded corner reads as a SaaS card, which this is not.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** draw every game as two club fields meeting at a fluoro seam on the shared dashed 50% axis.",
+      "**Do** keep fluoro (#e4ff3a) for the model's voice: tip, tip that came in, record strip, seam, Working result.",
+      "**Do** show a wrong tip as a hollow, struck-through marker with a cross, and a correct one as fluoro with a tick.",
+      "**Do** use the condensed voice (wdth 62, 850, uppercase) for codes, numerals and titles, and wdth 100 for reading and controls.",
+      "**Do** pick text on club colours with `readableTextOn`, and always print the club code or name on its field.",
+      "**Do** keep UI text at 14px or more and captions at 12px or more, and meet WCAG AA in both light and dark.",
+      "**Do** use the drawn 16px square-capped icons from `components/icons.tsx`.",
+      "**Do** use native selects for pickers and put the choice in the URL.",
+      "**Do** keep motion to the seam's arrival and the Working reveal, and switch both off under reduced motion.",
+      "**Do** define new colours as `light-dark()` tokens in `globals.css` and use them through their Tailwind names."
+    ],
+    "donts": [
+      "**Don't** use cards, rounded corners or drop shadows; the only shadow is the 1px inset field edge.",
+      "**Don't** colour outcomes red or green.",
+      "**Don't** use club colours as text colours or as decoration outside fields, swatches and the Working stack rule.",
+      "**Don't** draw a game's win probability as a thin bar or a stat tile; the field width is the probability.",
+      "**Don't** use fluoro for links, buttons, headings or highlights that the model did not produce.",
+      "**Don't** use icon fonts, emoji or text glyphs as icons.",
+      "**Don't** use raw hex in components; use the tokens (club colours from `lib/teams.ts` are the one exception)."
+    ]
+  }
+}
