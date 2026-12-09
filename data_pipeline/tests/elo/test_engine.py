@@ -241,3 +241,50 @@ def test_zeroed_vai_constants_reproduce_the_no_venue_engine():
 
     for col in ["expected_home_win_prob", "rating_change", "home_rating_post", "away_rating_post"]:
         assert list(a[col]) == pytest.approx(list(b[col]))
+
+
+def _state(engine):
+    return (dict(engine.ratings), dict(engine.vai.tweaks), engine._current_season, engine._last_date,
+            engine._prior_goals, engine._prior_shots, engine._season_goals, engine._season_shots)
+
+
+def _season_2024():
+    return [
+        _match(2024, 1, "Sydney", "Geelong", 15, 10, 8, 6, date(2024, 3, 7)),
+        _match(2024, 2, "Geelong", "West Coast", 12, 12, 9, 8, date(2024, 3, 14)),
+    ]
+
+
+def _with_venue(match, venue):
+    return dataclasses.replace(match, venue=venue)
+
+
+@pytest.mark.parametrize("next_match", [
+    _match(2024, 3, "West Coast", "Sydney", 10, 10, 10, 10, date(2024, 3, 21)),   # same season
+    _match(2025, 1, "West Coast", "Sydney", 10, 10, 10, 10, date(2025, 3, 13)),   # new season: carryover
+])
+def test_predict_matches_the_pre_game_values_process_matches_uses(next_match):
+    config = EloConfig()
+    played = [_with_venue(m, "S.C.G.") for m in _season_2024()]
+    upcoming = _with_venue(next_match, "Perth Stadium")
+    engine = EloEngine(config)
+    engine.process_matches(played)
+    before = _state(engine)
+
+    predicted = engine.predict(upcoming.home_team, upcoming.away_team, upcoming.venue, upcoming.season)
+
+    assert _state(engine) == before                                     # read-only
+    actual = EloEngine(config).process_matches(played + [upcoming]).iloc[-1]
+    assert predicted["home_rating"] == pytest.approx(actual["home_rating_pre"])
+    assert predicted["away_rating"] == pytest.approx(actual["away_rating_pre"])
+    assert predicted["home_vai"] == pytest.approx(actual["home_vai"])
+    assert predicted["away_vai"] == pytest.approx(actual["away_vai"])
+    assert predicted["expected_home_win_prob"] == pytest.approx(actual["expected_home_win_prob"])
+
+
+def test_predict_rejects_an_earlier_season():
+    engine = EloEngine()
+    engine.process_matches(_season_2024())
+
+    with pytest.raises(ValueError, match="2023"):
+        engine.predict("Sydney", "Geelong", None, 2023)
