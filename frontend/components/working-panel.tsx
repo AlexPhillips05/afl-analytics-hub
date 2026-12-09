@@ -1,0 +1,76 @@
+import Link from "next/link";
+
+import type { Game } from "@/lib/api";
+import { percent, percentOneDp, signedBits, tipMarginText } from "@/lib/format";
+import { team, venueName, type Team } from "@/lib/teams";
+import { eloPoints, working } from "@/lib/working";
+
+function Stack({ club, elo, vai, venue, strength }: { club: Team; elo: number; vai: number; venue: string; strength: number }) {
+  return (
+    <div className="flex flex-col gap-1 border-t-[3px] pt-2" style={{ borderTopColor: club.colour }}>
+      <p className="cond text-lg leading-tight">{club.short}</p>
+      <dl className="grid grid-cols-[1fr_auto] gap-x-4 text-sm leading-6">
+        <dt className="text-muted">Elo rating</dt>
+        <dd className="text-right">{eloPoints(elo)}</dd>
+        <dt className="text-muted">Venue, {venue}</dt>
+        <dd className="text-right">{eloPoints(vai, true)}</dd>
+        <dt className="border-t border-rule-strong pt-0.5 font-semibold">Strength</dt>
+        <dd className="border-t border-rule-strong pt-0.5 text-right font-semibold">{eloPoints(strength)}</dd>
+      </dl>
+    </div>
+  );
+}
+
+/**
+ * The working behind one tip, from the stored inputs: each side's Elo plus its venue adjustment, the gap, and the
+ * 400-point logistic that turns the gap into the win chance. Every printed number is built from the printed parts so
+ * the arithmetic adds up; when the whole-point rounding shifts the chance enough to change the tip's whole
+ * percentage, the stored (unrounded) figure is shown beside it. Then the margin, and the result.
+ */
+export function WorkingPanel({ game }: { game: Game }) {
+  const home = team(game.home_team);
+  const away = team(game.away_team);
+  const venue = venueName(game.venue) ?? "venue TBC";
+  const w = working(game);
+  const favourite = w.gap >= 0 ? home : away;
+  const tipIsHome = game.tip === game.home_team;
+  const shown = w.gap >= 0 ? w.homeWinProb : 1 - w.homeWinProb;
+  const stored = w.gap >= 0 ? game.home_win_prob : 1 - game.home_win_prob;
+  const differs = Math.round(shown * 100) !== Math.round(stored * 100);
+  return (
+    <div className="grid gap-5 bg-surface px-4 py-4 md:grid-cols-[1fr_minmax(0,1.35fr)_1fr] md:gap-8 md:px-6">
+      <Stack club={home} elo={w.homeElo} vai={w.homeVai} venue={venue} strength={w.homeStrength} />
+      <div className="order-last flex flex-col gap-2 text-sm leading-6 md:order-none">
+        <p>
+          <span className="text-muted">Gap</span>{" "}
+          <strong className="cond text-lg">{eloPoints(Math.abs(w.gap))}</strong>{" "}
+          <span className="text-muted">Elo points to {favourite.short}</span>
+        </p>
+        <p className="font-semibold">
+          1 ÷ (1 + 10<sup>−{eloPoints(Math.abs(w.gap))} ÷ 400</sup>) ={" "}
+          <mark className="cond bg-marker px-1 text-base text-marker-ink">
+            {percentOneDp(shown)} {favourite.short}
+          </mark>
+          {differs ? (
+            <span className="font-normal text-muted"> ({percent(stored)} from unrounded ratings)</span>
+          ) : null}
+        </p>
+        <p className="text-muted">
+          Margin model, from the same gap: <span className="font-semibold text-ink">{tipIsHome ? home.short : away.short} {tipMarginText(game.pred_home_margin, tipIsHome)}</span>
+        </p>
+        {game.result ? (
+          <p className="text-muted">
+            Result: margin out by <span className="font-semibold text-ink">{game.result.margin_error.toFixed(1)} pts</span>,{" "}
+            <span className="font-semibold text-ink">{signedBits(game.result.bits)} bits</span> for this game.
+          </p>
+        ) : null}
+        <p className="text-muted">
+          <Link href="/about#the-working" className="font-semibold text-ink underline">
+            What these numbers are
+          </Link>
+        </p>
+      </div>
+      <Stack club={away} elo={w.awayElo} vai={w.awayVai} venue={venue} strength={w.awayStrength} />
+    </div>
+  );
+}

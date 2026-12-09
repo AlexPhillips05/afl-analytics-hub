@@ -40,7 +40,12 @@ This file provides full project context for Claude Code. Read this before making
 - Predictions served (`predictions-api`): AFL fixture 2022–next season (`fetch_fixture.R` → `load_fixture.py`), live tips
   for unplayed games (`predict_round.py`, locked at first bounce) and an honest 2022–2026 backtest (`seed_backtest.py`:
   70.3% tipping, 0.1805 bits, MAE 25.98). FastAPI in `backend/`: `/api/tips`, `/api/accuracy`, `/api/seasons`,
-  `/api/ratings`, `/health`. Next: the Next.js pages (home: this round's tips + season accuracy)
+  `/api/ratings`, `/health`
+- Frontend (`frontend-home`): home (this round's tips + season record), About, `/style-guide`. Visual world "The
+  Guernsey" (club colour fields meeting at the win-probability seam; fluoro marker = the model's voice), chosen
+  2026-12-09 with Impeccable; rules in `frontend/DESIGN.md`, product context in `PRODUCT.md`. `/api/tips` games also
+  carry `home_elo`/`away_elo`/`home_vai`/`away_vai` and per-game `bits`/`margin_error`, so each game's "Working" panel
+  reproduces its win chance; `/api/rounds` lists a season's rounds
 
 ---
 
@@ -134,12 +139,13 @@ afl-analytics-hub/
 ├── docs/superpowers/           # Design specs (specs/) and implementation plans (plans/)
 │                               # NOTE: currently gitignored. See "Known housekeeping" below
 │
-└── frontend/                   # Next.js application
-    ├── app/                    # Next.js App Router pages, layouts, and styles
-    │   ├── favicon.ico
-    │   ├── globals.css
-    │   ├── layout.tsx
-    │   └── page.tsx
+└── frontend/                   # Next.js application (no club logos: codes on club colours)
+    ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
+    ├── app/                    # page.tsx (home), about/, style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
+    ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, round-picker ...
+    ├── lib/                    # api.ts (typed client), teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts
+    ├── __tests__/              # Vitest + React Testing Library
+    ├── e2e/                    # Playwright smoke tests (need the API running)
     ├── public/                 # Static SVG assets (file, globe, next, vercel, window)
     ├── .gitignore              # Frontend-specific gitignore rules
     ├── AGENTS.md               # Frontend AI Agent collaboration guidelines
@@ -192,6 +198,13 @@ cd ~/PersonalProjects/afl-analytics-hub/backend
 source venv/bin/activate
 pytest            # API tests; they also empty the shared test database
 uvicorn app.main:app --reload   # run the API; docs at http://localhost:8000/docs
+```
+```bash
+cd ~/PersonalProjects/afl-analytics-hub/frontend   # with the API running (API_URL, default http://localhost:8000)
+npm run dev        # http://localhost:3000 (style guide at /style-guide)
+npm test           # Vitest
+npm run test:e2e   # Playwright, desktop + phone (stop `npm run dev` first: one Next dev server per folder)
+npm run lint && npm run typecheck
 ```
 
 ### Running the data pipeline
@@ -291,7 +304,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── rolling-features                 ✅ merged (team stats + Layer 2 features)
 ├── xgboost-model                    ✅ merged (Layer 2 model evaluation; verdict: keep Elo baseline)
 ├── versus-elo-expectation           ✅ merged (form_vs_elo_diff + separate probability source)
-├── predictions-api                  ← CURRENT: fixtures, locked live tips, backtest, FastAPI
+├── predictions-api                  ✅ merged (fixtures, locked live tips, backtest, FastAPI)
+├── frontend-home                    ← CURRENT: home, About, style guide (The Guernsey design)
 └── ...
 ```
 

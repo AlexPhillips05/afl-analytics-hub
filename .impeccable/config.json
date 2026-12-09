@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "undersized-ui-text",
+        "value": "*",
+        "files": [
+          ".superpowers/brainstorm/26480-1796790482/content/game-layout.html"
+        ],
+        "createdAt": "2026-12-09T04:33:39.810Z",
+        "reason": "Claude: throwaway brainstorm layout sketch at phone scale, not shipped; real type minimums go in the style guide"
+      },
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          ".superpowers/brainstorm/26480-1796790482/content/game-layout.html"
+        ],
+        "createdAt": "2026-12-09T04:33:39.815Z",
+        "reason": "Claude: throwaway brainstorm layout sketch at phone scale, not shipped; real type minimums go in the style guide"
+      }
+    ]
+  }
+}

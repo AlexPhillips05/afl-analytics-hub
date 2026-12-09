@@ -1,0 +1,86 @@
+// Typed client for the read-only FastAPI backend (backend/app/schemas.py). Server-side only: API_URL is not
+// exposed to the browser.
+
+export type Source = "live" | "backtest";
+
+export type Result = {
+  home_score: number;
+  away_score: number;
+  home_margin: number;
+  tip_correct: boolean;
+  margin_error: number;
+  bits: number;
+};
+
+export type Game = {
+  fixture_id: string;
+  start_time: string; // ISO 8601, UTC
+  time_confirmed: boolean; // false while the AFL lists a provisional date
+  venue: string | null; // AFL Tables name; null while to be confirmed
+  home_team: string; // AFL Tables names (see lib/teams.ts)
+  away_team: string;
+  tip: string;
+  home_win_prob: number;
+  pred_home_margin: number;
+  locked: boolean;
+  // The working behind the tip: pre-game Elo ratings and Venue Adjustment Index values (see lib/working.ts).
+  home_elo: number;
+  away_elo: number;
+  home_vai: number;
+  away_vai: number;
+  result: Result | null;
+};
+
+export type RoundTips = { season: number; round_number: number; round_name: string; source: Source; games: Game[] };
+
+export type Metrics = {
+  games: number;
+  tips_correct: number;
+  tip_accuracy: number | null;
+  bits_per_game: number | null;
+  mae: number | null;
+};
+
+export type Accuracy = Metrics & {
+  season: number;
+  source: Source;
+  rounds: (Metrics & { round_number: number; round_name: string })[];
+};
+
+export type SeasonInfo = { season: number; sources: Source[] };
+export type RoundInfo = { round_number: number; round_name: string };
+
+/** status 0 = the API couldn't be reached. */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export const API_URL = process.env.API_URL ?? "http://localhost:8000";
+
+type Params = Record<string, string | number | undefined>;
+
+async function get<T>(path: string, params: Params = {}): Promise<T> {
+  const url = new URL(path, API_URL);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) url.searchParams.set(key, String(value));
+  }
+  let response: Response;
+  try {
+    response = await fetch(url); // Next.js 16: fetch is uncached by default, so data is fresh per request
+  } catch {
+    throw new ApiError(0, `Could not reach the API at ${API_URL}`);
+  }
+  if (!response.ok) throw new ApiError(response.status, `${url.pathname} returned ${response.status}`);
+  return (await response.json()) as T;
+}
+
+export const getSeasons = () => get<SeasonInfo[]>("/api/seasons");
+export const getRounds = (p: { season?: number; source?: Source }) => get<RoundInfo[]>("/api/rounds", p);
+export const getTips = (p: { season?: number; round?: number; source?: Source }) => get<RoundTips>("/api/tips", p);
+export const getAccuracy = (p: { season?: number; source?: Source }) => get<Accuracy>("/api/accuracy", p);

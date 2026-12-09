@@ -1,0 +1,33 @@
+import { expect, test } from "vitest";
+
+import { gameTime, percent, percentOneDp, signedBits, tipMarginText } from "@/lib/format";
+
+test("percentages", () => {
+  expect(percent(0.6151)).toBe("62%");
+  expect(percent(0.5)).toBe("50%");
+  expect(percentOneDp(0.7202)).toBe("72.0%");
+});
+
+test("tip margin reads from the tipped team's side", () => {
+  expect(tipMarginText(9.11, true)).toBe("by 9 pts"); // Sydney (home) tipped
+  expect(tipMarginText(-5.38, false)).toBe("by 5 pts"); // Brisbane (away) tipped
+  expect(tipMarginText(1.2, true)).toBe("by 1 pt");
+});
+
+test("when tip and margin point different ways (coin flips), say so instead of a negative", () => {
+  expect(tipMarginText(-1.38, true)).toBe("a point either way");
+  expect(tipMarginText(0.3, true)).toBe("a point either way");
+});
+
+test("bits are signed with a true minus sign", () => {
+  expect(signedBits(0.1658)).toBe("+0.17");
+  expect(signedBits(-0.6999)).toBe("−0.70");
+  expect(signedBits(-0.0049)).toBe("+0.00");
+});
+
+test("game time in a given zone, with its abbreviation", () => {
+  const opener = "2027-03-17T08:30:00Z"; // Sydney v Geelong, 2027 Round 1
+  expect(gameTime(opener, "Australia/Melbourne")).toBe("Wed 17 Mar · 7:30pm AEDT");
+  expect(gameTime(opener, "Australia/Perth")).toBe("Wed 17 Mar · 4:30pm AWST");
+  expect(gameTime("2026-09-26T04:30:00Z", "Australia/Melbourne")).toBe("Sat 26 Sept · 2:30pm AEST"); // 2026 GF
+});

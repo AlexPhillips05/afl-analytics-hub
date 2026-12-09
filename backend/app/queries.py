@@ -4,6 +4,7 @@
 _GAMES = """
     SELECT f.id, f.season, f.round_number, f.round_name, f.start_time, f.time_confirmed, v.name,
            ht.name, at.name, tt.name, p.home_win_prob, p.pred_home_margin, p.locked_at IS NOT NULL,
+           p.home_elo, p.away_elo, p.home_vai, p.away_vai,
            m.home_goals * 6 + m.home_behinds, m.away_goals * 6 + m.away_behinds
     FROM predictions p
     JOIN fixtures f ON f.id = p.fixture_id
@@ -16,7 +17,8 @@ _GAMES = """
 """
 GAME_FIELDS = (
     "fixture_id", "season", "round_number", "round_name", "start_time", "time_confirmed", "venue", "home_team",
-    "away_team", "tip", "home_win_prob", "pred_home_margin", "locked", "home_score", "away_score",
+    "away_team", "tip", "home_win_prob", "pred_home_margin", "locked", "home_elo", "away_elo",
+    "home_vai", "away_vai", "home_score", "away_score",
 )
 
 
@@ -54,6 +56,17 @@ def current_round(conn, source: str, season: int | None) -> tuple[int, int] | No
         return None
     unplayed = [(s, r) for s, r, u in rows if u]
     return unplayed[0] if unplayed else (rows[-1][0], rows[-1][1])
+
+
+def rounds(conn, source: str, season: int) -> list[tuple[int, str]]:
+    """(round_number, round_name) for each round of a season with predictions from a source, in order."""
+    return _all(conn, """
+        SELECT f.round_number, min(f.round_name)
+        FROM predictions p JOIN fixtures f ON f.id = p.fixture_id
+        WHERE p.source = %s AND f.season = %s
+        GROUP BY f.round_number
+        ORDER BY f.round_number
+    """, (source, season))
 
 
 def round_games(conn, source: str, season: int, round_number: int) -> list[dict]:

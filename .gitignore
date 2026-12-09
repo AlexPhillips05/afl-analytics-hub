@@ -62,3 +62,6 @@ data_pipeline/data/
 # Miscellaneous Files/Docs
 # ========================
 docs/superpowers/*
+
+# brainstorm mockups (local only)
+.superpowers/

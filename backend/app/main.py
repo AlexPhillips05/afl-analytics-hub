@@ -11,8 +11,9 @@ from fastapi.responses import JSONResponse
 
 from app import queries
 from app.db import get_conn
-from app.metrics import summarise, tip_correct
-from app.schemas import Accuracy, Game, Health, Ratings, Result, RoundAccuracy, RoundTips, SeasonInfo, Source, TeamRating
+from app.metrics import match_bits, summarise, tip_correct
+from app.schemas import (Accuracy, Game, Health, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
+                         TeamRating)
 
 app = FastAPI(title="AFL Analytics Hub API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["GET"])  # Next.js dev
@@ -35,11 +36,23 @@ def seasons(conn=Depends(get_conn)):
     return [{"season": s, "sources": sources} for s, sources in queries.seasons(conn)]
 
 
+@app.get("/api/rounds", response_model=list[RoundInfo])
+def rounds(season: int | None = None, source: Source = "live", conn=Depends(get_conn)):
+    """A season's rounds that have predictions, in order. Default season: the latest with predictions."""
+    if season is None:
+        season = queries.latest_season(conn, source)
+    if season is None:
+        return []
+    return [{"round_number": r, "round_name": name} for r, name in queries.rounds(conn, source, season)]
+
+
 def _game(row: dict) -> Game:
     result = None
     if row["home_score"] is not None:
         h, a = row["home_score"], row["away_score"]
-        result = Result(home_score=h, away_score=a, home_margin=h - a, tip_correct=tip_correct(row["home_win_prob"], h, a))
+        p = row["home_win_prob"]
+        result = Result(home_score=h, away_score=a, home_margin=h - a, tip_correct=tip_correct(p, h, a),
+                        margin_error=abs(row["pred_home_margin"] - (h - a)), bits=match_bits(p, h, a))
     return Game(**{k: row[k] for k in Game.model_fields if k != "result"}, result=result)
 
 
