@@ -17,7 +17,7 @@ This file provides full project context for Claude Code. Read this before making
 6. Potentially more features down the line
 
 ### Current Status (updated 2026-11-14)
-- Project scaffold complete. `frontend/` is still the default create-next-app page; `backend/` has no code yet
+- Project scaffold complete. `frontend/` is still the default create-next-app page; `backend/` serves predictions (FastAPI)
 - R exploration script written and tested (`data_pipeline/exploreFitzRoy.R`). It writes `sample_*.csv` files (gitignored)
 - Elo engine: design spec and 6-task implementation plan written (see `docs/superpowers/`)
   - **Core engine complete (all 6 plan tasks, 26 tests).** It has only been tested on synthetic fixtures; it isn't wired to real data yet
@@ -37,6 +37,10 @@ This file provides full project context for Claude Code. Read this before making
   source chosen separately. Latest run (`versus-elo-expectation`, holdout look 2): **margin KEEP ELO BASELINE, probability
   KEEP ELO ENGINE**. New feature `form_vs_elo_diff` is the strongest beyond Elo, but XGBoost's MAE edge (−0.05, z −0.3)
   is noise. Final model: Elo baseline margin + Elo engine probability, saved to `data_pipeline/data/layer2_model.joblib`
+- Predictions served (`predictions-api`): AFL fixture 2022–next season (`fetch_fixture.R` → `load_fixture.py`), live tips
+  for unplayed games (`predict_round.py`, locked at first bounce) and an honest 2022–2026 backtest (`seed_backtest.py`:
+  70.3% tipping, 0.1805 bits, MAE 25.98). FastAPI in `backend/`: `/api/tips`, `/api/accuracy`, `/api/seasons`,
+  `/api/ratings`, `/health`. Next: the Next.js pages (home: this round's tips + season accuracy)
 
 ---
 
@@ -71,8 +75,11 @@ afl-analytics-hub/
 ├── CLAUDE.md                   # Overall project development description, references & commands
 ├── .gitattributes              # Keeps Prisma migration files LF (core.autocrlf)
 │
-├── backend/                    # FastAPI — serves predictions as JSON
-│   └── requirements.txt        # Backend python dependencies
+├── backend/                    # FastAPI — serves predictions as JSON (read-only; no model code)
+│   ├── requirements.txt        # Backend python dependencies (incl. pytest, httpx2 for TestClient)
+│   ├── pyproject.toml          # pytest config
+│   ├── app/                    # main.py (routes), db.py, queries.py (SQL), schemas.py (Pydantic), metrics.py
+│   └── tests/                  # API tests (FastAPI TestClient on the test database)
 │
 ├── database/                   # Prisma: schema owner (Node package)
 │   ├── package.json            # prisma 7.10.1; scripts migrate:dev / migrate:deploy / migrate:deploy:test / studio
@@ -89,10 +96,14 @@ afl-analytics-hub/
 │   ├── db_connection.R         # R: shared connect_db() / replace_table_rows() for the fetch scripts
 │   ├── fetch_results.R         # R: AFL Tables results 2000–present -> raw_afltables_results
 │   ├── fetch_player_stats.R    # R: AFL Tables player stats 2000–present -> raw_afltables_player_stats
+│   ├── fetch_fixture.R         # R: AFL fixture (AFL API) 2022–next season -> raw_afl_fixture
 │   ├── load_matches.py         # raw_afltables_results -> teams/venues sync + clean matches
 │   ├── load_team_stats.py      # raw_afltables_player_stats -> team_match_stats (summed per team per match)
+│   ├── load_fixture.py         # raw_afl_fixture -> fixtures (AFL Tables names), linked to played matches
 │   ├── report_features.py      # Layer 2 feature report on 2010–2021 (coverage, corr with margin, corr after Elo)
 │   ├── train_layer2.py         # Layer 2: CV + single holdout + final refit -> data/layer2_model.joblib
+│   ├── predict_round.py        # live tips for unplayed fixtures (locked at first bounce) + elo_current
+│   ├── seed_backtest.py        # honest 2022–2026 backtest tips (Stage A Elo + 2010–2021 margin model)
 │   ├── run_elo_history.py      # Runs EloEngine over all results, prints sanity-check report
 │   ├── tune_elo.py             # Two-stage constant tuning (Stage A holdout gate, Stage B refit)
 │   ├── data/                   # Local outputs (gitignored): tuned_config.json
@@ -105,7 +116,7 @@ afl-analytics-hub/
 │   │   ├── k_factor.py         # continuous K decay + fixed finals K
 │   │   ├── scoring.py          # conversion rate, scoring-shot/actual-score blend
 │   │   ├── mov.py              # margin-of-victory multiplier (winner-side dampening, floor)
-│   │   ├── engine.py           # EloEngine: chronological rating updates, season carryover
+│   │   ├── engine.py           # EloEngine: chronological rating updates, season carryover, predict()
 │   │   ├── adapters.py         # AFL Tables DataFrame -> list[MatchResult] (Opening Round, Wildcard handling)
 │   │   ├── evaluation.py       # tipping accuracy, bits, per-season metrics
 │   │   ├── venues.py           # team/venue home-state tables (AFL Tables names)
@@ -116,6 +127,8 @@ afl-analytics-hub/
 │   ├── db/                     # psycopg2 access: connection, reference sync, matches, team stats, Elo runs
 │   ├── features/               # Layer 2 features (pure): rest.py, form.py, build.py (build_features)
 │   ├── layer2/                 # margin models: splits, calibration, estimators, evaluate, artifact
+│   ├── fixture/                # AFL API name mapping (names.py) and cleaning (clean.py)
+│   ├── predictions/            # prediction rows from Elo + margin model (build.py)
 │   └── tests/                  # pytest: elo/ and features/ (pure), db/ (integration; needs TEST_DATABASE_URL)
 │
 ├── docs/superpowers/           # Design specs (specs/) and implementation plans (plans/)
@@ -174,6 +187,12 @@ cd ~/PersonalProjects/afl-analytics-hub/data_pipeline
 source venv/bin/activate
 pytest            # config in pyproject.toml; tests live in tests/
 ```
+```bash
+cd ~/PersonalProjects/afl-analytics-hub/backend
+source venv/bin/activate
+pytest            # API tests; they also empty the shared test database
+uvicorn app.main:app --reload   # run the API; docs at http://localhost:8000/docs
+```
 
 ### Running the data pipeline
 ```bash
@@ -182,11 +201,15 @@ cd ~/PersonalProjects/afl-analytics-hub
 Rscript data_pipeline/fetch_results.R          # AFL Tables -> raw_afltables_results (network, ~1 min)
 Rscript data_pipeline/fetch_player_stats.R     # AFL Tables player stats -> raw_afltables_player_stats (~1 min)
 source data_pipeline/venv/bin/activate
-python data_pipeline/load_matches.py           # raw -> clean matches (clears team stats + Elo ratings: rerun both)
+python data_pipeline/load_matches.py           # raw -> clean matches (clears team stats + Elo ratings, unlinks fixtures)
 python data_pipeline/load_team_stats.py        # player stats -> team_match_stats
+Rscript data_pipeline/fetch_fixture.R          # AFL fixture 2022–next season -> raw_afl_fixture (~5 s)
+python data_pipeline/load_fixture.py           # fixture -> fixtures, linked to played matches
 python data_pipeline/run_elo_history.py        # Elo runs "tier0"/"tuned" -> DB + report
 python data_pipeline/report_features.py        # Layer 2 feature report (2010–2021 only)
 python data_pipeline/train_layer2.py           # Layer 2 CV + holdout + final model (~20 s)
+python data_pipeline/seed_backtest.py          # 2022–2026 backtest tips (re-run after load_matches.py + load_fixture.py)
+python data_pipeline/predict_round.py          # live tips + current ratings: run before each round and after results
 python data_pipeline/tune_elo.py               # optional: re-run tuning (~1 min)
 ```
 Integration tests use `afl_analytics_test` and empty it on each run. After adding a migration, also run
@@ -221,6 +244,10 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `elo_runs`, `elo_ratings` | `run_elo_history.py` | One run per config name ("tier0", "tuned"); per-match engine output |
 | `raw_afltables_player_stats` | `fetch_player_stats.R` | Raw fitzRoy player-match rows, snake_case; fully replaced each fetch; no FKs |
 | `team_match_stats` | `load_team_stats.py` | Player stats summed per team per match (exactly 2 per match); cascades from `matches` |
+| `raw_afl_fixture` | `fetch_fixture.R` | Raw AFL API fixture rows (incl. placeholder finals); fully replaced each fetch; no FKs |
+| `fixtures` | `load_fixture.py` | Upserted, never deleted; AFL Tables names; `match_id` links played games (nulled when matches are rebuilt, re-linked by `load_fixture.py`) |
+| `predictions` | `predict_round.py`, `seed_backtest.py` | One per fixture per source (`live` / `backtest`); a live row locks at first bounce (or when its result arrives) and never changes |
+| `elo_current` | `predict_round.py` | Each team's Elo rating (TUNED_CONFIG) after the latest match |
 
 R and Python never create or alter tables. R must never use `dbWriteTable(overwrite = TRUE)`.
 
@@ -263,7 +290,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── db-schema                        ✅ merged (Prisma schema, PostgreSQL pipeline)
 ├── rolling-features                 ✅ merged (team stats + Layer 2 features)
 ├── xgboost-model                    ✅ merged (Layer 2 model evaluation; verdict: keep Elo baseline)
-├── versus-elo-expectation           ← CURRENT: form_vs_elo_diff + separate probability source
+├── versus-elo-expectation           ✅ merged (form_vs_elo_diff + separate probability source)
+├── predictions-api                  ← CURRENT: fixtures, locked live tips, backtest, FastAPI
 └── ...
 ```
 
@@ -514,6 +542,8 @@ since `TUNED_CONFIG` itself was refitted on 2022–2026.
 7. **Holdout, then refit** — Development (tuning, feature and model selection) uses 2010–2021 only, with temporal
    CV inside it. 2022–2026 is scored once to give the honest performance estimate and to decide adoption. Models are
    then refit on all seasons for live use; the next unseen season is the real test
+8. **Tips are a permanent record** — a live tip is re-predicted until first bounce (or until its result arrives), then
+   locked and never changed. Season accuracy counts locked tips only; backtest tips are stored and labelled separately
 
 ---
 

@@ -1,0 +1,71 @@
+"""Predict every unplayed fixture with the current model, lock tips whose games have started, store Elo ratings.
+
+Tip and win probability come from the Elo engine (TUNED_CONFIG); the margin comes from the saved Layer 2 model
+(data/layer2_model.joblib, made by train_layer2.py). A live prediction is refreshed on every run until its game
+starts (or has a result), then locked for good: season accuracy only counts locked tips.
+
+Usage (from the repo root, data_pipeline venv active; after load_matches.py and load_fixture.py):
+    python data_pipeline/predict_round.py
+"""
+import sys
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+
+from db.connection import connect
+from db.matches import read_matches
+from db.predictions import lock_started, read_upcoming_fixtures, replace_elo_current, upsert_live
+from db.reference import sync_reference_data
+from elo.engine import EloEngine
+from elo.tuned import TUNED_CONFIG
+from layer2.artifact import load
+from predictions.build import LIVE, MARGIN_INPUTS, make_prediction, margin_inputs
+
+MODEL_PATH = Path(__file__).resolve().parent / "data" / "layer2_model.joblib"
+ELO_CONFIG_NAME = "TUNED_CONFIG"
+
+
+def main() -> int:
+    if not MODEL_PATH.exists():
+        print(f"{MODEL_PATH} not found: run data_pipeline/train_layer2.py first.", file=sys.stderr)
+        return 1
+    model = load(MODEL_PATH)
+    if not set(model.feature_names) <= set(MARGIN_INPUTS) or model.elo_config_name != ELO_CONFIG_NAME:
+        print(f"The saved model needs {model.feature_names} ({model.elo_config_name}); predict_round.py can only "
+              f"supply {list(MARGIN_INPUTS)} from {ELO_CONFIG_NAME} for unplayed games.", file=sys.stderr)
+        return 1
+    model_version = f"elo:{ELO_CONFIG_NAME}+margin:{model.kind}"
+    now = datetime.now(timezone.utc)
+
+    with closing(connect()) as conn:  # db functions manage their own transactions
+        team_ids, _ = sync_reference_data(conn)
+        matches = read_matches(conn)
+        engine = EloEngine(TUNED_CONFIG)
+        engine.process_matches(matches)
+        locked = lock_started(conn, now)
+        upcoming = read_upcoming_fixtures(conn, now)
+        pres = [engine.predict(home, away, venue, season) for _, season, home, away, venue in upcoming]
+        margins = model.predict(pd.DataFrame([margin_inputs(p) for p in pres], columns=list(MARGIN_INPUTS))) \
+            if pres else pd.DataFrame({"pred_home_margin": []})
+        predictions = [
+            make_prediction(fid, LIVE, model_version, home, away, pre, margin)
+            for (fid, _, home, away, _), pre, margin in zip(upcoming, pres, margins["pred_home_margin"])
+        ]
+        written = upsert_live(conn, predictions, team_ids, now)
+        rated = replace_elo_current(conn, engine.ratings, team_ids, matches[-1].date, ELO_CONFIG_NAME)
+
+    print(f"Elo ({ELO_CONFIG_NAME}) over {len(matches)} matches to {matches[-1].date}; stored {rated} current ratings")
+    print(f"Locked {locked} live tip(s) whose games have started")
+    print(f"Predicted {len(predictions)} upcoming game(s) ({written} stored; locked tips are never changed)")
+    if predictions:
+        first = upcoming[0]
+        print(f"Next game: {first[2]} v {first[3]} ({first[1]}), tip {predictions[0].tip_team} "
+              f"{max(predictions[0].home_win_prob, 1 - predictions[0].home_win_prob):.0%}, "
+              f"margin {predictions[0].pred_home_margin:+.1f}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,3 +1,4 @@
+import copy
 import math
 from collections.abc import Sequence
 
@@ -49,6 +50,36 @@ class EloEngine:
             self.ratings[team] = self.config.initial_rating + self.config.carryover * deviation
         self.vai.start_new_season()
 
+    def _pre_game(self, home_team: str, away_team: str, venue: str | None) -> tuple[float, ...]:
+        """Ratings, VAI, effective difference and expected home win probability before a match."""
+        home_rating = self.get_rating(home_team)
+        away_rating = self.get_rating(away_team)
+        # Venue Adjustment Index: unknown venue => no home advantage (and no tweak update).
+        if venue is None:
+            home_vai = away_vai = 0.0
+        else:
+            home_vai = self.vai.value(home_team, venue, is_home=True)
+            away_vai = self.vai.value(away_team, venue, is_home=False)
+        elo_diff = (home_rating + home_vai) - (away_rating + away_vai)
+        expected_home = 1 / (1 + 10 ** (-elo_diff / 400))
+        return home_rating, away_rating, home_vai, away_vai, elo_diff, expected_home
+
+    def predict(self, home_team: str, away_team: str, venue: str | None, season: int) -> dict[str, float]:
+        """Pre-game values for an unplayed match, exactly as process_matches would compute them. Changes no state.
+
+        A later season than the last match processed gets the season carryover (ratings and VAI tweaks) that
+        process_matches would apply at that season's first match. An earlier season raises.
+        """
+        if self._current_season is not None and season < self._current_season:
+            raise ValueError(f"Can't predict season {season}: the engine has already processed {self._current_season}")
+        engine = self
+        if self._current_season is not None and season > self._current_season:
+            engine = copy.deepcopy(self)  # carry over on a copy so this engine's state is untouched
+            engine._start_season(season)
+        home_rating, away_rating, home_vai, away_vai, _, expected_home = engine._pre_game(home_team, away_team, venue)
+        return {"home_rating": home_rating, "away_rating": away_rating, "home_vai": home_vai, "away_vai": away_vai,
+                "expected_home_win_prob": expected_home}
+
     def process_matches(self, matches: Sequence[MatchResult]) -> pd.DataFrame:
         rows = []
         for match in matches:
@@ -63,16 +94,8 @@ class EloEngine:
             self._start_season(match.season)
             self._current_season = match.season
 
-            home_rating = self.get_rating(match.home_team)
-            away_rating = self.get_rating(match.away_team)
-            # Venue Adjustment Index: unknown venue => no home advantage (and no tweak update).
-            if match.venue is None:
-                home_vai = away_vai = 0.0
-            else:
-                home_vai = self.vai.value(match.home_team, match.venue, is_home=True)
-                away_vai = self.vai.value(match.away_team, match.venue, is_home=False)
-            elo_diff = (home_rating + home_vai) - (away_rating + away_vai)
-            expected_home = 1 / (1 + 10 ** (-elo_diff / 400))
+            home_rating, away_rating, home_vai, away_vai, elo_diff, expected_home = self._pre_game(
+                match.home_team, match.away_team, match.venue)
 
             conversion = self.league_avg_conversion
             adj_home = adjusted_score(
