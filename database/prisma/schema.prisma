@@ -9,21 +9,26 @@ datasource db {
 // ---------- Reference data (synced from data_pipeline/elo/venues.py) ----------
 
 model Team {
-  id         Int             @id @default(autoincrement())
-  name       String          @unique // AFL Tables name, e.g. "Footscray", "GWS"
-  state      String // VIC, WA, SA, QLD, NSW
-  homeGames  Match[]         @relation("HomeTeam")
-  awayGames  Match[]         @relation("AwayTeam")
-  matchStats TeamMatchStat[]
+  id           Int             @id @default(autoincrement())
+  name         String          @unique // AFL Tables name, e.g. "Footscray", "GWS"
+  state        String // VIC, WA, SA, QLD, NSW
+  homeGames    Match[]         @relation("HomeTeam")
+  awayGames    Match[]         @relation("AwayTeam")
+  matchStats   TeamMatchStat[]
+  homeFixtures Fixture[]       @relation("FixtureHomeTeam")
+  awayFixtures Fixture[]       @relation("FixtureAwayTeam")
+  tips         Prediction[]
+  eloCurrent   EloCurrent?
 
   @@map("teams")
 }
 
 model Venue {
-  id      Int     @id @default(autoincrement())
-  name    String  @unique // AFL Tables name, e.g. "M.C.G."
-  state   String // VIC, WA, SA, QLD, NSW, ACT, TAS, NT, CHN, NZ
-  matches Match[]
+  id       Int       @id @default(autoincrement())
+  name     String    @unique // AFL Tables name, e.g. "M.C.G."
+  state    String // VIC, WA, SA, QLD, NSW, ACT, TAS, NT, CHN, NZ
+  matches  Match[]
+  fixtures Fixture[]
 
   @@map("venues")
 }
@@ -76,6 +81,7 @@ model Match {
   awayTeam      Team            @relation("AwayTeam", fields: [awayTeamId], references: [id])
   eloRatings    EloRating[]
   teamStats     TeamMatchStat[]
+  fixtures      Fixture[]
 
   @@index([season, roundNumber])
   @@index([date, afltablesGame])
@@ -195,4 +201,85 @@ model TeamMatchStat {
 
   @@id([matchId, teamId])
   @@map("team_match_stats")
+}
+
+// ---------- Fixture (raw: data_pipeline/fetch_fixture.R; clean: data_pipeline/load_fixture.py) ----------
+
+// Raw fitzRoy::fetch_fixture() rows (AFL API), values untouched apart from the start time parsed to UTC.
+// Fully replaced on each fetch. No foreign keys: includes unplayed finals with placeholder teams ("Winner of QF1").
+model RawAflFixture {
+  id                Int      @id // AFL API match id
+  providerId        String   @unique @map("provider_id") // e.g. "CD_M20270140101"
+  season            Int
+  roundNumber       Int      @map("round_number") // AFL API numbering: Opening Round = 0, finals follow the last H&A round
+  roundName         String   @map("round_name") // "Round 1", "Wildcard Finals", "Grand Final"
+  roundAbbreviation String   @map("round_abbreviation") // "OR", "Rd 1", "WF", "QE", "FW1", "SF", "PF", "GF"
+  utcStartTime      DateTime @map("utc_start_time") @db.Timestamptz(6)
+  status            String // SCHEDULED, CONCLUDED, PLACEHOLDER, ...
+  homeTeam          String   @map("home_team")
+  awayTeam          String   @map("away_team")
+  venue             String // "To Be Confirmed" until the ground is announced
+  venueTimezone     String   @map("venue_timezone") // e.g. "Australia/Perth"
+  fetchedAt         DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@map("raw_afl_fixture")
+}
+
+// Clean fixture games with AFL Tables team/venue names. Upserted (never deleted): predictions hang off these rows.
+// Placeholder finals are skipped until their teams are known.
+model Fixture {
+  id            String       @id // AFL API provider id, e.g. "CD_M20270140101"
+  season        Int
+  roundNumber   Int          @map("round_number") // AFL API numbering (see RawAflFixture)
+  roundName     String       @map("round_name")
+  isFinal       Boolean      @map("is_final") // includes the Wildcard round
+  startTime     DateTime     @map("start_time") @db.Timestamptz(6)
+  timeConfirmed Boolean      @map("time_confirmed") // false while the AFL lists a provisional date (status PLACEHOLDER)
+  localDate     DateTime     @map("local_date") @db.Date // the date at the venue; links to matches.date
+  homeTeamId    Int          @map("home_team_id")
+  awayTeamId    Int          @map("away_team_id")
+  venueId       Int?         @map("venue_id") // null while the ground is "To Be Confirmed"
+  matchId       String?      @unique @map("match_id") // the played match; reset to null when matches are rebuilt
+  homeTeam      Team         @relation("FixtureHomeTeam", fields: [homeTeamId], references: [id])
+  awayTeam      Team         @relation("FixtureAwayTeam", fields: [awayTeamId], references: [id])
+  venue         Venue?       @relation(fields: [venueId], references: [id])
+  match         Match?       @relation(fields: [matchId], references: [id], onDelete: SetNull)
+  predictions   Prediction[]
+
+  @@index([season, roundNumber])
+  @@map("fixtures")
+}
+
+// ---------- Predictions (live: data_pipeline/predict_round.py; backtest: data_pipeline/seed_backtest.py) ----------
+
+// One prediction per fixture per source. Live rows are re-predicted until first bounce, then locked for good.
+model Prediction {
+  fixtureId      String    @map("fixture_id")
+  source         String // "live" or "backtest"
+  modelVersion   String    @map("model_version") // e.g. "elo:TUNED_CONFIG+margin:baseline"
+  homeElo        Float     @map("home_elo")
+  awayElo        Float     @map("away_elo")
+  homeVai        Float     @map("home_vai")
+  awayVai        Float     @map("away_vai")
+  tipTeamId      Int       @map("tip_team_id")
+  homeWinProb    Float     @map("home_win_prob")
+  predHomeMargin Float     @map("pred_home_margin")
+  predictedAt    DateTime  @map("predicted_at") @db.Timestamptz(6)
+  lockedAt       DateTime? @map("locked_at") @db.Timestamptz(6) // set at first bounce; never changed after
+  fixture        Fixture   @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  tipTeam        Team      @relation(fields: [tipTeamId], references: [id])
+
+  @@id([fixtureId, source])
+  @@map("predictions")
+}
+
+// Each team's Elo rating after the latest match, written by data_pipeline/predict_round.py.
+model EloCurrent {
+  teamId     Int      @id @map("team_id")
+  rating     Float
+  asOf       DateTime @map("as_of") @db.Date // date of the last match included
+  configName String   @map("config_name") // e.g. "TUNED_CONFIG"
+  team       Team     @relation(fields: [teamId], references: [id])
+
+  @@map("elo_current")
 }
