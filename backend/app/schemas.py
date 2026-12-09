@@ -85,3 +85,42 @@ class Ratings(BaseModel):
 class Health(BaseModel):
     status: Literal["ok"]
     database: Literal["ok"]
+
+
+class LadderProjection(BaseModel):
+    expected_wins: float
+    expected_points: float
+    expected_percentage: float
+    finals: float                 # share of simulated seasons finishing inside the finals spots
+    top4: float
+    first: float
+    positions: list[float]        # share finishing in each place, 1st first
+
+
+class LadderTeam(BaseModel):
+    rank: int
+    team: str                     # AFL Tables name
+    played: int
+    wins: int
+    losses: int
+    draws: int
+    points_for: int
+    points_against: int
+    percentage: float             # points for / points against x 100 (0 before a game is played)
+    points: int
+    projection: LadderProjection | None
+
+
+class LadderRun(BaseModel):
+    simulations: int
+    generated_at: datetime
+
+
+class Ladder(BaseModel):
+    season: int
+    finals_spots: int             # 10 from 2026 (7th-10th play the Wildcard round), 8 before
+    as_of: date | None            # date of the last home-and-away result
+    latest_round: str | None      # round name of that result (fixture seasons only)
+    status: Literal["pre-season", "in-progress", "final"]
+    projection_run: LadderRun | None
+    teams: list[LadderTeam]
