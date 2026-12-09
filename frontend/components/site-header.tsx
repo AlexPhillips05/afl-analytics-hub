@@ -8,20 +8,30 @@ import { ThemeSwitcher } from "@/components/theme-switcher";
 
 const NAV = [
   { href: "/", label: "Tips" },
+  { href: "/ladder", label: "Ladder" },
+  { href: "/brownlow", label: "Brownlow" },
+  { href: "/fantasy", label: "Fantasy" },
   { href: "/about", label: "About" },
 ];
 
-/** The ink band: wordmark, navigation and colour mode. On the home page the season record continues the band below it. */
+/**
+ * The ink band: logo, navigation and colour mode. From lg it is one 56px row; narrower, the logo and colour mode
+ * share the top row and the navigation gets its own row beneath (scrolling sideways if it ever runs out of room).
+ * On the home page the season record continues the band below it.
+ */
 export function SiteHeader() {
   const pathname = usePathname();
   return (
     <header className="on-band bg-band text-band-ink">
-      <div className="mx-auto flex h-14 w-full max-w-[90rem] items-center gap-3 px-4 sm:gap-8 sm:px-8 lg:px-12">
-        <Link href="/" className="shrink-0">
+      <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center gap-x-8 px-4 sm:px-8 lg:h-14 lg:flex-nowrap lg:px-12">
+        <Link href="/" className="flex h-14 shrink-0 items-center">
           <Logo />
         </Link>
-        <nav aria-label="Main" className="ml-auto sm:ml-0">
-          <ul className="flex gap-5 text-sm font-semibold sm:gap-6">
+        <nav
+          aria-label="Main"
+          className="order-last -mx-4 w-[calc(100%+2rem)] overflow-x-auto border-t border-band-rule px-4 sm:-mx-8 sm:w-[calc(100%+4rem)] sm:px-8 lg:order-none lg:mx-0 lg:w-auto lg:border-t-0 lg:px-0"
+        >
+          <ul className="flex gap-6 text-sm font-semibold whitespace-nowrap">
             {NAV.map(({ href, label }) => {
               const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
               return (
@@ -29,7 +39,7 @@ export function SiteHeader() {
                   <Link
                     href={href}
                     aria-current={active ? "page" : undefined}
-                    className={`inline-block border-b-[3px] pt-[1.125rem] pb-[0.9375rem] transition-colors duration-150 ${
+                    className={`inline-block border-b-[3px] pt-3 pb-[0.5625rem] transition-colors duration-150 lg:pt-[1.125rem] lg:pb-[0.9375rem] ${
                       active
                         ? "border-band-ink text-band-ink"
                         : "border-transparent text-band-muted hover:text-band-ink"
@@ -42,7 +52,7 @@ export function SiteHeader() {
             })}
           </ul>
         </nav>
-        <div className="sm:ml-auto">
+        <div className="ml-auto">
           <ThemeSwitcher />
         </div>
       </div>
