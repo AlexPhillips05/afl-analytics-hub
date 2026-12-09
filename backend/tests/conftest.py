@@ -1,0 +1,92 @@
+import psycopg2
+import pytest
+from fastapi.testclient import TestClient
+
+from app.db import database_url, get_conn
+from app.main import app
+
+TABLES = (
+    "predictions, elo_current, fixtures, raw_afl_fixture, elo_ratings, elo_runs, team_match_stats, matches, "
+    "raw_afltables_results, raw_afltables_player_stats, teams, venues"
+)
+
+# A tiny hand-made world: 2026 backtest (two played games) and 2027 live (round 1 half played, round 2 to come).
+SEED = """
+INSERT INTO teams (id, name, state) VALUES (1, 'Sydney', 'NSW'), (2, 'Geelong', 'VIC'), (3, 'West Coast', 'WA'),
+                                            (4, 'Footscray', 'VIC');
+INSERT INTO venues (id, name, state) VALUES (1, 'S.C.G.', 'NSW'), (2, 'Perth Stadium', 'WA');
+INSERT INTO matches (id, afltables_game, season, round_number, round_code, is_final, date, venue_id, home_team_id,
+                     away_team_id, home_goals, home_behinds, away_goals, away_behinds) VALUES
+  ('afltables-1', 1, 2026, 1, 'R2', false, '2026-03-19', 1, 1, 2, 12, 8, 10, 10),   -- Sydney 80 d Geelong 70
+  ('afltables-2', 2, 2026, 2, 'R3', false, '2026-03-26', 2, 3, 1, 9, 6, 14, 6),     -- West Coast 60 lost to Sydney 90
+  ('afltables-3', 3, 2027, 1, 'R1', false, '2027-03-17', 1, 1, 4, 10, 10, 10, 10);  -- Sydney 70 drew Footscray 70
+INSERT INTO fixtures (id, season, round_number, round_name, is_final, start_time, time_confirmed, local_date,
+                      home_team_id, away_team_id, venue_id, match_id) VALUES
+  ('F26-1', 2026, 1, 'Round 1', false, '2026-03-19 08:30+00', true, '2026-03-19', 1, 2, 1, 'afltables-1'),
+  ('F26-2', 2026, 2, 'Round 2', false, '2026-03-26 10:10+00', true, '2026-03-26', 3, 1, 2, 'afltables-2'),
+  ('F27-1a', 2027, 1, 'Round 1', false, '2027-03-17 08:30+00', true, '2027-03-17', 1, 4, 1, 'afltables-3'),
+  ('F27-1b', 2027, 1, 'Round 1', false, '2027-03-18 09:10+00', true, '2027-03-18', 3, 2, 2, NULL),
+  ('F27-2', 2027, 2, 'Round 2', false, '2027-03-25 02:00+00', false, '2027-03-25', 2, 3, NULL, NULL);
+INSERT INTO predictions (fixture_id, source, model_version, home_elo, away_elo, home_vai, away_vai, tip_team_id,
+                         home_win_prob, pred_home_margin, predicted_at, locked_at) VALUES
+  ('F26-1', 'backtest', 'bt', 1550, 1500, 20, 0, 1, 0.75, 6, now(), '2026-03-19 08:30+00'),
+  ('F26-2', 'backtest', 'bt', 1520, 1500, 75, 0, 3, 0.60, 5, now(), '2026-03-26 10:10+00'),
+  ('F27-1a', 'live', 'v1', 1560, 1500, 20, 0, 1, 0.65, 9, now(), '2027-03-17 08:30+00'),
+  ('F27-1b', 'live', 'v1', 1500, 1540, 75, 0, 3, 0.55, 2, now(), NULL),
+  ('F27-2', 'live', 'v1', 1540, 1500, 0, 0, 2, 0.58, 4, now(), NULL);
+INSERT INTO elo_current (team_id, rating, as_of, config_name) VALUES
+  (1, 1580.5, '2027-03-17', 'TUNED_CONFIG'), (2, 1530.0, '2027-03-17', 'TUNED_CONFIG'),
+  (3, 1490.0, '2027-03-17', 'TUNED_CONFIG');
+"""
+
+
+@pytest.fixture
+def test_url():
+    try:
+        return database_url("TEST_DATABASE_URL")
+    except RuntimeError:
+        pytest.skip("TEST_DATABASE_URL not set")
+
+
+def _reset(url: str, seed: bool) -> None:
+    conn = psycopg2.connect(url)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("SELECT current_database()")
+            name = cur.fetchone()[0]
+            # Safety net: never truncate anything that isn't a test database.
+            assert name.endswith("_test"), f"refusing to truncate non-test database {name!r}"
+            cur.execute(f"TRUNCATE {TABLES} RESTART IDENTITY CASCADE")
+            if seed:
+                cur.execute(SEED)
+    finally:
+        conn.close()
+
+
+def _client(url: str) -> TestClient:
+    def test_conn():
+        conn = psycopg2.connect(url)
+        conn.set_session(readonly=True, autocommit=True)
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    app.dependency_overrides[get_conn] = test_conn
+    return TestClient(app)
+
+
+@pytest.fixture
+def client(test_url):
+    """API client on the TEST database, seeded with SEED. The schema must already be applied
+    (cd database && npm run migrate:deploy:test)."""
+    _reset(test_url, seed=True)
+    yield _client(test_url)
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def empty_client(test_url):
+    _reset(test_url, seed=False)
+    yield _client(test_url)
+    app.dependency_overrides.clear()
