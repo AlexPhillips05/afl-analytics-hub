@@ -271,7 +271,7 @@ A neutral scoresheet palette (chalk, ink, graphite rules) with one fluoro voice,
 Club colours are data, not tokens: each club's primary colour lives in `lib/teams.ts` (an unknown club falls back to a neutral grey). Text on a club colour is chosen by contrast (`readableTextOn`: white or near-black, whichever reads better). Each club also has a **clash colour** (its second colour). Like the AFL's clash guernseys, when two clubs' primaries are within CIE76 Delta E 30 of each other (navy v navy, red v red, blue v blue), the away club's field wears its clash colour; the home club always keeps its primary (`fieldColours` in `lib/teams.ts`; a test checks every possible pairing ends up at least Delta E 30 apart, and every clash colour passes AA with its text). Pale fields (a white clash colour, Richmond's yellow) get a 1px ink edge so they hold against chalk. A club's code is always visible: inside its field when the field is at least 4rem wide, otherwise in ink in the lane just outside the bar, so colour is never the only carrier of who is who.
 
 ### Named Rules
-**The Model's Voice Rule.** Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the seam, the Working result. The only other uses are system affordances (text selection, and the focus ring in dark mode and on the ink band). Never use it for links, buttons, headings or decoration.
+**The Model's Voice Rule.** Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the finish strip, the seam, the Working result. The only other uses are system affordances (text selection, and the focus ring in dark mode and on the ink band). Never use it for links, buttons, headings or decoration.
 
 **The Hollow Miss Rule.** A wrong tip loses its fluoro: the marker becomes hollow (1.5px ink outline), its text is struck through and it gains a cross. A tip that came in keeps its fluoro and gains a tick; a draw gains an equals sign. Outcomes are never red or green; club colours own those hues.
 
@@ -362,6 +362,13 @@ The ink band header is 56px: the logo (the posts mark, four flat bars like the g
 
 ### Working Panel
 Opening a row's Working reveals, on the surface colour, each club's stack (Elo rating, venue adjustment, strength, under a 3px club-coloured rule) either side of the equation: the gap, the 400-point logistic with its result highlighted in fluoro, the predicted margin and, after the game, the margin error and bits. The panel opens by animating grid rows from 0fr to 1fr (300ms, ease-out-quart; instant under reduced motion) and is inert while closed.
+
+### Ladder Table
+A ruled table, not cards. Each row: rank in condensed graphite, the club code on a 48x28px club-colour field (pale colours get the ink edge), the club name (short name on phones), points in the condensed voice, then percentage in 14px tabular figures (a dash until the club has played). On projected seasons the columns continue with Finals, Top 4 and 1st chances (Finals in the condensed voice), projected wins, projected percentage and the Finish strip, and the record (played, won, lost, drawn) comes last, so Finals sits on a phone's first screen. Past seasons show the record straight after percentage. The club column stays pinned when the table scrolls sideways on phones.
+Dividers: a heavy 3px ink rule labelled "Finals line" under the last finals spot; dashed ink rules labelled "Top 4" and, from 2026, "7th to 10th play the Wildcard round".
+
+### Finish Strip
+One 7px cell per place, filled fluoro (the model's voice) to that place's share of the simulations, scaled to the club's most likely place so the shape reads at a glance, on a hairline track; a 6px gap marks the finals line. Labelled for screen readers ("Most likely 3rd (35%); 85% chance of 2nd to 4th").
 
 ### Notice
 Empty and error states are a ruled block, not a card: a 3px ink rule, a condensed title at 24px and a 14px graphite explanation, capped at 672px wide.
