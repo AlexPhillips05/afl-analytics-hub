@@ -1,5 +1,5 @@
 ---
-name: AFL Analytics Hub
+name: Behind the Posts
 description: A transparent AFL tipping model, every game two club colour fields meeting at the model's seam.
 colors:
   ground: "light-dark(#f2f2ee, #121210)"
@@ -24,11 +24,25 @@ typography:
     lineHeight: 0.78
     letterSpacing: "-0.01em"
     fontVariation: "'wdth' 62"
+  display-phone:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "4rem"
+    fontWeight: 850
+    lineHeight: 0.78
+    letterSpacing: "-0.01em"
+    fontVariation: "'wdth' 62"
   headline:
     fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
     fontSize: "3.5rem"
     fontWeight: 850
     lineHeight: 1
+    letterSpacing: "0.01em"
+    fontVariation: "'wdth' 62"
+  headline-phone:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "2.75rem"
+    fontWeight: 850
+    lineHeight: 0.95
     letterSpacing: "0.01em"
     fontVariation: "'wdth' 62"
   title:
@@ -38,6 +52,35 @@ typography:
     lineHeight: 1
     letterSpacing: "0.01em"
     fontVariation: "'wdth' 62"
+  title-phone:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.75rem"
+    fontWeight: 850
+    lineHeight: 1
+    letterSpacing: "0.01em"
+    fontVariation: "'wdth' 62"
+  figure:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 850
+    lineHeight: 1
+    letterSpacing: "0.01em"
+    fontFeature: "'tnum'"
+    fontVariation: "'wdth' 62"
+  wordmark:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.375rem"
+    fontWeight: 850
+    lineHeight: 1
+    letterSpacing: "0.025em"
+    fontVariation: "'wdth' 62"
+  wordmark-phone:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.0625rem"
+    fontWeight: 850
+    lineHeight: 0.9
+    letterSpacing: "0.025em"
+    fontVariation: "'wdth' 62"
   code:
     fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.625rem"
@@ -45,6 +88,13 @@ typography:
     lineHeight: 1
     letterSpacing: "0.01em"
     fontFeature: "'tnum'"
+    fontVariation: "'wdth' 62"
+  code-lane:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 850
+    lineHeight: 1
+    letterSpacing: "0.01em"
     fontVariation: "'wdth' 62"
   title-small:
     fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
@@ -109,6 +159,13 @@ components:
     typography: "{typography.code}"
     padding: "0 14px"
     height: "44px"
+  team-field-phone:
+    padding: "0 10px"
+    height: "48px"
+  field-lane:
+    textColor: "{colors.ink}"
+    typography: "{typography.code-lane}"
+    width: "40px"
   select:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
@@ -123,10 +180,33 @@ components:
     textColor: "{colors.band-ink}"
     height: "56px"
     padding: "0 48px"
+  logo:
+    textColor: "{colors.band-ink}"
+    typography: "{typography.wordmark}"
+    height: "28px"
+  logo-phone:
+    typography: "{typography.wordmark-phone}"
+    height: "24px"
+  nav-link:
+    textColor: "{colors.band-muted}"
+    typography: "{typography.body}"
+  nav-link-active:
+    textColor: "{colors.band-ink}"
+  theme-switch:
+    textColor: "{colors.band-muted}"
+    rounded: "{rounded.none}"
+    size: "36px"
+  theme-switch-phone:
+    size: "32px"
+  theme-switch-active:
+    textColor: "{colors.band-ink}"
   record-bar:
     backgroundColor: "{colors.band}"
     textColor: "{colors.band-ink}"
     padding: "12px 48px"
+  record-figure:
+    textColor: "{colors.band-ink}"
+    typography: "{typography.figure}"
   status-chip:
     textColor: "{colors.ink}"
     typography: "{typography.label}"
@@ -138,6 +218,11 @@ components:
     typography: "{typography.label}"
     rounded: "{rounded.none}"
     padding: "2px 6px"
+  round-score-chip:
+    backgroundColor: "{colors.marker}"
+    textColor: "{colors.marker-ink}"
+    rounded: "{rounded.none}"
+    padding: "2px 6px"
   working-panel:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
@@ -145,7 +230,7 @@ components:
     padding: "16px 24px"
 ---
 
-# Design System: AFL Analytics Hub
+# Design System: Behind the Posts
 
 ## Overview
 
@@ -155,7 +240,7 @@ Club colour is the material. Every game is two full-bleed club colour fields, ho
 
 The system is dense and flat. There are no cards, no rounded corners and no drop shadows; separation comes from rules, the ink band and the club fields themselves. One colour belongs to the model: a fluoro marker that appears only where the model speaks (its tip, a tip that came in, the record's round-by-round proof). Everything else is ink on chalk, so the fluoro is never confused with decoration and club colours are never confused with outcomes.
 
-The page follows the device's light or dark setting. Dark mode is the same world at night: a near-black ground, an ink band lifted one step so it still reads as a band, and a faint edge on club fields so navy and black clubs hold their shape.
+The page follows the device's light or dark setting by default; a three-way switch on the ink band (match device, light, dark) can force either, remembered per browser. Dark mode is the same world at night: a near-black ground, an ink band lifted one step so it still reads as a band, and a faint edge on club fields so navy and black clubs hold their shape.
 
 **Key Characteristics:**
 - Two club colour fields per game, meeting at a fluoro seam on a shared dashed 50% axis.
@@ -183,14 +268,14 @@ A neutral scoresheet palette (chalk, ink, graphite rules) with one fluoro voice,
 - **Focus** (`focus`): ink in light mode, fluoro in dark mode and on the ink band.
 
 ### Club colours
-Club colours are data, not tokens: each club's primary colour lives in `lib/teams.ts` (an unknown club falls back to a neutral grey). Text on a club colour is chosen by contrast (`readableTextOn`: white or near-black, whichever reads better). Only primary colours are modelled so far; several clubs read as near-twins (Carlton, Melbourne and Collingwood are all near-black; Essendon, St Kilda, Sydney and Gold Coast are all red; West Coast, North Melbourne and the Bulldogs are all royal blue). The club code and name always sit on the field, so colour is never the only carrier of who is who.
+Club colours are data, not tokens: each club's primary colour lives in `lib/teams.ts` (an unknown club falls back to a neutral grey). Text on a club colour is chosen by contrast (`readableTextOn`: white or near-black, whichever reads better). Each club also has a **clash colour** (its second colour). Like the AFL's clash guernseys, when two clubs' primaries are within CIE76 Delta E 30 of each other (navy v navy, red v red, blue v blue), the away club's field wears its clash colour; the home club always keeps its primary (`fieldColours` in `lib/teams.ts`; a test checks every possible pairing ends up at least Delta E 30 apart, and every clash colour passes AA with its text). Pale fields (a white clash colour, Richmond's yellow) get a 1px ink edge so they hold against chalk. A club's code is always visible: inside its field when the field is at least 4rem wide, otherwise in ink in the lane just outside the bar, so colour is never the only carrier of who is who.
 
 ### Named Rules
-**The Model's Voice Rule.** Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the seam, the Working result. The only other uses are system affordances (text selection, and the focus ring in dark mode and on the ink band). Never use it for links, buttons, headings or decoration.
+**The Model's Voice Rule.** Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the seam, the Working result. The only other uses are system affordances (text selection, and the focus ring in dark mode and on the ink band). Never use it for links, buttons, headings or decoration.
 
 **The Hollow Miss Rule.** A wrong tip loses its fluoro: the marker becomes hollow (1.5px ink outline), its text is struck through and it gains a cross. A tip that came in keeps its fluoro and gains a tick; a draw gains an equals sign. Outcomes are never red or green; club colours own those hues.
 
-**The Club Colour Is Material Rule.** Club colours appear only as fields: the team fields, the club swatches, and the 3px club-coloured rule atop each side of the Working panel. Never use a club colour as text on chalk, and never put text on one without `readableTextOn`.
+**The Club Colour Is Material Rule.** Club colours appear only as fields: the team fields, the club swatches, and the 3px club-coloured rule atop each side of the Working panel (which uses the same, possibly clash, colour as the row; a pale colour falls back to an ink rule). Never use a club colour as text on chalk, and never put text on one without `readableTextOn`.
 
 ## Typography
 
@@ -201,14 +286,17 @@ Club colours are data, not tokens: each club's primary colour lives in `lib/team
 
 ### Hierarchy
 - **Display** (condensed 850, 96px; 64px on phones; line-height 0.78): the round mark ("R1") beside the round heading. One per page.
-- **Headline** (condensed 850, 56px; 44px on phones; line-height 1): page titles on About and the style guide.
+- **Headline** (condensed 850, 56px, line-height 1; 44px at line-height 0.95 on phones): page titles on About and the style guide.
 - **Title** (condensed 850, 32px; 28px on phones; line-height 1): the round heading ("Round 1, 2027").
-- **Code** (condensed 850, 26px, line-height 1): club codes on the fields, the tip marker, About section headings, club swatches. Record bar figures use the same voice at 24px.
+- **Code** (condensed 850, 26px, line-height 1): club codes on the fields, the tip marker, About section headings, club swatches.
+- **Figure** (condensed 850, 24px, line-height 1): the record bar's four figures and the Notice title.
+- **Wordmark** (condensed 850, 22px, line-height 1, 0.025em tracking): "Behind the Posts" in the header from 640px; on phones 17px on two lines at line-height 0.9.
+- **Code Lane** (condensed 850, 20px, line-height 1, ink): a club code that has stepped out of a field too narrow for it into the lane beside the bar.
 - **Title Small** (condensed 850, 18px): club names atop the Working stacks, the Working gap figure, style guide section headings.
 - **Body Reading** (400, 16px, line-height 1.75, max 68ch): About prose. Its lead paragraph is 18px on a 32px line.
 - **Body** (400 or 600, 14px, line-height 1.5): UI text: navigation, selects, the Working panel, notices, sublines.
 - **Meta** (400 or 600, 13px, line-height 20px): a game row's time and venue, and the line under the tip marker. A caption step, not a UI step.
-- **Label** (600, 12px): select labels, record bar stat labels, footer. The table's column labels add uppercase and 0.025em tracking. The condensed voice at 12px with wider tracking marks the status and Backtest chips.
+- **Label** (600, 12px): select labels, record bar stat labels, footer. The table's column labels add uppercase and 0.025em tracking. The condensed voice at 12px with wider tracking marks the status and Backtest chips; the round score chip sets its figures at 16px with "correct" at 12px.
 
 ### Named Rules
 **The Jumper Number Rule.** Condensed black caps (`cond`: wdth 62, weight 850, uppercase) are for codes, numerals and titles only. Anything read as a sentence, and every control label, is normal width.
@@ -221,7 +309,7 @@ A single 1440px column (`max-width`) with gutters of 16px on phones, 32px from 6
 
 The home page is a ruled table of games. From 768px each game is one row on a three-column grid: when and where (184px), the club fields (flexible), and the tip with its Working toggle (352px), with 16px between columns and roughly 60px per row, so a nine-game round fits a 1440x900 viewport. Column labels sit above the first rule. The dashed 50% axis runs behind every row at the centre of the fields column, so all seams share it. On phones each game stacks: when and where on one line, then the fields at full width (48px tall), then the tip.
 
-The fields show the club code down to about an 11% share and the short name wherever the field is at least 136px wide (a container query on each field), so names drop out gracefully on narrow screens and lopsided games.
+The bar reserves a 40px lane on each side (always, so the 50% axis stays centred). Each field is a size container: the club code shows inside from 64px wide and the short name from 136px; a field narrower than 64px puts its code in the lane beside the bar instead, in condensed ink at 20px. Names drop out gracefully on narrow screens and lopsided games; codes never do.
 
 Spacing follows a 4px rhythm. Rows have 8-12px vertical padding; page sections are 32px apart; About sections 40px apart. Reading text is capped at 68ch.
 
@@ -230,17 +318,18 @@ Spacing follows a 4px rhythm. Rows have 8-12px vertical padding; page sections a
 
 ## Elevation & Depth
 
-Flat. Nothing lifts off the page: depth comes from the ink band against chalk, the surface step of the open Working panel, and the weight of rules (1px hairlines between rows, 1.5px ink outlines on controls and chips, 3px ink or club rules above blocks). The one box-shadow in the system is not elevation: an inset 1px edge on club fields and swatches, transparent in light mode and white at 18% in dark mode, so dark club colours hold their edge against a dark ground.
+Flat. Nothing lifts off the page: depth comes from the ink band against chalk, the surface step of the open Working panel, and the weight of rules (1px hairlines between rows, 1.5px ink outlines on controls and chips, 3px ink or club rules above blocks). The one box-shadow in the system is not elevation: an inset 1px edge on club fields and swatches, transparent in light mode and white at 18% in dark mode, so dark club colours hold their edge against a dark ground; a pale field takes an ink edge instead.
 
 ### Shadow Vocabulary
 - **Field Edge** (`box-shadow: inset 0 0 0 1px var(--field-edge)`): club fields and club swatches only.
+- **Pale Field Edge** (`box-shadow: inset 0 0 0 1px var(--rule-strong)`): replaces the field edge on a pale field (relative luminance above 0.6: a white clash colour, Richmond's yellow) in both modes, so it holds against chalk.
 
 ### Named Rules
 **The Flat Field Rule.** No drop shadows, glows or blurs. If something needs separating, rule it.
 
 ## Shapes
 
-Square everything (0px radius): fields, markers, chips, selects, panels, focus rings. Icons are drawn on a 16px grid with 2px square-capped, mitred strokes in `currentColor` (tick, cross, equals, lock, chevron, arrow); no icon fonts or glyphs stand in for them. Outlines are drawn inset (1.5px ring) so a hollow marker is the same size as a filled one. Rules carry the structure: hairline between rows, dashed for the 50% axis and About's definition list, 3px heavy rule above a block's title.
+Square everything (0px radius): fields, markers, chips, selects, panels, focus rings. Icons are drawn on a 16px grid with 2px square-capped, mitred strokes in `currentColor` (tick, cross, equals, lock, chevron, arrow, and the device, sun and moon of the colour mode switch); no icon fonts or glyphs stand in for them. Outlines are drawn inset (1.5px ring) so a hollow marker is the same size as a filled one. The logo's posts mark follows the same geometry: four flat square-cut bars, the goal posts tall and the behind posts short. Rules carry the structure: hairline between rows, dashed for the 50% axis and About's definition list, 3px heavy rule above a block's title.
 
 ### Named Rules
 **The Square Corner Rule.** Radius is 0 throughout. A rounded corner reads as a SaaS card, which this is not.
@@ -248,7 +337,7 @@ Square everything (0px radius): fields, markers, chips, selects, panels, focus r
 ## Components
 
 ### Team Fields (signature)
-Two full-bleed club fields in one 44px row (48px on phones): home from the left at its win-probability width, away filling the rest. At the boundary a 6px fluoro seam, outlined 1.5px in ink, overhangs the row by 4px top and bottom. A 2px dashed line at 50% sits over the fields in a difference blend so it shows on any club colour. Each side carries the club code (Code style) and short name (14px, 600) in `readableTextOn` text. The whole bar is one labelled image ("Sydney Swans 62%, Geelong Cats 38%").
+Two full-bleed club fields in one 44px row (48px on phones), inside a 40px lane each side: home from the left at its win-probability width, away filling the rest, each in the colour `fieldColours` gives it (the away club wears its clash colour when the primaries clash). At the boundary a 6px fluoro seam, outlined 1.5px in ink, overhangs the row by 4px top and bottom. A 2px dashed line at 50% sits over the fields in a difference blend so it shows on any club colour. Each side carries the club code (Code style, from a 64px-wide field) and short name (14px, 600, from 136px) in `readableTextOn` text; a narrower field's code sits in the lane in the Code Lane style. A pale field takes the Pale Field Edge. The whole bar is one labelled image ("Sydney Swans 62%, Geelong Cats 38%").
 - **Motion:** on load each home field slides out from the 50% axis to its probability (520ms, ease-out-quart, 28ms stagger per row), once. Under reduced motion the fields render in place.
 
 ### Tip Marker
@@ -263,12 +352,13 @@ There is one button: the row's "Working" disclosure. It is a text button, not a 
 ### Chips
 - **Status:** the round's status in the condensed voice at 12px, 1.5px inset ink outline, 2px by 6px padding, square.
 - **Backtest:** the same shape filled ink with chalk text. Backtest numbers are always labelled with it.
+- **Round score:** on a round with results, "6/9 correct" in the condensed voice on fluoro (the model's record), after the status chips; the subline adds the round's MAE and bits per game.
 
 ### Inputs / Fields
 Native selects, so phones get their own picker. Each is 40px tall, square, a 1.5px ink border on the surface colour, 14px 600 text, a drawn chevron at right, and a 12px graphite label above. Hover steps the fill to the ground (150ms). Choosing a season or round updates the URL.
 
 ### Navigation
-The ink band header is 56px: the wordmark in the condensed voice at 22px, then Tips and About in 14px 600. The active item is band-ink with a 3px band-ink underline flush with the band's bottom; inactive items are band-muted, turning band-ink on hover. The season record bar continues the band directly below on the home page: its label, four figures (tips, % correct, MAE, bits per game) as 24px condensed figures with 12px labels, the round strip (one 5px bar per round, filled fluoro to that round's share correct over a band-rule track, 28px tall), and "How we measure".
+The ink band header is 56px: the logo (the posts mark, four flat bars like the goal and behind posts, then "Behind the Posts" in the condensed voice at 22px; two lines at 17px on phones), then Tips and About in 14px 600, and at the right the colour mode switch: three 36px square icon radios (device, sun, moon; 32px on phones), band-muted, the chosen one band-ink with a 1.5px inset band-ink ring. The browser tab icon is the posts mark in chalk on an ink tile (`app/icon.svg`). The active item is band-ink with a 3px band-ink underline flush with the band's bottom; inactive items are band-muted, turning band-ink on hover. The season record bar continues the band directly below on the home page: its label, four figures (tips, % correct, MAE, bits per game) as 24px condensed figures with 12px labels, the round strip (one 5px bar per round, filled fluoro to that round's share correct over a band-rule track, 28px tall), and "How we measure".
 
 ### Working Panel
 Opening a row's Working reveals, on the surface colour, each club's stack (Elo rating, venue adjustment, strength, under a 3px club-coloured rule) either side of the equation: the gap, the 400-point logistic with its result highlighted in fluoro, the predicted margin and, after the game, the margin error and bits. The panel opens by animating grid rows from 0fr to 1fr (300ms, ease-out-quart; instant under reduced motion) and is inert while closed.
@@ -283,10 +373,10 @@ Skeleton rows match the real grid in the hairline colour and breathe (opacity to
 
 ### Do:
 - **Do** draw every game as two club fields meeting at a fluoro seam on the shared dashed 50% axis.
-- **Do** keep fluoro (#e4ff3a) for the model's voice: tip, tip that came in, record strip, seam, Working result.
+- **Do** keep fluoro (#e4ff3a) for the model's voice: tip, tip that came in, record strip, round score chip, seam, Working result.
 - **Do** show a wrong tip as a hollow, struck-through marker with a cross, and a correct one as fluoro with a tick.
 - **Do** use the condensed voice (wdth 62, 850, uppercase) for codes, numerals and titles, and wdth 100 for reading and controls.
-- **Do** pick text on club colours with `readableTextOn`, and always print the club code or name on its field.
+- **Do** pick text on club colours with `readableTextOn`, choose field colours with `fieldColours`, and always print the club code, on its field or in the lane beside it.
 - **Do** keep UI text at 14px or more and captions at 12px or more, and meet WCAG AA in both light and dark.
 - **Do** use the drawn 16px square-capped icons from `components/icons.tsx`.
 - **Do** use native selects for pickers and put the choice in the URL.

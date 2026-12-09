@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-09T07:08:46+00:00",
-  "title": "Design System: AFL Analytics Hub",
+  "generatedAt": "2026-12-09T08:55:42+00:00",
+  "title": "Design System: Behind the Posts",
   "extensions": {
     "colorMeta": {
       "ground": {
@@ -235,17 +235,45 @@
         "displayName": "Round Mark",
         "purpose": "The round mark beside the round heading; 64px on phones. One per page."
       },
+      "display-phone": {
+        "displayName": "Round Mark, phones",
+        "purpose": "The round mark below 640px."
+      },
       "headline": {
         "displayName": "Page Title",
         "purpose": "Page titles (About, style guide); 44px on phones."
+      },
+      "headline-phone": {
+        "displayName": "Page Title, phones",
+        "purpose": "Page titles below 640px."
       },
       "title": {
         "displayName": "Round Heading",
         "purpose": "The round heading; 28px on phones."
       },
+      "title-phone": {
+        "displayName": "Round Heading, phones",
+        "purpose": "The round heading below 640px."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Record bar figures and the Notice title."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "\"Behind the Posts\" in the header from 640px, one line."
+      },
+      "wordmark-phone": {
+        "displayName": "Wordmark, phones",
+        "purpose": "The wordmark on two lines below 640px."
+      },
       "code": {
         "displayName": "Jumper Code",
         "purpose": "Club codes on fields, the tip marker, About section headings, club swatches."
+      },
+      "code-lane": {
+        "displayName": "Lane Code",
+        "purpose": "A club code in ink in the lane beside the bar when its field is under 4rem wide."
       },
       "title-small": {
         "displayName": "Stack Title",
@@ -273,6 +301,11 @@
         "name": "field-edge",
         "value": "inset 0 0 0 1px var(--field-edge)",
         "purpose": "Club fields and swatches only; transparent in light mode, white at 18% in dark mode. Not elevation."
+      },
+      {
+        "name": "pale-field-edge",
+        "value": "inset 0 0 0 1px var(--rule-strong)",
+        "purpose": "Replaces field-edge on pale club fields (relative luminance above 0.6), both modes. Not elevation."
       }
     ],
     "motion": [
@@ -299,7 +332,7 @@
       {
         "name": "state-colour",
         "value": "color / background-color 150ms",
-        "purpose": "Hover on nav, selects and the Working toggle."
+        "purpose": "Hover on nav, selects, the Working toggle and the colour mode switch."
       },
       {
         "name": "breathe",
@@ -321,6 +354,11 @@
         "value": "1024px"
       },
       {
+        "name": "field-code",
+        "value": "4rem (container)",
+        "purpose": "A club field shows its code inside from this width; narrower, the code moves to the lane."
+      },
+      {
         "name": "field-name",
         "value": "8.5rem (container)",
         "purpose": "A club field shows its short name from this width."
@@ -332,9 +370,9 @@
       "name": "Team Fields",
       "kind": "custom",
       "refersTo": "team-field",
-      "description": "The signature: home and away club colour fields meeting at the fluoro seam at the win probability, over the shared dashed 50% axis.",
-      "html": "<div class=\"ds-fields\" role=\"img\" aria-label=\"Sydney Swans 62%, Geelong Cats 38%\"><span class=\"ds-field ds-field-home\" style=\"width:62%;background:#D3231A;color:#ffffff\"><span class=\"ds-field-code\">SYD</span><span class=\"ds-field-name\">Sydney</span><span class=\"ds-seam\"></span></span><span class=\"ds-field ds-field-away\" style=\"background:#1C3C63;color:#ffffff\"><span class=\"ds-field-name\">Geelong</span><span class=\"ds-field-code\">GEE</span></span><span class=\"ds-axis\"></span></div>",
-      "css": ".ds-fields { position: relative; display: flex; height: 44px; width: 100%; } .ds-field { display: flex; align-items: center; gap: 8px; padding: 0 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--field-edge, transparent); } .ds-field-home { position: relative; z-index: 1; animation: ds-seam-in 520ms cubic-bezier(0.25, 1, 0.5, 1) both; } .ds-field-away { flex: 1; justify-content: flex-end; } .ds-field-code { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; font-size: 1.625rem; line-height: 1; } .ds-field-name { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 600; white-space: nowrap; } .ds-seam { position: absolute; top: -4px; bottom: -4px; right: -3px; width: 6px; z-index: 2; background: var(--marker, #e4ff3a); box-shadow: 0 0 0 1.5px var(--ink, #141414); } .ds-axis { position: absolute; top: 0; bottom: 0; left: 50%; z-index: 1; border-left: 2px dashed rgb(255 255 255 / 0.7); mix-blend-mode: difference; pointer-events: none; } @keyframes ds-seam-in { from { width: 50%; } } @media (prefers-reduced-motion: reduce) { .ds-field-home { animation: none; } }"
+      "description": "The signature: home and away club colour fields meeting at the fluoro seam at the win probability, over the shared dashed 50% axis, inside a 40px lane each side. A clashing away club wears its clash colour; a pale field takes an ink edge.",
+      "html": "<div class=\"ds-fields-wrap\"><div class=\"ds-fields\" role=\"img\" aria-label=\"Carlton 71%, Collingwood 29%\"><span class=\"ds-field ds-field-home\" style=\"width:71%;background:#0E1E2D;color:#ffffff\"><span class=\"ds-field-code\">CAR</span><span class=\"ds-field-name\">Carlton</span><span class=\"ds-seam\"></span></span><span class=\"ds-field ds-field-away ds-field-pale\" style=\"background:#FFFFFF;color:#141414\"><span class=\"ds-field-name\">Collingwood</span><span class=\"ds-field-code\">COL</span></span><span class=\"ds-axis\"></span></div></div>",
+      "css": ".ds-fields-wrap { padding: 0 40px; } .ds-fields { position: relative; display: flex; height: 44px; width: 100%; } .ds-field { display: flex; align-items: center; gap: 8px; padding: 0 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--field-edge, transparent); } .ds-field-home { position: relative; z-index: 1; animation: ds-seam-in 520ms cubic-bezier(0.25, 1, 0.5, 1) both; } .ds-field-away { flex: 1; justify-content: flex-end; } .ds-field-code { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; font-size: 1.625rem; line-height: 1; } .ds-field-name { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 600; white-space: nowrap; } .ds-seam { position: absolute; top: -4px; bottom: -4px; right: -3px; width: 6px; z-index: 2; background: var(--marker, #e4ff3a); box-shadow: 0 0 0 1.5px var(--ink, #141414); } .ds-axis { position: absolute; top: 0; bottom: 0; left: 50%; z-index: 1; border-left: 2px dashed rgb(255 255 255 / 0.7); mix-blend-mode: difference; pointer-events: none; } @keyframes ds-seam-in { from { width: 50%; } } @media (prefers-reduced-motion: reduce) { .ds-field-home { animation: none; } } .ds-field-pale { box-shadow: inset 0 0 0 1px var(--rule-strong, #141414); }"
     },
     {
       "name": "Tip Marker",
@@ -372,9 +410,17 @@
       "name": "Site Header",
       "kind": "nav",
       "refersTo": "site-header",
-      "description": "The ink band: condensed wordmark and Tips/About, active item underlined 3px.",
-      "html": "<header class=\"ds-header\"><a class=\"ds-wordmark\" href=\"#\">Footy Model</a><nav aria-label=\"Main\"><a class=\"ds-nav ds-nav-active\" href=\"#\" aria-current=\"page\">Tips</a><a class=\"ds-nav\" href=\"#\">About</a></nav></header>",
-      "css": ".ds-header { display: flex; align-items: center; gap: 32px; height: 56px; padding: 0 48px; background: var(--band, #141414); color: var(--band-ink, #f2f2ee); } .ds-header nav { display: flex; gap: 24px; } .ds-wordmark { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; font-size: 1.375rem; line-height: 1; letter-spacing: 0.025em; color: inherit; text-decoration: none; } .ds-nav { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; display: inline-block; padding: 18px 0 15px; font-size: 0.875rem; font-weight: 600; color: var(--band-muted, #a8a8a0); text-decoration: none; border-bottom: 3px solid transparent; transition: color 150ms; } .ds-nav:hover { color: var(--band-ink, #f2f2ee); } .ds-nav-active { color: var(--band-ink, #f2f2ee); border-bottom-color: var(--band-ink, #f2f2ee); } .ds-header a:focus-visible { outline: 2px solid var(--marker, #e4ff3a); outline-offset: 2px; }"
+      "description": "The ink band: the posts mark and condensed wordmark, Tips/About with a 3px underline on the active item, and the colour mode switch at the right.",
+      "html": "<header class=\"ds-header\"><a class=\"ds-logo\" href=\"#\"><svg class=\"ds-posts\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><rect x=\"1.5\" y=\"9\" width=\"3\" height=\"13\"/><rect x=\"7.5\" y=\"2\" width=\"3\" height=\"20\"/><rect x=\"13.5\" y=\"2\" width=\"3\" height=\"20\"/><rect x=\"19.5\" y=\"9\" width=\"3\" height=\"13\"/></svg><span class=\"ds-wordmark\">Behind the Posts</span></a><nav aria-label=\"Main\"><a class=\"ds-nav ds-nav-active\" href=\"#\" aria-current=\"page\">Tips</a><a class=\"ds-nav\" href=\"#\">About</a></nav></header>",
+      "css": ".ds-header { display: flex; align-items: center; gap: 32px; height: 56px; padding: 0 48px; background: var(--band, #141414); color: var(--band-ink, #f2f2ee); } .ds-header nav { display: flex; gap: 24px; } .ds-logo { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; } .ds-posts { width: 28px; height: 28px; flex-shrink: 0; } .ds-wordmark { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; font-size: 1.375rem; line-height: 1; letter-spacing: 0.025em; white-space: nowrap; } .ds-nav { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; display: inline-block; padding: 18px 0 15px; font-size: 0.875rem; font-weight: 600; color: var(--band-muted, #a8a8a0); text-decoration: none; border-bottom: 3px solid transparent; transition: color 150ms; } .ds-nav:hover { color: var(--band-ink, #f2f2ee); } .ds-nav-active { color: var(--band-ink, #f2f2ee); border-bottom-color: var(--band-ink, #f2f2ee); } .ds-header a:focus-visible { outline: 2px solid var(--marker, #e4ff3a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Colour Mode Switch",
+      "kind": "custom",
+      "refersTo": "theme-switch",
+      "description": "Three square icon radios on the ink band (match device, light, dark); the chosen one band-ink with a 1.5px inset ring. 36px, 32px on phones.",
+      "html": "<fieldset class=\"ds-theme\"><legend class=\"ds-sr\">Colour mode</legend><label class=\"ds-theme-opt\" title=\"Match device\"><input type=\"radio\" name=\"ds-mode\" checked><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\" aria-hidden=\"true\"><path d=\"M2 3h12v8H2z\" /><path d=\"M5.5 14h5M8 11v3\" /></svg><span class=\"ds-sr\">Match device</span></label><label class=\"ds-theme-opt\" title=\"Light\"><input type=\"radio\" name=\"ds-mode\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\" aria-hidden=\"true\"><path d=\"M5.5 5.5h5v5h-5z\" /><path d=\"M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.2 1.2M11.8 11.8 13 13M13 3l-1.2 1.2M4.2 11.8 3 13\" /></svg><span class=\"ds-sr\">Light</span></label><label class=\"ds-theme-opt\" title=\"Dark\"><input type=\"radio\" name=\"ds-mode\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\" aria-hidden=\"true\"><path d=\"M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7z\" /></svg><span class=\"ds-sr\">Dark</span></label></fieldset>",
+      "css": ".ds-theme { display: inline-flex; margin: 0; padding: 4px; border: 0; background: var(--band, #141414); } .ds-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } .ds-theme-opt { position: relative; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; color: var(--band-muted, #a8a8a0); cursor: pointer; transition: color 150ms; } .ds-theme-opt:hover { color: var(--band-ink, #f2f2ee); } .ds-theme-opt input { position: absolute; inset: 0; margin: 0; appearance: none; opacity: 0; cursor: pointer; } .ds-theme-opt svg { pointer-events: none; } .ds-theme-opt:has(input:checked) { color: var(--band-ink, #f2f2ee); box-shadow: inset 0 0 0 1.5px var(--band-ink, #f2f2ee); } .ds-theme-opt:has(input:focus-visible) { outline: 2px solid var(--marker, #e4ff3a); outline-offset: 2px; }"
     },
     {
       "name": "Record Bar",
@@ -385,12 +431,12 @@
       "css": ".ds-record { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; padding: 12px 48px; background: var(--band, #141414); color: var(--band-ink, #f2f2ee); border-top: 1px solid var(--band-rule, #34342f); } .ds-record-label { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; margin: 0; font-size: 0.875rem; letter-spacing: 0.025em; color: var(--band-muted, #a8a8a0); } .ds-record-stats { display: flex; gap: 28px; margin: 0; } .ds-record-stats div { display: flex; align-items: baseline; gap: 6px; } .ds-record-stats dd { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; order: -1; margin: 0; font-size: 1.5rem; line-height: 1; } .ds-record-stats dt { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; color: var(--band-muted, #a8a8a0); } .ds-strip { display: flex; align-items: flex-end; gap: 3px; height: 28px; } .ds-strip span { display: flex; flex-direction: column; justify-content: flex-end; width: 5px; height: 100%; background: var(--band-rule, #34342f); } .ds-strip i { display: block; background: var(--marker, #e4ff3a); } .ds-record-link { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 0.875rem; font-weight: 600; color: var(--band-ink, #f2f2ee); text-decoration: none; text-underline-offset: 4px; } .ds-record-link:hover { text-decoration: underline; } .ds-record-link:focus-visible { outline: 2px solid var(--marker, #e4ff3a); outline-offset: 2px; }"
     },
     {
-      "name": "Status and Backtest Chips",
+      "name": "Status, Backtest and Round Score Chips",
       "kind": "chip",
       "refersTo": "status-chip",
-      "description": "Round status (outlined) and the Backtest label (filled ink); square, condensed, 12px.",
-      "html": "<span class=\"ds-chip\">Upcoming</span> <span class=\"ds-chip ds-chip-backtest\">Backtest</span>",
-      "css": ".ds-chip { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; display: inline-block; padding: 2px 6px; font-size: 0.75rem; letter-spacing: 0.05em; color: var(--ink, #141414); box-shadow: inset 0 0 0 1.5px var(--ink, #141414); border-radius: 0; } .ds-chip-backtest { background: var(--ink, #141414); color: var(--ground, #f2f2ee); box-shadow: none; }"
+      "description": "Round status (outlined), the Backtest label (filled ink), and the round's score on fluoro; square, condensed.",
+      "html": "<span class=\"ds-chip\">Final</span> <span class=\"ds-chip ds-chip-backtest\">Backtest</span> <span class=\"ds-chip-score\">6/9<span class=\"ds-chip-score-word\"> correct</span></span>",
+      "css": ".ds-chip { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; display: inline-block; padding: 2px 6px; font-size: 0.75rem; letter-spacing: 0.05em; color: var(--ink, #141414); box-shadow: inset 0 0 0 1.5px var(--ink, #141414); border-radius: 0; } .ds-chip-backtest { background: var(--ink, #141414); color: var(--ground, #f2f2ee); box-shadow: none; } .ds-chip-score { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.025em; font-variant-numeric: tabular-nums; display: inline-block; padding: 2px 6px; font-size: 1rem; line-height: 1.25; background: var(--marker, #e4ff3a); color: var(--marker-ink, #141414); border-radius: 0; } .ds-chip-score-word { font-size: 0.75rem; }"
     },
     {
       "name": "Notice",
@@ -403,7 +449,7 @@
   ],
   "narrative": {
     "northStar": "The Guernsey",
-    "overview": "Club colour is the material. Every game is two full-bleed club colour fields, home from the left and away from the right, meeting at a fluoro seam placed at the model's win probability. Every seam in a round sits on one shared dashed 50% axis, so a round's confidence reads as a single stepped shape before any number is read. Around that, the page is a scoresheet: a chalk ground, an ink band carrying the wordmark and the season record, hairline rules between rows, and condensed black caps for codes and numerals, like the number on a jumper.\n\nThe system is dense and flat. There are no cards, no rounded corners and no drop shadows; separation comes from rules, the ink band and the club fields themselves. One colour belongs to the model: a fluoro marker that appears only where the model speaks (its tip, a tip that came in, the record's round-by-round proof). Everything else is ink on chalk, so the fluoro is never confused with decoration and club colours are never confused with outcomes.\n\nThe page follows the device's light or dark setting. Dark mode is the same world at night: a near-black ground, an ink band lifted one step so it still reads as a band, and a faint edge on club fields so navy and black clubs hold their shape.",
+    "overview": "**Creative North Star: \"The Guernsey\"**\n\nClub colour is the material. Every game is two full-bleed club colour fields, home from the left and away from the right, meeting at a fluoro seam placed at the model's win probability. Every seam in a round sits on one shared dashed 50% axis, so a round's confidence reads as a single stepped shape before any number is read. Around that, the page is a scoresheet: a chalk ground, an ink band carrying the wordmark and the season record, hairline rules between rows, and condensed black caps for codes and numerals, like the number on a jumper.\n\nThe system is dense and flat. There are no cards, no rounded corners and no drop shadows; separation comes from rules, the ink band and the club fields themselves. One colour belongs to the model: a fluoro marker that appears only where the model speaks (its tip, a tip that came in, the record's round-by-round proof). Everything else is ink on chalk, so the fluoro is never confused with decoration and club colours are never confused with outcomes.\n\nThe page follows the device's light or dark setting by default; a three-way switch on the ink band (match device, light, dark) can force either, remembered per browser. Dark mode is the same world at night: a near-black ground, an ink band lifted one step so it still reads as a band, and a faint edge on club fields so navy and black clubs hold their shape.",
     "keyCharacteristics": [
       "Two club colour fields per game, meeting at a fluoro seam on a shared dashed 50% axis.",
       "Chalk ground, ink band header running into the season record bar.",
@@ -415,7 +461,7 @@
     "rules": [
       {
         "name": "The Model's Voice Rule",
-        "body": "Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the seam, the Working result. The only other uses are system affordances (text selection, and the focus ring in dark mode and on the ink band). Never use it for links, buttons, headings or decoration.",
+        "body": "Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the seam, the Working result. The only other uses are system affordances (text selection, and the focus ring in dark mode and on the ink band). Never use it for links, buttons, headings or decoration.",
         "section": "colors"
       },
       {
@@ -425,7 +471,7 @@
       },
       {
         "name": "The Club Colour Is Material Rule",
-        "body": "Club colours appear only as fields: the team fields, the club swatches, and the 3px club-coloured rule atop each side of the Working panel. Never use a club colour as text on chalk, and never put text on one without `readableTextOn`.",
+        "body": "Club colours appear only as fields: the team fields, the club swatches, and the 3px club-coloured rule atop each side of the Working panel (which uses the same, possibly clash, colour as the row; a pale colour falls back to an ink rule). Never use a club colour as text on chalk, and never put text on one without `readableTextOn`.",
         "section": "colors"
       },
       {
@@ -456,10 +502,10 @@
     ],
     "dos": [
       "**Do** draw every game as two club fields meeting at a fluoro seam on the shared dashed 50% axis.",
-      "**Do** keep fluoro (#e4ff3a) for the model's voice: tip, tip that came in, record strip, seam, Working result.",
+      "**Do** keep fluoro (#e4ff3a) for the model's voice: tip, tip that came in, record strip, round score chip, seam, Working result.",
       "**Do** show a wrong tip as a hollow, struck-through marker with a cross, and a correct one as fluoro with a tick.",
       "**Do** use the condensed voice (wdth 62, 850, uppercase) for codes, numerals and titles, and wdth 100 for reading and controls.",
-      "**Do** pick text on club colours with `readableTextOn`, and always print the club code or name on its field.",
+      "**Do** pick text on club colours with `readableTextOn`, choose field colours with `fieldColours`, and always print the club code, on its field or in the lane beside it.",
       "**Do** keep UI text at 14px or more and captions at 12px or more, and meet WCAG AA in both light and dark.",
       "**Do** use the drawn 16px square-capped icons from `components/icons.tsx`.",
       "**Do** use native selects for pickers and put the choice in the URL.",

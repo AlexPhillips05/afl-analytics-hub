@@ -3,24 +3,25 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { SITE_NAME } from "@/lib/site";
+import { Logo } from "@/components/logo";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 
 const NAV = [
   { href: "/", label: "Tips" },
   { href: "/about", label: "About" },
 ];
 
-/** The ink band: wordmark and navigation. On the home page the season record continues the band below it. */
+/** The ink band: wordmark, navigation and colour mode. On the home page the season record continues the band below it. */
 export function SiteHeader() {
   const pathname = usePathname();
   return (
     <header className="on-band bg-band text-band-ink">
-      <div className="mx-auto flex h-14 w-full max-w-[90rem] items-center gap-8 px-4 sm:px-8 lg:px-12">
-        <Link href="/" className="cond text-[1.375rem] leading-none tracking-wide">
-          {SITE_NAME}
+      <div className="mx-auto flex h-14 w-full max-w-[90rem] items-center gap-3 px-4 sm:gap-8 sm:px-8 lg:px-12">
+        <Link href="/" className="shrink-0">
+          <Logo />
         </Link>
         <nav aria-label="Main" className="ml-auto sm:ml-0">
-          <ul className="flex gap-6 text-sm font-semibold">
+          <ul className="flex gap-5 text-sm font-semibold sm:gap-6">
             {NAV.map(({ href, label }) => {
               const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
               return (
@@ -41,6 +42,9 @@ export function SiteHeader() {
             })}
           </ul>
         </nav>
+        <div className="sm:ml-auto">
+          <ThemeSwitcher />
+        </div>
       </div>
     </header>
   );

@@ -57,3 +57,24 @@ export const ArrowIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M2.5 8h10M9 4.5 12.5 8 9 11.5" />
   </Icon>
 );
+
+/** Colour mode: follow the device. */
+export const DeviceIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M2 3h12v8H2z" />
+    <path d="M5.5 14h5M8 11v3" />
+  </Icon>
+);
+
+export const SunIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M5.5 5.5h5v5h-5z" />
+    <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.2 1.2M11.8 11.8 13 13M13 3l-1.2 1.2M4.2 11.8 3 13" />
+  </Icon>
+);
+
+export const MoonIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7z" />
+  </Icon>
+);

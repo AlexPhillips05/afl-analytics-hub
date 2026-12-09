@@ -55,6 +55,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const accuracy = firstWithGames(seasonAccuracy, latestBacktest);
   const status = roundStatus(tips.games);
   const backtest = tips.source === "backtest";
+  // The round's own record (locked tips with results only), from the season accuracy already fetched.
+  const roundScore = seasonAccuracy?.rounds.find((r) => r.round_number === tips.round_number && r.games > 0);
 
   return (
     <>
@@ -74,12 +76,25 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
                 {backtest ? (
                   <span className="cond bg-ink px-1.5 py-0.5 text-xs tracking-wider text-ground">Backtest</span>
                 ) : null}
+                {roundScore ? (
+                  <p className="cond bg-marker px-1.5 py-0.5 text-base leading-tight tracking-wide text-marker-ink">
+                    {roundScore.tips_correct}/{roundScore.games}
+                    <span className="sr-only"> tips correct this round</span>
+                    <span aria-hidden="true" className="text-xs"> correct</span>
+                  </p>
+                ) : null}
               </div>
               <p className="max-w-[60ch] text-sm leading-6 text-muted">
                 {tips.games.length} {tips.games.length === 1 ? "game" : "games"} ·{" "}
                 {backtest
                   ? "the tips the model would have made, without having seen this season"
                   : "tips update until first bounce, then lock for good"}
+                {roundScore ? (
+                  <>
+                    {" "}· this round: MAE {(roundScore.mae ?? 0).toFixed(1)} pts,{" "}
+                    {(roundScore.bits_per_game ?? 0).toFixed(3)} bits per game
+                  </>
+                ) : null}
               </p>
             </div>
             <div className="w-full sm:ml-auto sm:w-auto">
@@ -87,19 +102,20 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             </div>
           </div>
 
+          <div
+            aria-hidden="true"
+            className="hidden grid-cols-[11.5rem_minmax(0,1fr)_22rem] gap-x-4 pb-2 text-xs font-semibold tracking-wide text-muted uppercase md:grid"
+          >
+            <span>When · where</span>
+            <span className="grid grid-cols-3 px-10">
+              <span>Home</span>
+              <span className="text-center whitespace-nowrap">Win chance · 50%</span>
+              <span className="text-right">Away</span>
+            </span>
+            <span className="pl-2">Tip · margin</span>
+          </div>
+          {/* The dashed 50% axis runs from the first row's rule down, never through the column labels above. */}
           <div className="relative border-b md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:left-[calc(12.5rem+(100%-35.5rem)/2)] md:before:border-l-2 md:before:border-dashed md:before:border-rule">
-            <div
-              aria-hidden="true"
-              className="hidden grid-cols-[11.5rem_minmax(0,1fr)_22rem] gap-x-4 pb-2 text-xs font-semibold tracking-wide text-muted uppercase md:grid"
-            >
-              <span>When · where</span>
-              <span className="grid grid-cols-3">
-                <span>Home</span>
-                <span className="text-center whitespace-nowrap">Win chance · 50%</span>
-                <span className="text-right">Away</span>
-              </span>
-              <span className="pl-2">Tip · margin</span>
-            </div>
             {tips.games.map((game, i) => (
               <GameRow key={game.fixture_id} game={game} row={i} />
             ))}

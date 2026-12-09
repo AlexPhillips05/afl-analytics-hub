@@ -37,8 +37,8 @@ other tipping sites show a pick, this one shows the reasoning and the evidence b
 - The model deliberately excludes bookmaker odds, player data and weather.
 - No club logos (AFL trademarks): clubs appear as names, codes and club colours.
 - Champion Data and FootyWire are unavailable; nothing may imply data from them.
-- Undecided: the site name (shortlist: The Long Bomb, Behind the Posts, The Footy Ledger, The Set Shot, Between the
-  Sirens, Ladder Logic). The design must not depend on a particular name; use a placeholder wordmark.
+- Site name: **Behind the Posts** (decided 2026-12-09): behind the scenes of the model, and the behinds/scoring shots
+  it weighs over the scoreboard. Logo: the four posts mark plus a condensed wordmark (`frontend/components/logo.tsx`).
 
 ## Brand Commitments
 - Plain language: every metric is explained in one line somewhere a visitor can reach.

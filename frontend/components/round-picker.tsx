@@ -45,7 +45,7 @@ export function RoundPicker({
 }) {
   const router = useRouter();
   return (
-    <div className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 sm:w-auto sm:grid-cols-[9.5rem_15rem]">
+    <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[9.5rem_15rem]">
       <Select label="Season" value={season} onChange={(v) => router.push(`/?season=${v}`)}>
         {seasons.map((s) => (
           <option key={s.season} value={s.season}>

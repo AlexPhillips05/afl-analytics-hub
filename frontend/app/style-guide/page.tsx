@@ -103,6 +103,21 @@ function Panel({ mode }: { mode: "light" | "dark" }) {
       </section>
 
       <section className="flex flex-col gap-3">
+        <Heading>Clash colours (away wears its second colour) and a 96% game (code steps outside)</Heading>
+        {(
+          [
+            ["Carlton", "Melbourne", 0.55],
+            ["Sydney", "St Kilda", 0.6],
+            ["North Melbourne", "West Coast", 0.45],
+            ["Geelong", "Adelaide", 0.5],
+            ["Gold Coast", "West Coast", 0.96],
+          ] as const
+        ).map(([h, a, p]) => (
+          <TeamFields key={h + a} home={team(h)} away={team(a)} homeWinProb={p} />
+        ))}
+      </section>
+
+      <section className="flex flex-col gap-3">
         <Heading>Game rows: upcoming, provisional, locked, correct, wrong, draw</Heading>
         <div className="border-b">
           {GAME_STATES.map((g, i) => (

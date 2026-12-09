@@ -46,6 +46,9 @@ This file provides full project context for Claude Code. Read this before making
   2026-12-09 with Impeccable; rules in `frontend/DESIGN.md`, product context in `PRODUCT.md`. `/api/tips` games also
   carry `home_elo`/`away_elo`/`home_vai`/`away_vai` and per-game `bits`/`margin_error`, so each game's "Working" panel
   reproduces its win chance; `/api/rounds` lists a season's rounds
+- Frontend improvements (`frontend-improvements`): site named **Behind the Posts** (posts logo); colour mode switch
+  (device/light/dark, saved in localStorage, applied before paint); clash colours when two clubs' primaries are close;
+  a club's code steps outside a too-narrow field; per-round "x/y correct" score
 
 ---
 

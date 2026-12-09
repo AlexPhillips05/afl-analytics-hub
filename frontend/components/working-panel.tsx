@@ -1,13 +1,21 @@
 import Link from "next/link";
 
 import type { Game } from "@/lib/api";
+import { relativeLuminance } from "@/lib/color";
 import { percent, percentOneDp, signedBits, tipMarginText } from "@/lib/format";
-import { team, venueName, type Team } from "@/lib/teams";
+import { fieldColours, team, venueName, type Team } from "@/lib/teams";
 import { eloPoints, working } from "@/lib/working";
 
-function Stack({ club, elo, vai, venue, strength }: { club: Team; elo: number; vai: number; venue: string; strength: number }) {
+function Stack({ club, colour, elo, vai, venue, strength }: {
+  club: Team;
+  colour: string;
+  elo: number;
+  vai: number;
+  venue: string;
+  strength: number;
+}) {
   return (
-    <div className="flex flex-col gap-1 border-t-[3px] pt-2" style={{ borderTopColor: club.colour }}>
+    <div className="flex flex-col gap-1 border-t-[3px] pt-2" style={{ borderTopColor: relativeLuminance(colour) > 0.6 ? "var(--rule-strong)" : colour }}>
       <p className="cond text-lg leading-tight">{club.short}</p>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 text-sm leading-6">
         <dt className="text-muted">Elo rating</dt>
@@ -32,6 +40,7 @@ export function WorkingPanel({ game }: { game: Game }) {
   const away = team(game.away_team);
   const venue = venueName(game.venue) ?? "venue TBC";
   const w = working(game);
+  const colours = fieldColours(home, away); // the same colours the row's fields wear
   const favourite = w.gap >= 0 ? home : away;
   const tipIsHome = game.tip === game.home_team;
   const shown = w.gap >= 0 ? w.homeWinProb : 1 - w.homeWinProb;
@@ -39,7 +48,7 @@ export function WorkingPanel({ game }: { game: Game }) {
   const differs = Math.round(shown * 100) !== Math.round(stored * 100);
   return (
     <div className="grid gap-5 bg-surface px-4 py-4 md:grid-cols-[1fr_minmax(0,1.35fr)_1fr] md:gap-8 md:px-6">
-      <Stack club={home} elo={w.homeElo} vai={w.homeVai} venue={venue} strength={w.homeStrength} />
+      <Stack club={home} colour={colours.home} elo={w.homeElo} vai={w.homeVai} venue={venue} strength={w.homeStrength} />
       <div className="order-last flex flex-col gap-2 text-sm leading-6 md:order-none">
         <p>
           <span className="text-muted">Gap</span>{" "}
@@ -70,7 +79,7 @@ export function WorkingPanel({ game }: { game: Game }) {
           </Link>
         </p>
       </div>
-      <Stack club={away} elo={w.awayElo} vai={w.awayVai} venue={venue} strength={w.awayStrength} />
+      <Stack club={away} colour={colours.away} elo={w.awayElo} vai={w.awayVai} venue={venue} strength={w.awayStrength} />
     </div>
   );
 }

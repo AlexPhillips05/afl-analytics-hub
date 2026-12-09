@@ -24,6 +24,7 @@ test("a backtest round shows results", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Grand Final, 2026");
   await expect(page.getByRole("article")).toContainText("BRI won 96–89");
   await expect(page.getByRole("article")).toContainText("Correct tip: Brisbane Lions");
+  await expect(page.locator("p", { hasText: "tips correct this round" })).toContainText("1/1"); // the round score
 });
 
 test("a game's working opens on demand", async ({ page }) => {
@@ -54,4 +55,14 @@ test("about explains how accuracy is measured", async ({ page }) => {
 
   await expect(page.getByRole("heading", { level: 1, name: "About the model" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How we measure" })).toBeVisible();
+});
+
+test("colour mode: forcing dark survives a reload", async ({ page }) => {
+  await page.goto("/about");
+
+  await page.getByRole("radio", { name: "Dark" }).check();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
 });
