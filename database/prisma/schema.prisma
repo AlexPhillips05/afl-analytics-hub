@@ -19,6 +19,7 @@ model Team {
   awayFixtures Fixture[]       @relation("FixtureAwayTeam")
   tips         Prediction[]
   eloCurrent   EloCurrent?
+  ladderProjections LadderProjection[]
 
   @@map("teams")
 }
@@ -282,4 +283,27 @@ model EloCurrent {
   team       Team     @relation(fields: [teamId], references: [id])
 
   @@map("elo_current")
+}
+
+// ---------- Ladder projection (data_pipeline/project_ladder.py, also run by predict_round.py) ----------
+
+// One row per club per projected season: the latest simulation of the remaining home-and-away games. Replaced on
+// each run.
+model LadderProjection {
+  season             Int
+  teamId             Int       @map("team_id")
+  asOf               DateTime? @map("as_of") @db.Date // date of the last result included; null before the season
+  simulations        Int
+  generatedAt        DateTime  @map("generated_at") @db.Timestamptz(6)
+  expectedWins       Float     @map("expected_wins")
+  expectedPoints     Float     @map("expected_points")
+  expectedPercentage Float     @map("expected_percentage")
+  pFinals            Float     @map("p_finals")
+  pTop4              Float     @map("p_top4")
+  pFirst             Float     @map("p_first")
+  positions          Float[] // share of runs finishing in each place, 1st first
+  team               Team      @relation(fields: [teamId], references: [id])
+
+  @@id([season, teamId])
+  @@map("ladder_projections")
 }
