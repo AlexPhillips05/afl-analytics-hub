@@ -2,7 +2,8 @@
 
 Tip and win probability come from the Elo engine (TUNED_CONFIG); the margin comes from the saved Layer 2 model
 (data/layer2_model.joblib, made by train_layer2.py). A live prediction is refreshed on every run until its game
-starts (or has a result), then locked for good: season accuracy only counts locked tips.
+starts (or has a result), then locked for good: season accuracy only counts locked tips. Finally it projects the
+season's ladder (ladder/run.py, the same as project_ladder.py).
 
 Usage (from the repo root, data_pipeline venv active; after load_matches.py and load_fixture.py):
     python data_pipeline/predict_round.py
@@ -21,6 +22,7 @@ from db.reference import sync_reference_data
 from elo.engine import EloEngine
 from elo.tuned import TUNED_CONFIG
 from layer2.artifact import load
+from ladder.run import describe, project_season
 from predictions.build import LIVE, MARGIN_INPUTS, make_prediction, margin_inputs
 
 MODEL_PATH = Path(__file__).resolve().parent / "data" / "layer2_model.joblib"
@@ -55,15 +57,23 @@ def main() -> int:
         ]
         written = upsert_live(conn, predictions, team_ids, now)
         rated = replace_elo_current(conn, engine.ratings, team_ids, matches[-1].date, ELO_CONFIG_NAME)
+        try:
+            ladder, ladder_error = project_season(conn, team_ids, now), None
+        except ValueError as error:   # the tips are already stored: a ladder problem must not fail the run
+            ladder, ladder_error = None, str(error)
 
     print(f"Elo ({ELO_CONFIG_NAME}) over {len(matches)} matches to {matches[-1].date}; stored {rated} current ratings")
     print(f"Locked {locked} live tip(s) whose games have started")
     print(f"Predicted {len(predictions)} upcoming game(s) ({written} stored; locked tips are never changed)")
+    if ladder is not None:
+        print(describe(ladder))
     if predictions:
         first = upcoming[0]
         print(f"Next game: {first[2]} v {first[3]} ({first[1]}), tip {predictions[0].tip_team} "
               f"{max(predictions[0].home_win_prob, 1 - predictions[0].home_win_prob):.0%}, "
               f"margin {predictions[0].pred_home_margin:+.1f}")
+    if ladder_error is not None:
+        print(f"Ladder not projected: {ladder_error}", file=sys.stderr)
     return 0
 
 
