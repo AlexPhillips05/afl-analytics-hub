@@ -3,8 +3,8 @@ import pytest
 from db.connection import connect, database_url
 
 TABLES = (
-    "elo_ratings, elo_runs, team_match_stats, matches, raw_afltables_results, raw_afltables_player_stats, "
-    "teams, venues"
+    "predictions, elo_current, fixtures, raw_afl_fixture, elo_ratings, elo_runs, team_match_stats, matches, "
+    "raw_afltables_results, raw_afltables_player_stats, teams, venues"
 )
 
 
