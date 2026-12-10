@@ -1,9 +1,14 @@
-"""Simulate the rest of a season from stored predictions ("fixed strength": ratings don't move inside a simulation).
+"""Simulate the rest of a season from stored predictions, allowing for the model having misjudged each club.
 
 Each remaining game's winner comes from its stored win probability (the tip's source); its margin from a normal
 around the predicted margin, truncated to the winner's side; its total from a normal around the last season's average,
 so percentage behaves. All runs are simulated at once per game (numpy), with a fixed seed: identical inputs give
 identical projections. Pure: no database.
+
+Strength offsets: in each run every club draws one offset ~ Normal(0, sigma) Elo points (sigma from
+ladder/calibration.py), added to all its remaining games: each game's win probability moves on the Elo logistic
+scale and its mean margin by `slope` points per Elo point. Offsets come from their own random stream, so sigma = 0
+reproduces the fixed-strength projection exactly.
 """
 from dataclasses import dataclass
 
@@ -38,7 +43,7 @@ class Projection:
     positions: tuple[float, ...]   # share of runs finishing in each place, 1st first
 
 
-def sample_margins(home_wins: np.ndarray, mean_margin: float, rng: np.random.Generator,
+def sample_margins(home_wins: np.ndarray, mean_margin: float | np.ndarray, rng: np.random.Generator,
                    sd: float = MARGIN_SD) -> np.ndarray:
     """Home margins from normal(mean_margin, sd), truncated to the winner's side (inverse-CDF sampling), at least 1."""
     p_away_side = ndtr((0.0 - mean_margin) / sd)            # P(margin < 0) under the untruncated normal
@@ -50,10 +55,22 @@ def sample_margins(home_wins: np.ndarray, mean_margin: float, rng: np.random.Gen
     return np.where(home_wins, magnitude, -magnitude)
 
 
+def shift_probability(p: float | np.ndarray, offset: float | np.ndarray) -> np.ndarray:
+    """Home win probability after adding `offset` Elo points to the home side (inverse of the Elo logistic)."""
+    p = np.clip(p, 1e-6, 1 - 1e-6)
+    gap = 400.0 * np.log10(p / (1.0 - p))
+    return 1.0 / (1.0 + 10.0 ** (-(gap + offset) / 400.0))
+
+
 def simulate(played: list[Game], remaining: list[Remaining], teams: list[str], finals_spots: int,
-             mean_total: float, simulations: int = SIMULATIONS, seed: int = SEED) -> list[Projection]:
-    """Projection for each club in `teams` (same order) after playing out `remaining` `simulations` times."""
+             mean_total: float, simulations: int = SIMULATIONS, seed: int = SEED,
+             sigma: float = 0.0, slope: float = 0.0) -> list[Projection]:
+    """Projection for each club in `teams` (same order) after playing out `remaining` `simulations` times.
+
+    `sigma`: size of each club's per-run strength offset (Elo points); `slope`: margin points per Elo point.
+    """
     rng = np.random.default_rng(seed)
+    offsets = sigma * np.random.default_rng([seed, 1]).standard_normal((simulations, len(teams)))
     index = {t: i for i, t in enumerate(teams)}
     n = len(teams)
 
@@ -65,8 +82,14 @@ def simulate(played: list[Game], remaining: list[Remaining], teams: list[str], f
 
     for game in remaining:
         h, a = index[game.home], index[game.away]
-        home_wins = rng.random(simulations) < game.home_win_prob
-        margin = sample_margins(home_wins, game.pred_home_margin, rng)
+        if sigma > 0:
+            shift = offsets[:, h] - offsets[:, a]
+            win_prob = shift_probability(game.home_win_prob, shift)
+            mean_margin = game.pred_home_margin + slope * shift
+        else:   # exactly today's draws: no round trip through the logit
+            win_prob, mean_margin = game.home_win_prob, game.pred_home_margin
+        home_wins = rng.random(simulations) < win_prob
+        margin = sample_margins(home_wins, mean_margin, rng)
         total = np.maximum(rng.normal(mean_total, TOTAL_SD, simulations), np.abs(margin) + 2)
         home_score, away_score = (total + margin) / 2, (total - margin) / 2
         wins[:, h] += home_wins

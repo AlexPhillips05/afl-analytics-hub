@@ -69,7 +69,7 @@ export default async function LadderPage({ searchParams }: { searchParams: Searc
                 simulations of the remaining games, using
                 each game&apos;s tip. Updated <LocalDate iso={run.generated_at} />.{" "}
                 {ladder.status === "pre-season" ? "No games played yet, so clubs are in projected order. " : null}
-                {ladder.status !== "final" ? "Chances are on the confident side, most of all early in the season (see " : null}
+                {ladder.status !== "final" ? "Chances allow for the model misjudging a club, most of all early in the season (see " : null}
                 <Link href="/about#how-the-ladder-is-projected" className="font-semibold text-ink underline">
                   How the ladder is projected
                 </Link>

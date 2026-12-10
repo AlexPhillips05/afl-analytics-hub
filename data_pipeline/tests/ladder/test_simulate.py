@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from ladder.simulate import Remaining, sample_margins, simulate
+from ladder.simulate import Remaining, sample_margins, shift_probability, simulate
 from ladder.standings import Game
 
 TEAMS = ["A", "B", "C", "D"]
@@ -76,3 +76,65 @@ def test_a_favourite_wins_more_often():
     projections = {p.team: p for p in run([Remaining("A", "B", 0.8, 15.0)])}
 
     assert projections["A"].expected_wins == pytest.approx(0.8, abs=0.03)
+
+
+def test_shift_probability_leaves_p_alone_with_no_offset_and_moves_it_with_one():
+    p = np.array([0.2, 0.5, 0.8])
+
+    assert shift_probability(p, 0.0) == pytest.approx(p)
+    assert (shift_probability(p, 50.0) > p).all()
+    assert (shift_probability(p, -50.0) < p).all()
+    assert shift_probability(0.5, 400.0) == pytest.approx(10 / 11)   # Elo: a 400-point gap is 10 to 1
+
+
+def test_shift_probability_stays_inside_zero_and_one_at_the_extremes():
+    shifted = shift_probability(np.array([0.0, 1.0]), np.array([300.0, -300.0]))
+
+    assert ((shifted > 0) & (shifted < 1)).all()
+
+
+def test_strength_offsets_widen_the_spread():
+    favourite = [Remaining(r.home, r.away, 0.8 if r.home == "A" else 0.2 if r.away == "A" else 0.5, 0.0)
+                 for r in ROUND_ROBIN]
+    fixed = run(favourite, finals_spots=1)[0]
+    noisy = simulate([], favourite, TEAMS, 1, mean_total=170.0, simulations=2000, seed=1, sigma=150.0, slope=0.1)[0]
+
+    assert noisy.finals < fixed.finals                 # the favourite has bad years
+    assert noisy.positions[-1] > fixed.positions[-1]   # ...and finishes last more often
+
+
+def test_offsets_keep_the_ladder_whole():
+    projections = simulate([], ROUND_ROBIN, TEAMS, 2, mean_total=170.0, simulations=2000, seed=1, sigma=100.0,
+                           slope=0.1)
+
+    assert sum(p.finals for p in projections) == pytest.approx(2.0)
+    for p in projections:
+        assert sum(p.positions) == pytest.approx(1.0)
+
+
+def test_offsets_are_deterministic_for_a_seed():
+    def go(seed):
+        return simulate([], ROUND_ROBIN, TEAMS, 2, mean_total=170.0, simulations=500, seed=seed, sigma=80.0, slope=0.1)
+
+    assert go(3) == go(3)
+    assert go(3) != go(4)
+
+
+def test_simulate_applies_the_slope_to_margins():
+    def spread(slope):
+        projections = simulate([], ROUND_ROBIN, TEAMS, 2, mean_total=170.0, simulations=2000, seed=1, sigma=150.0,
+                               slope=slope)
+        percentages = [p.expected_percentage for p in projections]
+        return max(percentages) - min(percentages)
+
+    assert spread(1.0) > spread(0.0)
+
+
+def test_sample_margins_accepts_per_run_means():
+    rng = np.random.default_rng(0)
+    home_wins = np.ones(4000, dtype=bool)
+
+    low = sample_margins(home_wins, np.full(4000, 0.0), rng)
+    high = sample_margins(home_wins, np.full(4000, 30.0), np.random.default_rng(0))
+
+    assert high.mean() > low.mean()

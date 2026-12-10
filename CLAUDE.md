@@ -16,7 +16,7 @@ This file provides full project context for Claude Code. Read this before making
 5. Live and historical fantasy scores
 6. Potentially more features down the line
 
-### Current Status (updated 2026-11-14)
+### Current Status (updated 2026-12-10)
 - Project scaffold complete. `frontend/` is still the default create-next-app page; `backend/` serves predictions (FastAPI)
 - R exploration script written and tested (`data_pipeline/exploreFitzRoy.R`). It writes `sample_*.csv` files (gitignored)
 - Elo engine: design spec and 6-task implementation plan written (see `docs/superpowers/`)
@@ -52,6 +52,11 @@ This file provides full project context for Claude Code. Read this before making
 - Projected ladder (`frontend-ladder`): `ladder/` (rules + seeded 10,000-run fixed-strength simulation from stored live
   predictions) -> `ladder_projections`, run by `predict_round.py` (or `project_ladder.py`); `/api/ladder`,
   `/api/ladder/seasons`; `/ladder` page (actual ladder any season from 2000)
+  - Calibrated (`ladder-calibration`): one random strength offset per club per simulated season, flat
+    (sigma 110 Elo, the same all season: the curve sigma(f) = SIGMA0·f^k fitted k = 0), fitted by backtesting projections
+    at every round of 2010–2026 (`calibrate_ladder.py`; constants in `ladder/calibration.py`). Fit on 2010–2021: holdout
+    2022–2026 log loss 0.3341 vs 0.3681 fixed-strength (adopted). Pre-season top five: 86% projected vs 87% actual for
+    the top 10 (was 94–98%)
 
 ---
 
@@ -118,7 +123,8 @@ afl-analytics-hub/
 │   ├── run_elo_history.py      # Runs EloEngine over all results, prints sanity-check report
 │   ├── tune_elo.py             # Two-stage constant tuning (Stage A holdout gate, Stage B refit)
 │   ├── project_ladder.py       # ladder projection for the latest fixtured season -> ladder_projections
-│   ├── data/                   # Local outputs (gitignored): tuned_config.json
+│   ├── calibrate_ladder.py     # ladder strength-offset fit: backtest 2010–2026 -> data/ladder_calibration.json
+│   ├── data/                   # Local outputs (gitignored): tuned_config.json, layer2_model.joblib, ladder_calibration.json
 │   ├── pyproject.toml          # pytest config (pythonpath=".", testpaths="tests")
 │   ├── requirements.R          # R package dependencies installer script
 │   ├── requirements.txt        # Python data processing & modeling dependencies (incl. pytest)
@@ -141,7 +147,8 @@ afl-analytics-hub/
 │   ├── layer2/                 # margin models: splits, calibration, estimators, evaluate, artifact
 │   ├── fixture/                # AFL API name mapping (names.py) and cleaning (clean.py)
 │   ├── predictions/            # prediction rows from Elo + margin model (build.py)
-│   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), runner (run.py)
+│   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), runner (run.py),
+│   │                           # strength-offset calibration (calibration.py, backtest.py, fitting.py)
 │   └── tests/                  # pytest: elo/ and features/ (pure), db/ (integration; needs TEST_DATABASE_URL)
 │
 ├── docs/superpowers/           # Design specs (specs/) and implementation plans (plans/)
@@ -218,7 +225,8 @@ npm run lint && npm run typecheck
 ### Running the data pipeline
 After a round: `./update_round.sh` runs the after-results steps below in order (fetch results, player stats and fixture;
 load; Elo history; tips + ladder) and stops at the first failure (`--dry-run` lists them). `./dev.sh` starts PostgreSQL,
-the API and the website for local development.
+the API and the website for local development; `./stop.sh` stops any API or website left running (ports 8000, 3000,
+3200).
 ```bash
 cd ~/PersonalProjects/afl-analytics-hub/database && npm run migrate:deploy   # apply schema migrations
 cd ~/PersonalProjects/afl-analytics-hub
@@ -235,6 +243,7 @@ python data_pipeline/train_layer2.py           # Layer 2 CV + holdout + final mo
 python data_pipeline/seed_backtest.py          # 2022–2026 backtest tips (re-run after load_matches.py + load_fixture.py)
 python data_pipeline/predict_round.py          # live tips + current ratings: run before each round and after results
 python data_pipeline/project_ladder.py         # optional: ladder only (predict_round.py already runs it)
+python data_pipeline/calibrate_ladder.py       # optional: re-fit the ladder's strength spread (several minutes)
 python data_pipeline/tune_elo.py               # optional: re-run tuning (~1 min)
 ```
 Integration tests use `afl_analytics_test` and empty it on each run. After adding a migration, also run
@@ -321,7 +330,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── frontend-home                    ✅ merged (home, About, style guide: The Guernsey design)
 ├── frontend-improvements            ✅ merged (colour mode, clash colours, round score, Behind the Posts logo)
 ├── future-planning                  ✅ merged (Ladder, Brownlow, Fantasy menu items as coming soon pages)
-├── frontend-ladder                  ← CURRENT: projected ladder
+├── frontend-ladder                  ✅ merged (projected ladder)
+├── ladder-calibration               ← CURRENT: projected ladder calibration
 └── ...
 ```
 
