@@ -141,10 +141,14 @@ export default function StyleGuidePage() {
         <h1 className="cond text-[3.5rem] leading-none">Style guide</h1>
         <p className="mt-2 max-w-[68ch] text-muted">
           Every token and component state, in light and dark. Rules in <code>frontend/DESIGN.md</code>. Game rows use
-          real games; the record strip uses a short synthetic run of rounds.
+          real games; the record strip uses a synthetic half-season (12 of 24 rounds played).
         </p>
       </div>
-      <RecordBar accuracy={WITH_ROUNDS} />
+      {/* 12 of 24 rounds played: the rest of the season shows as faint slots. */}
+      <RecordBar
+        accuracy={WITH_ROUNDS}
+        schedule={Array.from({ length: 24 }, (_, i) => ({ round_number: i + 1, round_name: `Round ${i + 1}` }))}
+      />
       <Panel mode="light" />
       <Panel mode="dark" />
     </main>
