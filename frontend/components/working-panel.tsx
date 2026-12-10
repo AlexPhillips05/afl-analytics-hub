@@ -57,7 +57,7 @@ export function WorkingPanel({ game }: { game: Game }) {
         </p>
         <p className="font-semibold">
           1 ÷ (1 + 10<sup>−{eloPoints(Math.abs(w.gap))} ÷ 400</sup>) ={" "}
-          <mark className="cond bg-marker px-1 text-base text-marker-ink">
+          <mark className="cond marker-edge bg-marker px-1 text-base text-marker-ink">
             {percentOneDp(shown)} {favourite.short}
           </mark>
           {differs ? (

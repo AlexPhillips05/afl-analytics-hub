@@ -24,14 +24,20 @@ const OUTCOME_LABEL = { pending: "Tip", correct: "Correct tip", wrong: "Wrong ti
  * The model's voice: a fluoro marker with the tipped club's code and win chance. A correct tip keeps the fluoro and
  * gains a tick; a wrong one loses it, outlined and struck through. Never red or green: club colours own those.
  */
+/**
+ * Every marker is the same width (wide enough for "✓ GWS 100%"), text centred, so a round's markers line up as a
+ * column; the tips table's "Tip" heading uses the same width to sit the next heading over the detail line.
+ */
+export const TIP_MARKER_WIDTH = "w-[8.5rem]";
+
 export function TipMarker({ game }: { game: Game }) {
   const { tipped, chance, outcome } = tipOf(game);
   const wrong = outcome === "wrong";
   const Icon = outcome === "correct" ? TickIcon : outcome === "wrong" ? CrossIcon : outcome === "draw" ? EqualsIcon : null;
   return (
     <p
-      className={`cond inline-flex h-9 shrink-0 items-center gap-1.5 px-2 text-[1.625rem] leading-none whitespace-nowrap ${
-        wrong ? "text-ink ring-[1.5px] ring-ink ring-inset" : "bg-marker text-marker-ink"
+      className={`cond inline-flex h-9 ${TIP_MARKER_WIDTH} shrink-0 items-center justify-center gap-1.5 px-2 text-[1.625rem] leading-none whitespace-nowrap ${
+        wrong ? "text-ink ring-[1.5px] ring-ink ring-inset" : "marker-edge bg-marker text-marker-ink"
       }`}
     >
       <span className="sr-only">

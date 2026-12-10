@@ -13,7 +13,7 @@ export default function Loading() {
         {Array.from({ length: 9 }, (_, i) => (
           <div
             key={i}
-            className="breathe grid grid-cols-1 gap-2.5 border-t py-3 md:grid-cols-[11.5rem_minmax(0,1fr)_22rem] md:gap-x-4 md:py-2.5"
+            className="breathe grid grid-cols-1 gap-2.5 border-t py-3 md:grid-cols-[11.5rem_minmax(0,1fr)_24rem] md:gap-x-4 md:py-2.5"
             style={{ animationDelay: `${i * 60}ms` }}
           >
             <div className="h-5 w-32 bg-rule md:self-center" />
