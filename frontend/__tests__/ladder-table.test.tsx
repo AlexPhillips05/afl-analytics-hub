@@ -1,0 +1,87 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+
+import { LadderTable } from "@/components/ladder-table";
+import type { Ladder, LadderTeam } from "@/lib/api";
+
+function club(rank: number, team: string, points: number, projection = true): LadderTeam {
+  return {
+    rank, team, played: 3, wins: points / 4, losses: 3 - points / 4, draws: 0, points_for: 240, points_against: 220,
+    percentage: 109.09, points,
+    projection: projection
+      ? { expected_wins: 14.2, expected_points: 56.8, expected_percentage: 112.4, finals: 0.81, top4: 0.32,
+          first: 0.05, positions: [0.05, 0.27, 0.3, 0.38] }
+      : null,
+  };
+}
+
+const LIVE: Ladder = {
+  season: 2027, finals_spots: 2, as_of: "2027-04-12", latest_round: "Round 3", status: "in-progress",
+  projection_run: { simulations: 10000, generated_at: "2027-04-13T00:00:00Z" },
+  teams: [club(1, "Sydney", 12), club(2, "Geelong", 8), club(3, "Footscray", 4), club(4, "West Coast", 0)],
+};
+
+describe("LadderTable", () => {
+  test("lists clubs in order with actual and projected columns", () => {
+    render(<LadderTable ladder={LIVE} />);
+
+    const rows = screen.getAllByRole("row").filter((r) => r.dataset.club);
+    expect(rows.map((r) => r.dataset.club)).toEqual(["Sydney", "Geelong", "Footscray", "West Coast"]);
+    const sydney = rows[0];
+    expect(within(sydney).getByRole("rowheader")).toHaveTextContent("Sydney Swans");
+    expect(sydney).toHaveTextContent("109.1");     // percentage
+    expect(sydney).toHaveTextContent("14.2");      // projected wins
+    expect(sydney).toHaveTextContent("81%");       // finals chance
+    expect(screen.getByRole("columnheader", { name: "Finals" })).toBeInTheDocument();
+  });
+
+  test("the finals line sits under the last finals spot, the top-4 line under 4th", () => {
+    render(<LadderTable ladder={LIVE} />);
+
+    // Divider rows are aria-hidden (decoration for sighted readers), so walk the DOM rather than the role tree.
+    const dividerRow = screen.getByText("Finals line").closest("tr")!;
+    expect((dividerRow.previousElementSibling as HTMLElement).dataset.club).toBe("Geelong");   // 2 finals spots here
+  });
+
+  test("each club's finish strip is described for screen readers", () => {
+    render(<LadderTable ladder={LIVE} />);
+
+    expect(screen.getAllByRole("img", { name: "Most likely 4th (38%); 95% chance of 2nd to 4th" })).toHaveLength(4);
+  });
+
+  test("a past season shows only the actual columns", () => {
+    render(<LadderTable ladder={{ ...LIVE, status: "final", projection_run: null,
+                                  teams: LIVE.teams.map((t) => ({ ...t, projection: null })) }} />);
+
+    expect(screen.queryByRole("columnheader", { name: "Finals" })).toBeNull();
+    expect(screen.queryAllByRole("img")).toHaveLength(0);
+  });
+
+  test("a 10-spot season puts the Top 4, Wildcard and Finals lines in place", () => {
+    const teams = Array.from({ length: 12 }, (_, i) => club(i + 1, `Club ${i + 1}`, 48 - i * 4));
+    render(<LadderTable ladder={{ ...LIVE, finals_spots: 10, teams }} />);
+
+    const before = (label: string) =>
+      (screen.getAllByText(label).map((e) => e.closest("tr")!).find((r) => !r.dataset.club && r.getAttribute("aria-hidden"))!.previousElementSibling as HTMLElement).dataset.club;
+    expect(before("Top 4")).toBe("Club 4");
+    expect(before("7th to 10th play the Wildcard round")).toBe("Club 6");
+    expect(before("Finals line")).toBe("Club 10");
+  });
+
+  test("a club with no games played shows a dash for percentage", () => {
+    const fresh = { ...club(1, "Sydney", 0), played: 0, wins: 0, losses: 0, percentage: 0 };
+    render(<LadderTable ladder={{ ...LIVE, teams: [fresh] }} />);
+
+    const cells = within(screen.getAllByRole("row").find((r) => r.dataset.club)!).getAllByRole("cell");
+    expect(cells[1]).toHaveTextContent("–");   // cells: Pts, %, ...
+    expect(cells[1]).not.toHaveTextContent("0.0");
+  });
+
+  test("when projected, Finals comes before P", () => {
+    render(<LadderTable ladder={LIVE} />);
+
+    const names = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    expect(names.indexOf("Finals")).toBeGreaterThan(-1);
+    expect(names.indexOf("Finals")).toBeLessThan(names.indexOf("P"));
+  });
+});

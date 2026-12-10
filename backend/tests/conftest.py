@@ -6,7 +6,7 @@ from app.db import database_url, get_conn
 from app.main import app
 
 TABLES = (
-    "predictions, elo_current, fixtures, raw_afl_fixture, elo_ratings, elo_runs, team_match_stats, matches, "
+    "ladder_projections, predictions, elo_current, fixtures, raw_afl_fixture, elo_ratings, elo_runs, team_match_stats, matches, "
     "raw_afltables_results, raw_afltables_player_stats, teams, venues"
 )
 
@@ -37,6 +37,17 @@ INSERT INTO predictions (fixture_id, source, model_version, home_elo, away_elo, 
 INSERT INTO elo_current (team_id, rating, as_of, config_name) VALUES
   (1, 1580.5, '2027-03-17', 'TUNED_CONFIG'), (2, 1530.0, '2027-03-17', 'TUNED_CONFIG'),
   (3, 1490.0, '2027-03-17', 'TUNED_CONFIG');
+INSERT INTO fixtures (id, season, round_number, round_name, is_final, start_time, time_confirmed, local_date,
+                      home_team_id, away_team_id, venue_id, match_id) VALUES
+  ('F28-1', 2028, 1, 'Round 1', false, '2028-03-16 08:30+00', true, '2028-03-16', 2, 1, NULL, NULL);
+INSERT INTO ladder_projections (season, team_id, as_of, simulations, generated_at, expected_wins, expected_points,
+                                expected_percentage, p_finals, p_top4, p_first, positions) VALUES
+  (2027, 1, '2027-03-17', 10000, '2027-03-18 00:00+00', 1.6, 8.4, 104.2, 1.0, 1.0, 0.45, '{0.45,0.3,0.15,0.1}'),
+  (2027, 4, '2027-03-17', 10000, '2027-03-18 00:00+00', 0.5, 4.0, 100.0, 1.0, 1.0, 0.1, '{0.1,0.2,0.3,0.4}'),
+  (2027, 2, '2027-03-17', 10000, '2027-03-18 00:00+00', 1.4, 5.6, 101.0, 1.0, 1.0, 0.3, '{0.3,0.3,0.2,0.2}'),
+  (2027, 3, '2027-03-17', 10000, '2027-03-18 00:00+00', 0.6, 2.4, 95.0, 1.0, 1.0, 0.15, '{0.15,0.2,0.35,0.3}'),
+  (2028, 1, NULL, 10000, '2028-03-01 00:00+00', 0.4, 1.6, 98.0, 1.0, 1.0, 0.4, '{0.4,0.6}'),
+  (2028, 2, NULL, 10000, '2028-03-01 00:00+00', 0.6, 2.4, 102.0, 1.0, 1.0, 0.6, '{0.6,0.4}');
 """
 
 

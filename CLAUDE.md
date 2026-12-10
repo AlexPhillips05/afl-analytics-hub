@@ -49,6 +49,9 @@ This file provides full project context for Claude Code. Read this before making
 - Frontend improvements (`frontend-improvements`): site named **Behind the Posts** (posts logo); colour mode switch
   (device/light/dark, saved in localStorage, applied before paint); clash colours when two clubs' primaries are close;
   a club's code steps outside a too-narrow field; per-round "x/y correct" score
+- Projected ladder (`frontend-ladder`): `ladder/` (rules + seeded 10,000-run fixed-strength simulation from stored live
+  predictions) -> `ladder_projections`, run by `predict_round.py` (or `project_ladder.py`); `/api/ladder`,
+  `/api/ladder/seasons`; `/ladder` page (actual ladder any season from 2000)
 
 ---
 
@@ -114,6 +117,7 @@ afl-analytics-hub/
 │   ├── seed_backtest.py        # honest 2022–2026 backtest tips (Stage A Elo + 2010–2021 margin model)
 │   ├── run_elo_history.py      # Runs EloEngine over all results, prints sanity-check report
 │   ├── tune_elo.py             # Two-stage constant tuning (Stage A holdout gate, Stage B refit)
+│   ├── project_ladder.py       # ladder projection for the latest fixtured season -> ladder_projections
 │   ├── data/                   # Local outputs (gitignored): tuned_config.json
 │   ├── pyproject.toml          # pytest config (pythonpath=".", testpaths="tests")
 │   ├── requirements.R          # R package dependencies installer script
@@ -137,6 +141,7 @@ afl-analytics-hub/
 │   ├── layer2/                 # margin models: splits, calibration, estimators, evaluate, artifact
 │   ├── fixture/                # AFL API name mapping (names.py) and cleaning (clean.py)
 │   ├── predictions/            # prediction rows from Elo + margin model (build.py)
+│   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), runner (run.py)
 │   └── tests/                  # pytest: elo/ and features/ (pure), db/ (integration; needs TEST_DATABASE_URL)
 │
 ├── docs/superpowers/           # Design specs (specs/) and implementation plans (plans/)
@@ -226,6 +231,7 @@ python data_pipeline/report_features.py        # Layer 2 feature report (2010–
 python data_pipeline/train_layer2.py           # Layer 2 CV + holdout + final model (~20 s)
 python data_pipeline/seed_backtest.py          # 2022–2026 backtest tips (re-run after load_matches.py + load_fixture.py)
 python data_pipeline/predict_round.py          # live tips + current ratings: run before each round and after results
+python data_pipeline/project_ladder.py         # optional: ladder only (predict_round.py already runs it)
 python data_pipeline/tune_elo.py               # optional: re-run tuning (~1 min)
 ```
 Integration tests use `afl_analytics_test` and empty it on each run. After adding a migration, also run
@@ -264,6 +270,7 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `fixtures` | `load_fixture.py` | Upserted, never deleted; AFL Tables names; `match_id` links played games (nulled when matches are rebuilt, re-linked by `load_fixture.py`) |
 | `predictions` | `predict_round.py`, `seed_backtest.py` | One per fixture per source (`live` / `backtest`); a live row locks at first bounce (or when its result arrives) and never changes |
 | `elo_current` | `predict_round.py` | Each team's Elo rating (TUNED_CONFIG) after the latest match |
+| `ladder_projections` | `predict_round.py`, `project_ladder.py` | One row per club for the latest fixtured season: expected wins/points/percentage, finals/top-4/first chances, finishing-place shares |
 
 R and Python never create or alter tables. R must never use `dbWriteTable(overwrite = TRUE)`.
 
@@ -308,7 +315,10 @@ main        — always working; merge a feature branch in once its tests pass
 ├── xgboost-model                    ✅ merged (Layer 2 model evaluation; verdict: keep Elo baseline)
 ├── versus-elo-expectation           ✅ merged (form_vs_elo_diff + separate probability source)
 ├── predictions-api                  ✅ merged (fixtures, locked live tips, backtest, FastAPI)
-├── frontend-home                    ← CURRENT: home, About, style guide (The Guernsey design)
+├── frontend-home                    ✅ merged (home, About, style guide: The Guernsey design)
+├── frontend-improvements            ✅ merged (colour mode, clash colours, round score, Behind the Posts logo)
+├── future-planning                  ✅ merged (Ladder, Brownlow, Fantasy menu items as coming soon pages)
+├── frontend-ladder                  ← CURRENT: projected ladder
 └── ...
 ```
 

@@ -131,6 +131,25 @@ export default function AboutPage() {
         </dl>
       </Section>
 
+      <Section id="how-the-ladder-is-projected" title="How the ladder is projected">
+        <p>
+          The projected ladder plays out every remaining home-and-away game 10,000 times. In each run, a game&apos;s
+          winner is drawn using that game&apos;s tip (a 62% tip wins 62 times in 100), and its margin and score are
+          drawn around the predicted margin, so percentage moves the way it does in a real season. Each run ends with
+          a full ladder; across all 10,000, the page shows how often each club finished in each place.
+        </p>
+        <p>
+          Ratings stay as they are today inside every run, so the projection is a picture of the season from where it
+          stands now. It is re-run every time the tips are updated.
+        </p>
+        <p>
+          Because ratings don&apos;t move inside a run (in real seasons they move a lot in the early rounds), the
+          chances are more confident than they should be, most of all early in the season. From 2010 to 2025, the five top-rated
+          clubs before each season made the top 10 about 86% of the time (69 of 80), while a projection like this one
+          puts such clubs at 94 to 98%.
+        </p>
+      </Section>
+
       <Section id="backtest" title="The backtest, and why it's honest">
         <p>
           Until the 2027 season starts, the record shown is a <strong>backtest</strong>{" "}of 2022 to 2026: the tips the

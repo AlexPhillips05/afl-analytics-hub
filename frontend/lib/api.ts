@@ -50,6 +50,40 @@ export type Accuracy = Metrics & {
 export type SeasonInfo = { season: number; sources: Source[] };
 export type RoundInfo = { round_number: number; round_name: string };
 
+export type LadderProjection = {
+  expected_wins: number;
+  expected_points: number;
+  expected_percentage: number;
+  finals: number; // share of simulated seasons inside the finals spots
+  top4: number;
+  first: number;
+  positions: number[]; // share finishing in each place, 1st first
+};
+
+export type LadderTeam = {
+  rank: number;
+  team: string; // AFL Tables name (see lib/teams.ts)
+  played: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  points_for: number;
+  points_against: number;
+  percentage: number;
+  points: number;
+  projection: LadderProjection | null;
+};
+
+export type Ladder = {
+  season: number;
+  finals_spots: number;
+  as_of: string | null;
+  latest_round: string | null;
+  status: "pre-season" | "in-progress" | "final";
+  projection_run: { simulations: number; generated_at: string } | null;
+  teams: LadderTeam[];
+};
+
 /** status 0 = the API couldn't be reached. */
 export class ApiError extends Error {
   constructor(
@@ -84,3 +118,5 @@ export const getSeasons = () => get<SeasonInfo[]>("/api/seasons");
 export const getRounds = (p: { season?: number; source?: Source }) => get<RoundInfo[]>("/api/rounds", p);
 export const getTips = (p: { season?: number; round?: number; source?: Source }) => get<RoundTips>("/api/tips", p);
 export const getAccuracy = (p: { season?: number; source?: Source }) => get<Accuracy>("/api/accuracy", p);
+export const getLadderSeasons = () => get<number[]>("/api/ladder/seasons");
+export const getLadder = (p: { season?: number }) => get<Ladder>("/api/ladder", p);

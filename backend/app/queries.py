@@ -89,3 +89,54 @@ def ratings(conn) -> list[tuple]:
         FROM elo_current e JOIN teams t ON t.id = e.team_id
         ORDER BY e.rating DESC, t.name
     """)
+
+
+def ladder_seasons(conn) -> list[int]:
+    """Seasons with results or fixtures, newest first."""
+    return [s for (s,) in _all(conn, "SELECT season FROM matches UNION SELECT season FROM fixtures ORDER BY 1 DESC")]
+
+
+def ladder_rows(conn, season: int) -> list[tuple]:
+    """(team, played, wins, losses, draws, points_for, points_against) for every club with a home-and-away result or
+    fixture in the season. Unordered: main.py applies the ladder order."""
+    return _all(conn, """
+        WITH clubs AS (
+            SELECT home_team_id AS team_id FROM matches WHERE season = %(s)s AND NOT is_final
+            UNION SELECT away_team_id FROM matches WHERE season = %(s)s AND NOT is_final
+            UNION SELECT home_team_id FROM fixtures WHERE season = %(s)s AND NOT is_final
+            UNION SELECT away_team_id FROM fixtures WHERE season = %(s)s AND NOT is_final
+        ), games AS (
+            SELECT home_team_id AS team_id, home_goals * 6 + home_behinds AS pf, away_goals * 6 + away_behinds AS pa
+            FROM matches WHERE season = %(s)s AND NOT is_final
+            UNION ALL
+            SELECT away_team_id, away_goals * 6 + away_behinds, home_goals * 6 + home_behinds
+            FROM matches WHERE season = %(s)s AND NOT is_final
+        )
+        SELECT t.name, count(g.team_id), coalesce(sum((g.pf > g.pa)::int), 0), coalesce(sum((g.pf < g.pa)::int), 0),
+               coalesce(sum((g.pf = g.pa)::int), 0), coalesce(sum(g.pf), 0), coalesce(sum(g.pa), 0)
+        FROM clubs c JOIN teams t ON t.id = c.team_id LEFT JOIN games g ON g.team_id = c.team_id
+        GROUP BY t.name
+    """, {"s": season})
+
+
+def ladder_meta(conn, season: int) -> tuple:
+    """(date of the last home-and-away result or None, its fixture round name or None, unplayed H&A fixtures)."""
+    as_of = _all(conn, "SELECT max(date) FROM matches WHERE season = %s AND NOT is_final", (season,))[0][0]
+    latest = _all(conn, """
+        SELECT f.round_name FROM fixtures f JOIN matches m ON m.id = f.match_id
+        WHERE f.season = %s AND NOT f.is_final ORDER BY m.date DESC, f.start_time DESC LIMIT 1
+    """, (season,))
+    unplayed = _all(conn, "SELECT count(*) FROM fixtures WHERE season = %s AND NOT is_final AND match_id IS NULL",
+                    (season,))[0][0]
+    return as_of, latest[0][0] if latest else None, unplayed
+
+
+def ladder_projection_rows(conn, season: int) -> list[tuple]:
+    """(team, simulations, generated_at, expected_wins, expected_points, expected_percentage, p_finals, p_top4,
+    p_first, positions) for a projected season."""
+    return _all(conn, """
+        SELECT t.name, p.simulations, p.generated_at, p.expected_wins, p.expected_points, p.expected_percentage,
+               p.p_finals, p.p_top4, p.p_first, p.positions
+        FROM ladder_projections p JOIN teams t ON t.id = p.team_id
+        WHERE p.season = %s
+    """, (season,))

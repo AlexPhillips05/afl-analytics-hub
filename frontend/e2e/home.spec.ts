@@ -68,7 +68,6 @@ test("colour mode: forcing dark survives a reload", async ({ page }) => {
 });
 
 for (const [label, path, title] of [
-  ["Ladder", "/ladder", "Projected ladder"],
   ["Brownlow", "/brownlow", "Brownlow predictor"],
   ["Fantasy", "/fantasy", "Fantasy scores"],
 ]) {
@@ -83,3 +82,40 @@ for (const [label, path, title] of [
     await expect(page.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
   });
 }
+
+test("ladder: 2027 with 18 clubs and projections", async ({ page }) => {
+  await page.goto("/ladder");
+
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Ladder, 2027");
+  await expect(page.locator("tr[data-club]")).toHaveCount(18);
+  await expect(page.getByRole("columnheader", { name: "Finals" })).toBeVisible();
+  await expect(page.getByText("Finals line")).toBeAttached();
+});
+
+test("ladder: choosing 2025 shows its final ladder", async ({ page }) => {
+  await page.goto("/ladder");
+
+  await page.getByRole("combobox", { name: "Season" }).selectOption("2025");
+
+  await expect(page).toHaveURL(/\/ladder\?season=2025/);
+  await expect(page.getByText("Final ladder", { exact: true })).toBeVisible();
+  const rows = page.locator("tr[data-club]");
+  const top8 = [
+    ["Adelaide", "72"], ["Geelong", "68"], ["Brisbane Lions", "66"], ["Collingwood", "64"],
+    ["GWS", "64"], ["Fremantle", "64"], ["Gold Coast", "60"], ["Hawthorn", "60"],
+  ];
+  for (const [i, [club, points]] of top8.entries()) {
+    await expect(rows.nth(i)).toHaveAttribute("data-club", club);
+    await expect(rows.nth(i).locator("td.cond").first()).toHaveText(points);
+  }
+  await expect(page.getByRole("columnheader", { name: "Finals" })).toHaveCount(0);
+});
+
+test("ladder: the menu link opens it", async ({ page }) => {
+  await page.goto("/about");
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Ladder" }).click();
+
+  await expect(page).toHaveURL("/ladder");
+  await expect(page.getByRole("link", { name: "Ladder" })).toHaveAttribute("aria-current", "page");
+});

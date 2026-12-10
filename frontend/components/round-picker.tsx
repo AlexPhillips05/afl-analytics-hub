@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronIcon } from "@/components/icons";
 import type { RoundInfo, SeasonInfo } from "@/lib/api";
 
-function Select({ label, value, onChange, children }: {
+export function Select({ label, value, onChange, children }: {
   label: string;
   value: number;
   onChange: (value: string) => void;
