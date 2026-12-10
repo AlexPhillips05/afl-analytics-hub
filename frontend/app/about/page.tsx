@@ -139,14 +139,20 @@ export default function AboutPage() {
           a full ladder; across all 10,000, the page shows how often each club finished in each place.
         </p>
         <p>
-          Ratings stay as they are today inside every run, so the projection is a picture of the season from where it
-          stands now. It is re-run every time the tips are updated.
+          A rating is only the model&apos;s best guess, and early in a season it can be well off. So each run also
+          allows for the model having misjudged each club: before the run starts, every club&apos;s strength is
+          nudged up or down by a random amount and stays that way for the whole run. Some runs give a top club a
+          bad year, the way real seasons sometimes do. The nudge is the same size all season, but it matters less as
+          the season goes on: with fewer games left, even a misjudged club can only move a place or two. The projection
+          is re-run every time the tips are updated.
         </p>
         <p>
-          Because ratings don&apos;t move inside a run (in real seasons they move a lot in the early rounds), the
-          chances are more confident than they should be, most of all early in the season. From 2010 to 2025, the five top-rated
-          clubs before each season made the top 10 about 86% of the time (69 of 80), while a projection like this one
-          puts such clubs at 94 to 98%.
+          How big the nudges are was fitted by projecting the ladder at every round of 2010 to 2021 and checking it
+          against how those seasons finished, then tested on 2022 to 2026, where it beat the fixed-strength
+          projection, before being refitted on every season (2016 and 2020 are left out as unusual seasons). Without
+          the nudges the projection was too sure of itself: before 2027 it put the five top-rated clubs at 94 to 98%
+          to make the top 10, yet from 2010 to 2026 such clubs made it 87% of the time (65 of 75).
+          Run back over those same seasons with the nudges, the projection gives them about 86%.
         </p>
       </Section>
 
