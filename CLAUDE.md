@@ -218,7 +218,8 @@ npm run lint && npm run typecheck
 ### Running the data pipeline
 After a round: `./update_round.sh` runs the after-results steps below in order (fetch results, player stats and fixture;
 load; Elo history; tips + ladder) and stops at the first failure (`--dry-run` lists them). `./dev.sh` starts PostgreSQL,
-the API and the website for local development.
+the API and the website for local development; `./stop.sh` stops any API or website left running (ports 8000, 3000,
+3200).
 ```bash
 cd ~/PersonalProjects/afl-analytics-hub/database && npm run migrate:deploy   # apply schema migrations
 cd ~/PersonalProjects/afl-analytics-hub
