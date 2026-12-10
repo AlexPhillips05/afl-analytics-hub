@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Bring everything up to date after a round of games: fetch results, player stats and the fixture, rebuild the
+# clean tables, re-run Elo, then re-tip the remaining games and re-project the ladder.
+#
+#   ./update_round.sh            # run every step (~3-4 minutes; needs the internet for the R fetches)
+#   ./update_round.sh --dry-run  # list the steps without running them
+#
+# Stops at the first step that fails and says which one. Safe to re-run: every step replaces or upserts its data,
+# and tips that have locked at first bounce are never changed.
+#
+# Not included (run by hand when needed): train_layer2.py (retrain the margin model), seed_backtest.py (rebuild the
+# 2022-2026 backtest), tune_elo.py (re-tune Elo constants).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DRY_RUN=false
+[[ "${1:-}" == "--dry-run" ]] && DRY_RUN=true
+
+# Order matters: load_matches.py rebuilds matches, which clears team stats and Elo ratings and unlinks fixtures, so
+# everything after it rebuilds those in turn. predict_round.py also re-projects the ladder.
+STEPS=(
+  "Fetch results (AFL Tables)|Rscript data_pipeline/fetch_results.R"
+  "Fetch player stats (AFL Tables)|Rscript data_pipeline/fetch_player_stats.R"
+  "Load clean matches|python data_pipeline/load_matches.py"
+  "Load team match stats|python data_pipeline/load_team_stats.py"
+  "Fetch the fixture (AFL API)|Rscript data_pipeline/fetch_fixture.R"
+  "Load the fixture and link played games|python data_pipeline/load_fixture.py"
+  "Re-run Elo history|python data_pipeline/run_elo_history.py"
+  "Tip remaining games and project the ladder|python data_pipeline/predict_round.py"
+)
+
+if $DRY_RUN; then
+  echo "Steps (dry run, nothing executed):"
+  for i in "${!STEPS[@]}"; do
+    printf '  %d. %-45s %s\n' $((i + 1)) "${STEPS[$i]%%|*}" "${STEPS[$i]#*|}"
+  done
+  exit 0
+fi
+
+cd "$ROOT"
+
+if ! pg_isready -q; then
+  echo "Starting PostgreSQL (may ask for your sudo password)..."
+  sudo service postgresql start
+fi
+
+# shellcheck disable=SC1091
+source data_pipeline/venv/bin/activate
+
+started=$SECONDS
+for i in "${!STEPS[@]}"; do
+  name="${STEPS[$i]%%|*}"
+  cmd="${STEPS[$i]#*|}"
+  echo
+  echo "== $((i + 1))/${#STEPS[@]} $name"
+  step_start=$SECONDS
+  if ! bash -c "$cmd"; then
+    echo >&2
+    echo "Step $((i + 1)) failed: $name ($cmd). Fix it and re-run ./update_round.sh (earlier steps are safe to repeat)." >&2
+    exit 1
+  fi
+  echo "   done in $((SECONDS - step_start)) s"
+done
+
+echo
+echo "All ${#STEPS[@]} steps done in $((SECONDS - started)) s. If the site is running, refresh it to see the new round."
