@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 test("home shows the current round's tips", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Opening Round|Round \d+|.*Finals?), \d{4}/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Opening Round|Round \d+|.*Finals?) · \d{4}/);
   await expect(page.getByRole("article").first()).toBeVisible();
   await expect(page.getByRole("region", { name: /season · (backtest|live tips)/ })).toBeVisible();
 });
@@ -13,7 +13,7 @@ test("home shows the current round's tips", async ({ page }) => {
 test("2027 Round 1: nine games, opening with Sydney v Geelong", async ({ page }) => {
   await page.goto("/?season=2027&round=1");
 
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Round 1, 2027");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Round 1 · 2027");
   await expect(page.getByRole("article")).toHaveCount(9);
   await expect(page.getByRole("article", { name: "Sydney Swans v Geelong Cats" })).toContainText("SYD 62%");
 });
@@ -21,7 +21,7 @@ test("2027 Round 1: nine games, opening with Sydney v Geelong", async ({ page })
 test("a backtest round shows results", async ({ page }) => {
   await page.goto("/?season=2026&round=29");
 
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Grand Final, 2026");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Grand Final · 2026");
   await expect(page.getByRole("article")).toContainText("BRI won 96–89");
   await expect(page.getByRole("article")).toContainText("Correct tip: Brisbane Lions");
   await expect(page.locator("p", { hasText: "tips correct this round" })).toContainText("1/1"); // the round score
@@ -41,7 +41,7 @@ test("choosing a round in the picker navigates to it", async ({ page }) => {
   await page.getByRole("combobox", { name: "Round" }).selectOption({ label: "Round 2" });
 
   await expect(page).toHaveURL(/season=2027&round=2/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Round 2, 2027");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Round 2 · 2027");
 });
 
 test("an unknown round gets a friendly message", async ({ page }) => {
@@ -86,7 +86,7 @@ for (const [label, path, title] of [
 test("ladder: 2027 with 18 clubs and projections", async ({ page }) => {
   await page.goto("/ladder");
 
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Ladder, 2027");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Ladder · 2027");
   await expect(page.locator("tr[data-club]")).toHaveCount(18);
   await expect(page.getByRole("columnheader", { name: "Finals" })).toBeVisible();
   await expect(page.getByText("Finals line")).toBeAttached();
@@ -117,5 +117,6 @@ test("ladder: the menu link opens it", async ({ page }) => {
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Ladder" }).click();
 
   await expect(page).toHaveURL("/ladder");
-  await expect(page.getByRole("link", { name: "Ladder" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Ladder", exact: true }))
+    .toHaveAttribute("aria-current", "page");
 });
