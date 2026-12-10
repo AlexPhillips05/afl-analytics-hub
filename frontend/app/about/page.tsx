@@ -41,7 +41,7 @@ export default function AboutPage() {
         </p>
       </header>
 
-      <Section id="ratings" title="Ratings, in a sentence">
+      <Section id="ratings" title="Ratings Explained">
         <p>
           Every team has a rating. Beat a team the ratings said you would beat and yours barely moves; beat one you
           weren&apos;t expected to, or win by more than expected, and it rises more. This is an{" "}
@@ -76,7 +76,7 @@ export default function AboutPage() {
         className="flex scroll-mt-8 flex-col gap-4 border-t pt-6"
       >
         <h2 id="the-working-heading" className="cond text-[1.625rem] leading-tight">
-          The working, for one game
+          Single game working
         </h2>
         <p className="max-w-[68ch] text-base leading-7">
           Open <strong>Working</strong>{" "}on any game to see this. Each side&apos;s strength is its Elo rating plus its
@@ -106,7 +106,7 @@ export default function AboutPage() {
         </dl>
       </Section>
 
-      <Section id="how-we-measure" title="How we measure">
+      <Section id="how-we-measure" title="How we measure accuracy">
         <dl>
           <Term term="Tips and accuracy">
             How many winners the model tipped, and the share that came in. A draw counts as correct.
@@ -150,7 +150,7 @@ export default function AboutPage() {
         </p>
       </Section>
 
-      <Section id="backtest" title="The backtest, and why it's honest">
+      <Section id="backtest" title="The backtest & why it's honest">
         <p>
           Until the 2027 season starts, the record shown is a <strong>backtest</strong>{" "}of 2022 to 2026: the tips the
           model would have made each week. The model&apos;s settings were chosen using 2010 to 2021 only, so it never

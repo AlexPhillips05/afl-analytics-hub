@@ -1,11 +1,11 @@
-import { FinishStrip } from "@/components/finish-strip";
+import { FinishStrip, finishStripWidth } from "@/components/finish-strip";
 import type { Ladder, LadderTeam } from "@/lib/api";
 import { readableTextOn, relativeLuminance } from "@/lib/color";
-import { chance } from "@/lib/ladder";
+import { chance, ordinal } from "@/lib/ladder";
 import { team as clubFor } from "@/lib/teams";
 
 const num = "px-2 py-2.5 text-right whitespace-nowrap";
-const headBase = "px-2 pb-2 text-xs font-semibold tracking-wide text-muted uppercase whitespace-nowrap";
+const headBase = "px-2 pb-2 align-bottom text-xs font-semibold tracking-wide text-muted uppercase whitespace-nowrap";
 const head = `${headBase} text-right`;
 const headLeft = `${headBase} text-left`;
 
@@ -57,12 +57,11 @@ function Divider({ label, columns, heavy }: { label: string; columns: number; he
 /**
  * The ladder as a ruled table: rank and club (pinned when the table scrolls sideways on phones), then points and
  * percentage, the rest of the actual record, and, when the season is projected, the projection and each club's
- * finish strip. A heavy rule marks the finals line; a dashed one the top 4 and (from 2026) the Wildcard places.
+ * finish strip. A heavy rule marks the finals line (the Wildcard round counts as finals); a dashed one the top 4.
  */
 export function LadderTable({ ladder }: { ladder: Ladder }) {
   const projected = ladder.teams.some((t) => t.projection);
   const columns = projected ? 14 : 8;
-  const wildcardFrom = ladder.finals_spots === 10 ? 7 : null;
   return (
     <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <table className="w-full border-collapse text-sm">
@@ -83,7 +82,17 @@ export function LadderTable({ ladder }: { ladder: Ladder }) {
                 <th scope="col" className={head}>1st</th>
                 <th scope="col" className={head}><abbr title="Projected wins" className="no-underline">Proj W</abbr></th>
                 <th scope="col" className={head}><abbr title="Projected percentage" className="no-underline">Proj %</abbr></th>
-                <th scope="col" className={headLeft}>Finish</th>
+                <th scope="col" className={headLeft}>
+                  Finishing position %
+                  <span
+                    aria-hidden="true"
+                    className="mt-0.5 flex justify-between font-normal tracking-normal normal-case"
+                    style={{ width: finishStripWidth(ladder.teams.length) }}
+                  >
+                    <span>1st</span>
+                    <span>{ordinal(ladder.teams.length)}</span>
+                  </span>
+                </th>
               </>
             ) : null}
             <th scope="col" className={head}>P</th>
@@ -95,8 +104,7 @@ export function LadderTable({ ladder }: { ladder: Ladder }) {
         </thead>
         <tbody>
           {ladder.teams.map((row) => (
-            <Rows key={row.team} row={row} ladder={ladder} projected={projected} columns={columns}
-                  wildcardFrom={wildcardFrom} />
+            <Rows key={row.team} row={row} ladder={ladder} projected={projected} columns={columns} />
           ))}
         </tbody>
       </table>
@@ -104,8 +112,8 @@ export function LadderTable({ ladder }: { ladder: Ladder }) {
   );
 }
 
-function Rows({ row, ladder, projected, columns, wildcardFrom }: {
-  row: LadderTeam; ladder: Ladder; projected: boolean; columns: number; wildcardFrom: number | null;
+function Rows({ row, ladder, projected, columns }: {
+  row: LadderTeam; ladder: Ladder; projected: boolean; columns: number;
 }) {
   const p = row.projection;
   return (
@@ -122,7 +130,7 @@ function Rows({ row, ladder, projected, columns, wildcardFrom }: {
             <td className={num}>{p ? p.expected_wins.toFixed(1) : "–"}</td>
             <td className={num}>{p ? p.expected_percentage.toFixed(1) : "–"}</td>
             <td className="px-2 py-2.5">
-              {p ? <FinishStrip positions={p.positions} finalsSpots={ladder.finals_spots} /> : null}
+              {p ? <FinishStrip positions={p.positions} finalsSpots={ladder.finals_spots} row={row.rank - 1} /> : null}
             </td>
           </>
         ) : null}
@@ -133,9 +141,6 @@ function Rows({ row, ladder, projected, columns, wildcardFrom }: {
         <td />
       </tr>
       {row.rank === 4 && ladder.finals_spots > 4 ? <Divider label="Top 4" columns={columns} heavy={false} /> : null}
-      {wildcardFrom !== null && row.rank === wildcardFrom - 1 ? (
-        <Divider label="7th to 10th play the Wildcard round" columns={columns} heavy={false} />
-      ) : null}
       {row.rank === ladder.finals_spots ? <Divider label="Finals line" columns={columns} heavy /> : null}
     </>
   );

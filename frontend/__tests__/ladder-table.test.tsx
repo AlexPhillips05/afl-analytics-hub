@@ -57,15 +57,25 @@ describe("LadderTable", () => {
     expect(screen.queryAllByRole("img")).toHaveLength(0);
   });
 
-  test("a 10-spot season puts the Top 4, Wildcard and Finals lines in place", () => {
+  test("a 10-spot season puts the Top 4 and Finals lines in place, with no separate Wildcard line", () => {
     const teams = Array.from({ length: 12 }, (_, i) => club(i + 1, `Club ${i + 1}`, 48 - i * 4));
     render(<LadderTable ladder={{ ...LIVE, finals_spots: 10, teams }} />);
 
-    const before = (label: string) =>
-      (screen.getAllByText(label).map((e) => e.closest("tr")!).find((r) => !r.dataset.club && r.getAttribute("aria-hidden"))!.previousElementSibling as HTMLElement).dataset.club;
-    expect(before("Top 4")).toBe("Club 4");
-    expect(before("7th to 10th play the Wildcard round")).toBe("Club 6");
-    expect(before("Finals line")).toBe("Club 10");
+    // Divider rows are aria-hidden, so find them in the DOM and check the club row just above each.
+    const dividerRow = (label: string) =>
+      screen.getAllByText(label).map((e) => e.closest("tr")!).find((r) => !r.dataset.club && r.getAttribute("aria-hidden"))!;
+    const clubAbove = (label: string) => (dividerRow(label).previousElementSibling as HTMLElement).dataset.club;
+    expect(clubAbove("Top 4")).toBe("Club 4");
+    expect(clubAbove("Finals line")).toBe("Club 10");
+    expect(screen.queryByText(/Wildcard/)).toBeNull();
+  });
+
+  test("the finish strip's column is titled, with its ends labelled 1st and last", () => {
+    render(<LadderTable ladder={LIVE} />);
+
+    const header = screen.getByRole("columnheader", { name: /Finishing position %/ });
+    expect(header).toHaveTextContent("1st");
+    expect(header).toHaveTextContent("4th"); // four clubs in this sample
   });
 
   test("a club with no games played shows a dash for percentage", () => {

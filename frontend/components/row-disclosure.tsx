@@ -23,7 +23,7 @@ export function RowDisclosure({
   const panelId = useId();
   return (
     <>
-      <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2.5 py-3 md:grid-cols-[11.5rem_minmax(0,1fr)_22rem] md:gap-y-0 md:py-2">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2.5 py-3 md:grid-cols-[11.5rem_minmax(0,1fr)_24rem] md:gap-y-0 md:py-2">
         <div className="col-span-2 md:col-span-1">{meta}</div>
         <div className="col-span-2 md:col-span-1">{fields}</div>
         <div className="col-span-2 flex items-center gap-3 md:col-span-1 md:pl-2">

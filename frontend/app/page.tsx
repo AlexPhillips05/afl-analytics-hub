@@ -4,6 +4,7 @@ import { GameRow } from "@/components/game-row";
 import { Notice } from "@/components/notice";
 import { RecordBar } from "@/components/record-bar";
 import { RoundPicker } from "@/components/round-picker";
+import { TIP_MARKER_WIDTH } from "@/components/tip-marker";
 import { ApiError, getAccuracy, getRounds, getSeasons, getTips, type Accuracy, type Source } from "@/lib/api";
 import { firstWithGames, parseTipsQuery, roundStatus, sourceFor } from "@/lib/home";
 import { roundMark } from "@/lib/working";
@@ -53,6 +54,13 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   ]);
   // This season's record once games are played; before that (e.g. pre-season), the latest backtest season.
   const accuracy = firstWithGames(seasonAccuracy, latestBacktest);
+  // The record bar's season can differ from the viewed one (pre-season it falls back to the latest backtest): its
+  // round strip needs that season's full list of rounds.
+  const recordRounds = !accuracy
+    ? []
+    : accuracy.season === tips.season && accuracy.source === tips.source
+      ? rounds
+      : await getRounds({ season: accuracy.season, source: accuracy.source }).catch(() => []);
   const status = roundStatus(tips.games);
   const backtest = tips.source === "backtest";
   // The round's own record (locked tips with results only), from the season accuracy already fetched.
@@ -60,7 +68,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
 
   return (
     <>
-      {accuracy ? <RecordBar accuracy={accuracy} /> : null}
+      {/* Keyed by season so its round strip animates again when the season changes. */}
+      {accuracy ? <RecordBar key={`${accuracy.season}-${accuracy.source}`} accuracy={accuracy} schedule={recordRounds} /> : null}
       <Page>
         <section aria-labelledby="round-heading">
           <div className="flex flex-wrap items-start gap-x-4 gap-y-5 pb-5 sm:items-end sm:gap-x-6">
@@ -70,14 +79,14 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-none">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <h1 id="round-heading" className="cond text-[1.75rem] leading-none sm:text-[2rem]">
-                  {tips.round_name}, {tips.season}
+                  {tips.round_name} · {tips.season}
                 </h1>
                 <span className="cond px-1.5 py-0.5 text-xs tracking-wider ring-[1.5px] ring-ink ring-inset">{status}</span>
                 {backtest ? (
                   <span className="cond bg-ink px-1.5 py-0.5 text-xs tracking-wider text-ground">Backtest</span>
                 ) : null}
                 {roundScore ? (
-                  <p className="cond bg-marker px-1.5 py-0.5 text-base leading-tight tracking-wide text-marker-ink">
+                  <p className="cond marker-edge bg-marker px-1.5 py-0.5 text-base leading-tight tracking-wide text-marker-ink">
                     {roundScore.tips_correct}/{roundScore.games}
                     <span className="sr-only"> tips correct this round</span>
                     <span aria-hidden="true" className="text-xs"> correct</span>
@@ -104,18 +113,24 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
 
           <div
             aria-hidden="true"
-            className="hidden grid-cols-[11.5rem_minmax(0,1fr)_22rem] gap-x-4 pb-2 text-xs font-semibold tracking-wide text-muted uppercase md:grid"
+            className="hidden grid-cols-[11.5rem_minmax(0,1fr)_24rem] gap-x-4 pb-2 text-xs font-semibold tracking-wide text-muted uppercase md:grid"
           >
-            <span>When · where</span>
+            <span>
+              <span className="text-ink">When</span> · where
+            </span>
             <span className="grid grid-cols-3 px-10">
               <span>Home</span>
               <span className="text-center whitespace-nowrap">Win chance · 50%</span>
               <span className="text-right">Away</span>
             </span>
-            <span className="pl-2">Tip · margin</span>
+            <span className="flex gap-3 pl-2">
+              <span className={`${TIP_MARKER_WIDTH} shrink-0`}>Tip</span>
+              {/* The detail line is the margin before a game and the result after it. */}
+              <span>{status === "Upcoming" ? "Margin" : status === "Complete" ? "Result" : "Margin · result"}</span>
+            </span>
           </div>
           {/* The dashed 50% axis runs from the first row's rule down, never through the column labels above. */}
-          <div className="relative border-b md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:left-[calc(12.5rem+(100%-35.5rem)/2)] md:before:border-l-2 md:before:border-dashed md:before:border-rule">
+          <div className="relative border-b md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:left-[calc(12.5rem+(100%-37.5rem)/2)] md:before:border-l-2 md:before:border-dashed md:before:border-rule">
             {tips.games.map((game, i) => (
               <GameRow key={game.fixture_id} game={game} row={i} />
             ))}

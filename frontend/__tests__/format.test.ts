@@ -31,3 +31,10 @@ test("game time in a given zone, with its abbreviation", () => {
   expect(gameTime(opener, "Australia/Perth")).toBe("Wed 17 Mar · 4:30pm AWST");
   expect(gameTime("2026-09-26T04:30:00Z", "Australia/Melbourne")).toBe("Sat 26 Sept · 2:30pm AEST"); // 2026 GF
 });
+
+test("a projection run late in the evening in Perth is still that day in Perth", async () => {
+  const { dayMonth } = await import("@/components/local-date");
+  const tenPmPerth = "2026-12-09T14:02:00Z"; // 10:02pm AWST on 9 Dec = 1:02am AEDT on 10 Dec
+  expect(dayMonth(tenPmPerth, "Australia/Perth")).toBe("9 Dec");
+  expect(dayMonth(tenPmPerth, "Australia/Melbourne")).toBe("10 Dec");
+});

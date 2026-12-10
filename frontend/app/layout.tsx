@@ -12,7 +12,7 @@ import "./globals.css";
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
 
 export const metadata: Metadata = {
-  title: { default: `${SITE_NAME} · AFL tips`, template: `%s · ${SITE_NAME}` },
+  title: { default: `${SITE_NAME} · AFL Analysis`, template: `%s · ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
 };
 
