@@ -263,6 +263,7 @@ A neutral scoresheet palette (chalk, ink, graphite rules) with one fluoro voice,
 - **Ink** (`ink`): all body text, the hollow wrong-tip marker, status chip outlines, and the strong rules (`rule-strong`, same value) above notices and under the Working sums.
 - **Graphite** (`muted`): secondary text: venue names, sublines, column labels, row meta. 6.7:1 on chalk, 7.6:1 on the dark ground.
 - **Hairline** (`rule`): the 1px rules between game rows and the dashed 50% axis on chalk. Default border colour for every element.
+- **Round strip tracks** (`band-track`, `band-slot`): translucent chalk on the ink band (24% for a played round's track, 7% for a round to come), so played and upcoming slots stay clearly apart in both modes.
 - **Ink Band** (`band`, `band-ink`, `band-muted`, `band-rule`): the header and season record bar. In dark mode the band lifts to #262622 so it still separates from the ground; its text stays chalk (13.5:1) and its secondary text #a8a8a0 (6.3:1 or better).
 - **Field Edge** (`field-edge`): transparent in light mode; a 1px white edge at 18% in dark mode, inset on every club field and swatch.
 - **Focus** (`focus`): ink in light mode, fluoro in dark mode and on the ink band.
@@ -272,6 +273,8 @@ Club colours are data, not tokens: each club's primary colour lives in `lib/team
 
 ### Named Rules
 **The Model's Voice Rule.** Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the finish strip, the seam, the Working result. The only other uses are system affordances (text selection, and the focus ring in dark mode and on the ink band). Never use it for links, buttons, headings or decoration.
+
+**The Fluoro Edge Rule.** Solid fluoro blocks (tip markers, the round score chip, the Working result) carry a 1px inset ink edge in both modes (`marker-edge`: near-black in light, near-white in dark), so fluoro reads as a stamped block, not a glow. Every finish-strip fill takes a finer 0.5px hairline edge in light mode only (`marker-edge-bar`). The record's round strip takes no edge (it would thin its 5px bars), and the seam keeps its own 1.5px ink outline.
 
 **The Hollow Miss Rule.** A wrong tip loses its fluoro: the marker becomes hollow (1.5px ink outline), its text is struck through and it gains a cross. A tip that came in keeps its fluoro and gains a tick; a draw gains an equals sign. Outcomes are never red or green; club colours own those hues.
 
@@ -307,7 +310,7 @@ Club colours are data, not tokens: each club's primary colour lives in `lib/team
 
 A single 1440px column (`max-width`) with gutters of 16px on phones, 32px from 640px and 48px from 1024px. The ink band runs full width; its content aligns to the same column.
 
-The home page is a ruled table of games. From 768px each game is one row on a three-column grid: when and where (184px), the club fields (flexible), and the tip with its Working toggle (352px), with 16px between columns and roughly 60px per row, so a nine-game round fits a 1440x900 viewport. Column labels sit above the first rule. The dashed 50% axis runs behind every row at the centre of the fields column, so all seams share it. On phones each game stacks: when and where on one line, then the fields at full width (48px tall), then the tip.
+The home page is a ruled table of games. From 768px each game is one row on a three-column grid: when and where (184px), the club fields (flexible), and the tip with its Working toggle (384px), with 16px between columns and roughly 60px per row, so a nine-game round fits a 1440x900 viewport. Column labels sit above the first rule: "When" in ink (matching the bold date) and "where" in graphite; "Tip" over the markers and, beside it, "Margin" (upcoming round), "Result" (completed) or "Margin · result" (in progress) over the detail line. The dashed 50% axis runs behind every row at the centre of the fields column, so all seams share it. On phones each game stacks: when and where on one line, then the fields at full width (48px tall), then the tip.
 
 The bar reserves a 40px lane on each side (always, so the 50% axis stays centred). Each field is a size container: the club code shows inside from 64px wide and the short name from 136px; a field narrower than 64px puts its code in the lane beside the bar instead, in condensed ink at 20px. Names drop out gracefully on narrow screens and lopsided games; codes never do.
 
@@ -341,7 +344,7 @@ Two full-bleed club fields in one 44px row (48px on phones), inside a 40px lane 
 - **Motion:** on load each home field slides out from the 50% axis to its probability (520ms, ease-out-quart, 28ms stagger per row), once. Under reduced motion the fields render in place.
 
 ### Tip Marker
-The model's voice in one block: the tipped club's code and win chance in the Code style, 36px tall, 8px side padding.
+The model's voice in one block: the tipped club's code and win chance in the Code style, 36px tall, a fixed 136px wide with the text centred, so a round's markers line up as a column.
 - **Pending / Correct:** fluoro fill, marker-ink text; correct adds a 16px tick, a draw adds an equals sign.
 - **Wrong:** no fill, 1.5px inset ink outline, struck-through text and a cross.
 - **Detail line:** beside the marker in the Meta style: the predicted margin ("by 9 pts") before the game (with a lock icon once locked at first bounce), the score, margin error and bits after it.
@@ -368,7 +371,7 @@ A ruled table, not cards. Each row: rank in condensed graphite, the club code on
 Dividers: a heavy 3px ink rule labelled "Finals line" under the last finals spot; dashed ink rules labelled "Top 4" and, from 2026, "7th to 10th play the Wildcard round".
 
 ### Finish Strip
-One 7px cell per place, filled fluoro (the model's voice) to that place's share of the simulations, scaled to the club's most likely place so the shape reads at a glance, on a hairline track; a 6px gap marks the finals line. Labelled for screen readers ("Most likely 3rd (35%); 85% chance of 2nd to 4th").
+One 7px cell per place, filled fluoro (the model's voice) to that place's share of the simulations, scaled to the club's most likely place so the shape reads at a glance, on a hairline track; a 6px gap marks the finals line. The column is headed "Finishing position %" with "1st" and the last place labelled at its ends. Fills grow up from the baseline on arrival (560ms, ease-out-quart, staggered by row and place; replayed when the season changes; off under reduced motion), and every fill carries the light-mode hairline edge (The Fluoro Edge Rule); a non-zero share is drawn at least 2px tall so no visible fill is a bare sliver. Labelled for screen readers ("Most likely 3rd (35%); 85% chance of 2nd to 4th").
 
 ### Notice
 Empty and error states are a ruled block, not a card: a 3px ink rule, a condensed title at 24px and a 14px graphite explanation, capped at 672px wide.
