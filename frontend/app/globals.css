@@ -30,35 +30,43 @@
 :root,
 .light,
 .dark {
-  /* Chalk ground, ink type, hairline rules */
-  --ground: light-dark(#f2f2ee, #121210);
-  --surface: light-dark(#fbfbf8, #1b1b18);
+  /* Chalk ground, ink type, hairline rules. Dark mode's ground is a charcoal one step above the ink band, so the band
+     is the same #141414 in both modes and black and navy clubs stand clear of the page. */
+  --ground: light-dark(#f2f2ee, #1d1d1a);
+  --surface: light-dark(#fbfbf8, #272723);
   --ink: light-dark(#141414, #ecece6);
   --muted: light-dark(#55554f, #a5a59d);
-  --rule: light-dark(#d6d6cf, #2e2e2a);
+  --rule: light-dark(#d6d6cf, #34342f);
   --rule-strong: light-dark(#141414, #ecece6);
 
-  /* The ink band: header and season record */
-  --band: light-dark(#141414, #262622);
+  /* The ink band: header and season record, the same in both modes */
+  --band: #141414;
   --band-ink: #f2f2ee;
   --band-muted: #a8a8a0;
-  --band-rule: light-dark(#34342f, #3d3d38);
+  --band-rule: #34342f;
   /* Round strip tracks: a played round's track is clearly visible, a round to come only faintly. Translucent chalk,
      so they keep the same contrast on the light-mode and dark-mode bands. */
   --band-track: rgb(242 242 238 / 0.24);
   --band-slot: rgb(242 242 238 / 0.07);
 
-  /* The model's voice: tip, correct result, record ticks. Nothing else is fluoro. */
-  --marker: #e4ff3a;
+  /* The model's voice: tip, correct result, record ticks. Nothing else is fluoro, except the logo's ball (--ball). */
+  --marker: #edff33;
   --marker-ink: #141414;
-  /* A 1px edge so fluoro reads as a stamped block, not a glow: ink on solid blocks in both modes (near-black in
-     light, near-white in dark); on finish bars (a hairline) in light mode only. The round strip and the seam take no edge. */
-  --marker-edge: light-dark(#141414, #ecece6);
+  /* A 1px edge so fluoro reads as a stamped block, not a glow: marker-ink on solid blocks in both modes (on the dark
+     ground it all but vanishes, on purpose: a near-white edge read as a halo); on finish bars (a hairline) in light
+     mode only. The round strip takes no edge; the seam has its own marker-ink outline. */
+  --marker-edge: #141414;
   --marker-edge-bar: light-dark(#141414, transparent);
+  /* The logo's ball: the model's fluoro, the one use of it that isn't the model speaking (the site's brand is the
+     model). Logo only; it never carries data. */
+  --ball: var(--marker);
 
-  /* Club colour fields get a faint edge in dark mode so navy and black clubs stay visible */
+  /* Club colour fields get a faint edge in dark mode so navy and black clubs stay visible. A pale field (Richmond's
+     yellow, a white clash colour) takes an ink edge in light mode so it holds against chalk; on the dark ground it
+     needs no help, so it takes the same faint edge as every other club. */
   --field-edge: light-dark(transparent, rgb(255 255 255 / 0.18));
-  --focus: light-dark(#141414, #e4ff3a);
+  --field-edge-pale: light-dark(#141414, rgb(255 255 255 / 0.18));
+  --focus: light-dark(#141414, #edff33);
 }
 
 @theme inline {
@@ -76,6 +84,7 @@
   --color-band-slot: var(--band-slot);
   --color-marker: var(--marker);
   --color-marker-ink: var(--marker-ink);
+  --color-ball: var(--ball);
   --color-focus: var(--focus);
 
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
