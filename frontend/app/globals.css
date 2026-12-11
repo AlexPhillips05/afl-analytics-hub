@@ -67,6 +67,16 @@
   --field-edge: light-dark(transparent, rgb(255 255 255 / 0.18));
   --field-edge-pale: light-dark(#141414, rgb(255 255 255 / 0.18));
   --focus: light-dark(#141414, #edff33);
+
+  /* Under every ratings line: a halo in the ground colour in light mode (parts crossing lines, no outline); a faint
+     light edge in dark mode, like the club swatches, so navy and black clubs hold on charcoal. To drop the dark-mode
+     edge, make the dark value the ground. */
+  --line-edge: light-dark(var(--ground), rgb(255 255 255 / 0.28));
+
+  /* Rating changes: up green, down red (the ▲/▼ and +/− still carry the direction, so colour is never the only cue).
+     At least 7:1 (AAA) on both the ground and the surface in each mode, so the small arrows read clearly. */
+  --up: light-dark(#0b5d2b, #5bd283);
+  --down: light-dark(#981b10, #ff8a7a);
 }
 
 @theme inline {
@@ -86,6 +96,8 @@
   --color-marker-ink: var(--marker-ink);
   --color-ball: var(--ball);
   --color-focus: var(--focus);
+  --color-up: var(--up);
+  --color-down: var(--down);
 
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 
@@ -171,6 +183,49 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .bar-in {
+    animation: none;
+  }
+}
+
+/* Ratings chart club lines in dark mode: a thin line on charcoal reads duller than the same colour as a block (and
+   the light edge beside it greys it further), so each line is lifted in OKLCH (lighter, more chroma, same hue), at
+   the usual width. Dark mode is matched by selector (a forced .dark, or the device's dark scheme unless .light is
+   forced), not    light-dark(), so it doesn't lean on lightningcss's light-dark fallback. The stroke attribute keeps
+   the true colour    for browsers without relative colour syntax. */
+@supports (color: oklch(from red l c h)) {
+  :root.dark .club-line {
+    stroke: oklch(from var(--club) calc(l + 0.08) calc(c * 1.25) h);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) .club-line {
+      stroke: oklch(from var(--club) calc(l + 0.08) calc(c * 1.25) h);
+    }
+  }
+}
+
+/* Ratings chart: a picked club's line draws itself from the season's start (paths use pathLength="1"), staggered
+   like the seams; the other clubs' lines fade in underneath. */
+@keyframes line-in {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.line-in {
+  stroke-dasharray: 1;
+  animation: line-in 520ms var(--ease-out-quart) both;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.fade-in {
+  animation: fade-in 400ms var(--ease-out-quart) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .line-in,
+  .fade-in {
     animation: none;
   }
 }

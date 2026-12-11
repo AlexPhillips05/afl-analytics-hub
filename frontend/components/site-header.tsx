@@ -9,6 +9,7 @@ import { ThemeSwitcher } from "@/components/theme-switcher";
 const NAV = [
   { href: "/", label: "Tips" },
   { href: "/ladder", label: "Ladder" },
+  { href: "/ratings", label: "Ratings" },
   { href: "/brownlow", label: "Brownlow" },
   { href: "/fantasy", label: "Fantasy" },
   { href: "/about", label: "About" },

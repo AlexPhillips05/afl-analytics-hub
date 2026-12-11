@@ -23,6 +23,18 @@ export function tipMarginText(predHomeMargin: number, tipIsHome: boolean): strin
   return `by ${points} ${points === 1 ? "pt" : "pts"}`;
 }
 
+/** "2026-09-26" -> "26 September 2026". A calendar date: formatted in UTC so no time zone can shift the day. */
+export function longDate(isoDate: string): string {
+  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString("en-AU", {
+    day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+  });
+}
+
+/** "by 9 pts" -> "By 9 pts": a phrase that starts its own line or item. */
+export function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Monash bits, signed to two decimals: 0.1658 -> "+0.17", -0.6999 -> "−0.70" (true minus sign). */
 export function signedBits(bits: number): string {
   const rounded = Math.round(bits * 100) / 100;

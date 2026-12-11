@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { gameTime, percent, percentOneDp, signedBits, tipMarginText } from "@/lib/format";
+import { capitalise, gameTime, longDate, percent, percentOneDp, signedBits, tipMarginText } from "@/lib/format";
 
 test("percentages", () => {
   expect(percent(0.6151)).toBe("62%");
@@ -17,6 +17,10 @@ test("tip margin reads from the tipped team's side", () => {
 test("when tip and margin point different ways (coin flips), say so instead of a negative", () => {
   expect(tipMarginText(-1.38, true)).toBe("a point either way");
   expect(tipMarginText(0.3, true)).toBe("a point either way");
+});
+
+test("longDate writes a calendar date without shifting it by time zone", () => {
+  expect(longDate("2026-09-26")).toBe("26 September 2026");
 });
 
 test("bits are signed with a true minus sign", () => {
@@ -37,4 +41,10 @@ test("a projection run late in the evening in Perth is still that day in Perth",
   const tenPmPerth = "2026-12-09T14:02:00Z"; // 10:02pm AWST on 9 Dec = 1:02am AEDT on 10 Dec
   expect(dayMonth(tenPmPerth, "Australia/Perth")).toBe("9 Dec");
   expect(dayMonth(tenPmPerth, "Australia/Melbourne")).toBe("10 Dec");
+});
+
+test("capitalise starts a phrase with a capital: the tip marker's margin line", () => {
+  expect(capitalise("by 9 pts")).toBe("By 9 pts");
+  expect(capitalise("a point either way")).toBe("A point either way");
+  expect(capitalise("")).toBe("");
 });
