@@ -140,3 +140,67 @@ def ladder_projection_rows(conn, season: int) -> list[tuple]:
         FROM ladder_projections p JOIN teams t ON t.id = p.team_id
         WHERE p.season = %s
     """, (season,))
+
+
+RATINGS_RUN = "tuned"   # run_elo_history.py's TUNED_CONFIG run: the ratings the tips use
+
+# Each side of every rated game of the served run: one row per club per game (alias s), with the match as m.
+_SIDES = """
+    FROM elo_ratings r
+    JOIN elo_runs e ON e.id = r.run_id AND e.name = %(run)s
+    JOIN matches m ON m.id = r.match_id
+    CROSS JOIN LATERAL (VALUES
+        (m.home_team_id, m.away_team_id, m.home_goals * 6 + m.home_behinds, m.away_goals * 6 + m.away_behinds,
+         r.home_rating_pre, r.home_rating_post),
+        (m.away_team_id, m.home_team_id, m.away_goals * 6 + m.away_behinds, m.home_goals * 6 + m.home_behinds,
+         r.away_rating_pre, r.away_rating_post)
+    ) AS s (team_id, opponent_id, score_for, score_against, rating_pre, rating_post)
+"""
+
+
+def rating_seasons(conn) -> list[int]:
+    """Seasons with rating history, newest first."""
+    return [s for (s,) in _all(conn, """
+        SELECT DISTINCT m.season FROM elo_ratings r
+        JOIN elo_runs e ON e.id = r.run_id AND e.name = %(run)s
+        JOIN matches m ON m.id = r.match_id
+        ORDER BY 1 DESC
+    """, {"run": RATINGS_RUN})]
+
+
+def rating_rows(conn, season: int) -> list[tuple]:
+    """(team, opponent, venue, round_number, round_code, is_final, date, score_for, score_against, rating_pre,
+    rating_post): one row per club per rated game of the season, in date order (app/ratings.py RatingRow)."""
+    return _all(conn, f"""
+        SELECT t.name, o.name, v.name, m.round_number, m.round_code, m.is_final, m.date, s.score_for,
+               s.score_against, s.rating_pre, s.rating_post
+        {_SIDES}
+        JOIN teams t ON t.id = s.team_id
+        JOIN teams o ON o.id = s.opponent_id
+        JOIN venues v ON v.id = m.venue_id
+        WHERE m.season = %(s)s
+        ORDER BY m.date, m.afltables_game, t.name
+    """, {"run": RATINGS_RUN, "s": season})
+
+
+def points_per_elo(conn) -> float | None:
+    """Points of predicted margin per Elo point (rating_scale), or None before predict_round.py has stored it."""
+    rows = _all(conn, "SELECT points_per_elo FROM rating_scale WHERE id = 1")
+    return rows[0][0] if rows else None
+
+
+def ladder_ratings(conn, season: int) -> dict[str, float]:
+    """Each club's rating for the ladder: the stored next-game rating when `season` is the latest fixtured season
+    (elo_season_ratings), otherwise its last rating of that season (finals included)."""
+    stored = _all(conn, """
+        SELECT t.name, s.rating FROM elo_season_ratings s JOIN teams t ON t.id = s.team_id WHERE s.season = %s
+    """, (season,))
+    if stored:
+        return dict(stored)
+    return dict(_all(conn, f"""
+        SELECT DISTINCT ON (s.team_id) t.name, s.rating_post
+        {_SIDES}
+        JOIN teams t ON t.id = s.team_id
+        WHERE m.season = %(s)s
+        ORDER BY s.team_id, m.date DESC, m.afltables_game DESC
+    """, {"run": RATINGS_RUN, "s": season}))

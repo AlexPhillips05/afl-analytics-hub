@@ -15,7 +15,7 @@ describe("GameRow", () => {
     expect(row).toHaveTextContent("SCG");
     expect(row).toHaveTextContent("Tip: Sydney Swans, 62% chance.");
     expect(row).toHaveTextContent("SYD 62%");
-    expect(row).toHaveTextContent("by 9 pts");
+    expect(row).toHaveTextContent("By 9 pts");
     expect(screen.getByRole("img", { name: "Sydney Swans 62%, Geelong Cats 38%" })).toBeInTheDocument();
     expect(row).not.toHaveTextContent(/ won |Drawn|Locked/);
   });
@@ -25,14 +25,14 @@ describe("GameRow", () => {
 
     const row = screen.getByRole("article");
     expect(row).toHaveTextContent("BRI 57%");
-    expect(row).toHaveTextContent("by 7 pts");
+    expect(row).toHaveTextContent("By 7 pts");
     expect(row).toHaveTextContent("Date and time TBC");
   });
 
   test("locked before the result is in", () => {
     render(<GameRow game={LOCKED} />);
 
-    expect(screen.getByRole("article")).toHaveTextContent("Locked at first bounce · by 9 pts");
+    expect(screen.getByRole("article")).toHaveTextContent("Locked at first bounce · By 9 pts");
   });
 
   test("correct tip: winner's score first, margin error and bits", () => {

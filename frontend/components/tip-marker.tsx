@@ -1,6 +1,6 @@
 import { CrossIcon, EqualsIcon, LockIcon, TickIcon } from "@/components/icons";
 import type { Game } from "@/lib/api";
-import { percent, signedBits, tipMarginText } from "@/lib/format";
+import { capitalise, percent, signedBits, tipMarginText } from "@/lib/format";
 import { team } from "@/lib/teams";
 
 /** Who was tipped, at what chance, and how it came out. */
@@ -78,7 +78,7 @@ export function TipDetail({ game }: { game: Game }) {
       </div>
     );
   }
-  const margin = tipMarginText(game.pred_home_margin, tipIsHome);
+  const margin = capitalise(tipMarginText(game.pred_home_margin, tipIsHome));   // starts its own item: "By 9 pts"
   return (
     <p className="flex items-center gap-1.5 text-[0.8125rem] leading-5 whitespace-nowrap text-muted">
       {game.locked ? (

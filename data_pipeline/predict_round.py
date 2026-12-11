@@ -1,5 +1,8 @@
 """Predict every unplayed fixture with the current model, lock tips whose games have started, store Elo ratings.
 
+Also stores the points-per-Elo scale and each club's rating for the latest fixtured season (the Ratings page and the
+ladder).
+
 Tip and win probability come from the Elo engine (TUNED_CONFIG); the margin comes from the saved Layer 2 model
 (data/layer2_model.joblib, made by train_layer2.py). A live prediction is refreshed on every run until its game
 starts (or has a result), then locked for good: season accuracy only counts locked tips. Finally it projects the
@@ -18,12 +21,14 @@ import pandas as pd
 from db.connection import connect
 from db.matches import read_matches
 from db.predictions import lock_started, read_upcoming_fixtures, replace_elo_current, upsert_live
+from db.ratings import replace_rating_scale, replace_season_ratings
 from db.reference import sync_reference_data
 from elo.engine import EloEngine
 from elo.tuned import TUNED_CONFIG
 from layer2.artifact import load
 from ladder.run import describe, project_season
 from predictions.build import LIVE, MARGIN_INPUTS, make_prediction, margin_inputs
+from predictions.rating_scale import points_per_elo
 
 MODEL_PATH = Path(__file__).resolve().parent / "data" / "layer2_model.joblib"
 ELO_CONFIG_NAME = "TUNED_CONFIG"
@@ -57,12 +62,20 @@ def main() -> int:
         ]
         written = upsert_live(conn, predictions, team_ids, now)
         rated = replace_elo_current(conn, engine.ratings, team_ids, matches[-1].date, ELO_CONFIG_NAME)
+        scale, scale_source = points_per_elo(model, TUNED_CONFIG)
+        replace_rating_scale(conn, scale, scale_source, now)
+        # The latest season with an unplayed fixture: the ladder shows each club's rating for its next game in it.
+        fixtured = max((season for _, season, *_ in upcoming), default=None)
+        season_rated = replace_season_ratings(
+            conn, fixtured, engine.ratings_for_season(fixtured) if fixtured is not None else {}, team_ids)
         try:
             ladder, ladder_error = project_season(conn, team_ids, now), None
         except ValueError as error:   # the tips are already stored: a ladder problem must not fail the run
             ladder, ladder_error = None, str(error)
 
     print(f"Elo ({ELO_CONFIG_NAME}) over {len(matches)} matches to {matches[-1].date}; stored {rated} current ratings")
+    print(f"Rating scale: {scale:.4f} points per Elo point ({scale_source}); "
+          f"stored {season_rated} club ratings for {fixtured if fixtured is not None else 'no fixtured season'}")
     print(f"Locked {locked} live tip(s) whose games have started")
     print(f"Predicted {len(predictions)} upcoming game(s) ({written} stored; locked tips are never changed)")
     if ladder is not None:

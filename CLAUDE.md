@@ -63,6 +63,11 @@ This file provides full project context for Claude Code. Read this before making
   byes below its games (home-and-away rounds and the Opening Round; clubs from the season's ladder) as the ladder's
   `ClubSwatch`; tip markers sized per round (`tipColumnWidth`), inset on phones with Working on the date line; logo is
   a fluoro ball behind outlined posts (the one fluoro use that isn't the model; `--ball`), header logo 40px/32px
+- Team ratings (`ratings-page`): `/ratings` charts every club's rating (Elo run "tuned") after each game of a
+  season from 2000, beside a ranked list that picks the highlighted clubs (all by default); Points | Elo switch
+  (points = `(rating − 1500) × points_per_elo`, the margin model's `elo_diff` slope, stored by `predict_round.py` in
+  `rating_scale`). `/api/ratings/seasons`, `/api/ratings/history`; the ladder gains a Rating column
+  (`elo_season_ratings` for the latest fixtured season, else the club's last rating of the season)
 
 ---
 
@@ -100,7 +105,8 @@ afl-analytics-hub/
 ├── backend/                    # FastAPI — serves predictions as JSON (read-only; no model code)
 │   ├── requirements.txt        # Backend python dependencies (incl. pytest, httpx2 for TestClient)
 │   ├── pyproject.toml          # pytest config
-│   ├── app/                    # main.py (routes), db.py, queries.py (SQL), schemas.py (Pydantic), metrics.py
+│   ├── app/                    # main.py (routes), db.py, queries.py (SQL), schemas.py (Pydantic), metrics.py,
+│   │                           # ratings.py (rating history slots)
 │   └── tests/                  # API tests (FastAPI TestClient on the test database)
 │
 ├── database/                   # Prisma: schema owner (Node package)
@@ -148,11 +154,12 @@ afl-analytics-hub/
 │   │   ├── history.py          # build_history: engine run + scoreboard scores
 │   │   ├── tuning.py           # grids, scoring rules, coordinate search
 │   │   └── tuned.py            # TUNED_CONFIG (Tier-1 values) + provenance
-│   ├── db/                     # psycopg2 access: connection, reference sync, matches, team stats, Elo runs
+│   ├── db/                     # psycopg2 access: connection, reference sync, matches, team stats, Elo runs,
+│   │                           # ratings.py (rating scale, season ratings)
 │   ├── features/               # Layer 2 features (pure): rest.py, form.py, build.py (build_features)
 │   ├── layer2/                 # margin models: splits, calibration, estimators, evaluate, artifact
 │   ├── fixture/                # AFL API name mapping (names.py) and cleaning (clean.py)
-│   ├── predictions/            # prediction rows from Elo + margin model (build.py)
+│   ├── predictions/            # prediction rows from Elo + margin model (build.py); rating_scale.py (points per Elo)
 │   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), runner (run.py),
 │   │                           # strength-offset calibration (calibration.py, backtest.py, fitting.py)
 │   └── tests/                  # pytest: elo/ and features/ (pure), db/ (integration; needs TEST_DATABASE_URL)
@@ -162,7 +169,7 @@ afl-analytics-hub/
 │
 └── frontend/                   # Next.js application (no club logos: codes on club colours)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
-    ├── app/                    # page.tsx (home), about/, style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
+    ├── app/                    # page.tsx (home), about/, ratings/, style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch ...
     ├── lib/                    # api.ts (typed client), teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts
     ├── __tests__/              # Vitest + React Testing Library
@@ -291,6 +298,8 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `predictions` | `predict_round.py`, `seed_backtest.py` | One per fixture per source (`live` / `backtest`); a live row locks at first bounce (or when its result arrives) and never changes |
 | `elo_current` | `predict_round.py` | Each team's Elo rating (TUNED_CONFIG) after the latest match |
 | `ladder_projections` | `predict_round.py`, `project_ladder.py` | One row per club for the latest fixtured season: expected wins/points/percentage, finals/top-4/first chances, finishing-place shares |
+| `rating_scale` | `predict_round.py` | One row: points of predicted margin per Elo point (margin model's `elo_diff` slope, or Elo's own scale) |
+| `elo_season_ratings` | `predict_round.py` | Each club's rating for its next game in the latest fixtured season (carried over before it starts) |
 
 R and Python never create or alter tables. R must never use `dbWriteTable(overwrite = TRUE)`.
 
@@ -340,7 +349,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── future-planning                  ✅ merged (Ladder, Brownlow, Fantasy menu items as coming soon pages)
 ├── frontend-ladder                  ✅ merged (projected ladder)
 ├── ladder-calibration               ✅ merged (projected ladder calibration)
-├── frontend-polish                  ← CURRENT: colours, byes, tip markers, logo
+├── frontend-polish                  ✅ merged (colours, byes, tip markers, logo)
+├── ratings-page                     ← CURRENT: team ratings page + ladder rating column
 └── ...
 ```
 

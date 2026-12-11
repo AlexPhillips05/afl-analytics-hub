@@ -1,7 +1,10 @@
+import Link from "next/link";
+
 import { ClubSwatch } from "@/components/club-swatch";
 import { FinishStrip, finishStripWidth } from "@/components/finish-strip";
 import type { Ladder, LadderTeam } from "@/lib/api";
 import { chance, ordinal } from "@/lib/ladder";
+import { formatRating } from "@/lib/ratings";
 import { team as clubFor } from "@/lib/teams";
 
 const num = "px-2 py-2.5 text-right whitespace-nowrap";
@@ -45,12 +48,14 @@ function Divider({ label, columns, heavy }: { label: string; columns: number; he
 
 /**
  * The ladder as a ruled table: rank and club (pinned when the table scrolls sideways on phones), then points and
- * percentage, the rest of the actual record, and, when the season is projected, the projection and each club's
- * finish strip. A heavy rule marks the finals line (the Wildcard round counts as finals); a dashed one the top 4.
+ * percentage, the club's rating (points vs average), the rest of the actual record, and, when the season is
+ * projected, the projection and each club's finish strip. A heavy rule marks the finals line (the Wildcard round
+ * counts as finals); a dashed one the top 4.
  */
 export function LadderTable({ ladder }: { ladder: Ladder }) {
   const projected = ladder.teams.some((t) => t.projection);
-  const columns = projected ? 14 : 8;
+  const columns = projected ? 15 : 9;
+  const carried = ladder.status === "pre-season";
   return (
     <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <table className="w-full border-collapse text-sm">
@@ -64,6 +69,13 @@ export function LadderTable({ ladder }: { ladder: Ladder }) {
             </th>
             <th scope="col" className={head}>Pts</th>
             <th scope="col" className={head}>%</th>
+            <th
+              scope="col"
+              className={head}
+              title={carried ? `Carried into ${ladder.season}: last season's rating, pulled part of the way back to average` : undefined}
+            >
+              <Link href="/ratings" className="underline-offset-2 hover:text-ink hover:underline">Rating</Link>
+            </th>
             {projected ? (
               <>
                 <th scope="col" className={head}>Finals</th>
@@ -105,12 +117,19 @@ function Rows({ row, ladder, projected, columns }: {
   row: LadderTeam; ladder: Ladder; projected: boolean; columns: number;
 }) {
   const p = row.projection;
+  const eloText = row.rating === null
+    ? undefined
+    : `${Math.round(row.rating)} Elo${ladder.status === "pre-season" ? `, carried into ${ladder.season}` : ""}`;
   return (
     <>
       <tr data-club={row.team} className="border-b">
         <ClubCell row={row} />
         <td className={`${num} cond text-lg`}>{row.points}</td>
         <td className={num}>{row.played === 0 ? "–" : row.percentage.toFixed(1)}</td>
+        <td className={num} title={eloText}>
+          {row.rating === null ? "–" : formatRating(row.rating, "points", ladder.points_per_elo)}
+          {eloText ? <span className="sr-only">, {eloText}</span> : null}
+        </td>
         {projected ? (
           <>
             <td className={`${num} cond text-lg`}>{p ? chance(p.finals) : "–"}</td>

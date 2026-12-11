@@ -64,21 +64,31 @@ class EloEngine:
         expected_home = 1 / (1 + 10 ** (-elo_diff / 400))
         return home_rating, away_rating, home_vai, away_vai, elo_diff, expected_home
 
+    def _engine_for(self, season: int) -> "EloEngine":
+        """This engine, or for a later season a copy with that season's carryover applied. An earlier season raises."""
+        if self._current_season is not None and season < self._current_season:
+            raise ValueError(f"Can't predict season {season}: the engine has already processed {self._current_season}")
+        if self._current_season is not None and season > self._current_season:
+            engine = copy.deepcopy(self)  # carry over on a copy so this engine's state is untouched
+            engine._start_season(season)
+            return engine
+        return self
+
     def predict(self, home_team: str, away_team: str, venue: str | None, season: int) -> dict[str, float]:
         """Pre-game values for an unplayed match, exactly as process_matches would compute them. Changes no state.
 
         A later season than the last match processed gets the season carryover (ratings and VAI tweaks) that
         process_matches would apply at that season's first match. An earlier season raises.
         """
-        if self._current_season is not None and season < self._current_season:
-            raise ValueError(f"Can't predict season {season}: the engine has already processed {self._current_season}")
-        engine = self
-        if self._current_season is not None and season > self._current_season:
-            engine = copy.deepcopy(self)  # carry over on a copy so this engine's state is untouched
-            engine._start_season(season)
+        engine = self._engine_for(season)
         home_rating, away_rating, home_vai, away_vai, _, expected_home = engine._pre_game(home_team, away_team, venue)
         return {"home_rating": home_rating, "away_rating": away_rating, "home_vai": home_vai, "away_vai": away_vai,
                 "expected_home_win_prob": expected_home}
+
+    def ratings_for_season(self, season: int) -> dict[str, float]:
+        """Each rated team's rating for its next game in `season`: carried over if that season hasn't started, the
+        current rating if it's the season in progress. Changes no state; an earlier season raises."""
+        return dict(self._engine_for(season).ratings)
 
     def process_matches(self, matches: Sequence[MatchResult]) -> pd.DataFrame:
         rows = []

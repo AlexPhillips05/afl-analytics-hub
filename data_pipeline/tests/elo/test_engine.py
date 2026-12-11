@@ -288,3 +288,24 @@ def test_predict_rejects_an_earlier_season():
 
     with pytest.raises(ValueError, match="2023"):
         engine.predict("Sydney", "Geelong", None, 2023)
+
+
+def test_ratings_for_season_carries_over_into_a_later_season_without_changing_state():
+    engine = EloEngine()
+    engine.process_matches([_match(2024, 1, "H", "A", 15, 5, 5, 5)])
+    before = dict(engine.ratings)
+
+    carried = engine.ratings_for_season(2025)
+
+    for team, rating in before.items():
+        assert carried[team] == pytest.approx(1500 + engine.config.carryover * (rating - 1500))
+    assert engine.ratings == before                     # the engine itself is untouched
+    assert engine.ratings_for_season(2024) == before    # same season: the current ratings
+
+
+def test_ratings_for_season_rejects_an_earlier_season():
+    engine = EloEngine()
+    engine.process_matches([_match(2024, 1, "H", "A", 15, 5, 5, 5)])
+
+    with pytest.raises(ValueError, match="2023"):
+        engine.ratings_for_season(2023)

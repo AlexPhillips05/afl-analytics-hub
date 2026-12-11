@@ -82,6 +82,41 @@ class Ratings(BaseModel):
     ratings: list[TeamRating]
 
 
+class RatingGame(BaseModel):
+    opponent: str                 # AFL Tables name
+    venue: str                    # AFL Tables name
+    score_for: int
+    score_against: int
+    date: date
+
+
+class RatingPoint(BaseModel):
+    slot: str                     # a RatingSlot key
+    rating: float                 # Elo after the slot's game (before the first game for "start")
+    change: float                 # rating change in this slot (0 for the start and byes)
+    bye: bool
+    game: RatingGame | None       # None for the start and byes
+
+
+class RatingSlot(BaseModel):
+    key: str                      # "start", "R0".."R24", "WF", "F1" (QF + EF), "SF", "PF", "GF"
+    label: str                    # axis label: "Start", "OR", "1".."24", "WF", "F1", ...
+
+
+class RatingTeam(BaseModel):
+    team: str
+    rating: float                 # latest rating in the season
+    points: list[RatingPoint]
+
+
+class RatingHistory(BaseModel):
+    season: int
+    as_of: date                   # date of the last game included
+    points_per_elo: float | None  # points of predicted margin per Elo point; None until predict_round.py stores it
+    slots: list[RatingSlot]
+    teams: list[RatingTeam]       # highest latest rating first
+
+
 class Health(BaseModel):
     status: Literal["ok"]
     database: Literal["ok"]
@@ -108,6 +143,7 @@ class LadderTeam(BaseModel):
     points_against: int
     percentage: float             # points for / points against x 100 (0 before a game is played)
     points: int
+    rating: float | None            # Elo (see queries.ladder_ratings); None if not rated in the season
     projection: LadderProjection | None
 
 
@@ -123,4 +159,5 @@ class Ladder(BaseModel):
     latest_round: str | None      # round name of that result (fixture seasons only)
     status: Literal["pre-season", "in-progress", "final"]
     projection_run: LadderRun | None
+    points_per_elo: float | None
     teams: list[LadderTeam]

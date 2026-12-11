@@ -71,6 +71,7 @@ export type LadderTeam = {
   points_against: number;
   percentage: number;
   points: number;
+  rating: number | null; // Elo (lib/ratings.ts shows it as points vs average); null if not rated this season
   projection: LadderProjection | null;
 };
 
@@ -81,7 +82,26 @@ export type Ladder = {
   latest_round: string | null;
   status: "pre-season" | "in-progress" | "final";
   projection_run: { simulations: number; generated_at: string } | null;
+  points_per_elo: number | null; // points of predicted margin per Elo point
   teams: LadderTeam[];
+};
+
+export type RatingGame = { opponent: string; venue: string; score_for: number; score_against: number; date: string };
+export type RatingPoint = {
+  slot: string; // a RatingSlot key
+  rating: number; // Elo after the slot's game (before the first game for "start")
+  change: number; // Elo change in this slot (0 for the start and byes)
+  bye: boolean;
+  game: RatingGame | null;
+};
+export type RatingSlot = { key: string; label: string }; // "start" | "R0".."R24" | "WF" | "F1" | "SF" | "PF" | "GF"
+export type RatingTeam = { team: string; rating: number; points: RatingPoint[] };
+export type RatingHistory = {
+  season: number;
+  as_of: string; // date of the last game included, "YYYY-MM-DD"
+  points_per_elo: number | null; // null until the pipeline stores it: show Elo only
+  slots: RatingSlot[];
+  teams: RatingTeam[]; // highest latest rating first
 };
 
 /** status 0 = the API couldn't be reached. */
@@ -120,3 +140,5 @@ export const getTips = (p: { season?: number; round?: number; source?: Source })
 export const getAccuracy = (p: { season?: number; source?: Source }) => get<Accuracy>("/api/accuracy", p);
 export const getLadderSeasons = () => get<number[]>("/api/ladder/seasons");
 export const getLadder = (p: { season?: number }) => get<Ladder>("/api/ladder", p);
+export const getRatingSeasons = () => get<number[]>("/api/ratings/seasons");
+export const getRatingHistory = (p: { season?: number }) => get<RatingHistory>("/api/ratings/history", p);
