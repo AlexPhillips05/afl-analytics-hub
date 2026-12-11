@@ -6,8 +6,8 @@ from app.db import database_url, get_conn
 from app.main import app
 
 TABLES = (
-    "ladder_projections, predictions, elo_current, fixtures, raw_afl_fixture, elo_ratings, elo_runs, team_match_stats, matches, "
-    "raw_afltables_results, raw_afltables_player_stats, teams, venues"
+    "ladder_projections, predictions, elo_current, elo_season_ratings, rating_scale, fixtures, raw_afl_fixture, "
+    "elo_ratings, elo_runs, team_match_stats, matches, raw_afltables_results, raw_afltables_player_stats, teams, venues"
 )
 
 # A tiny hand-made world: 2026 backtest (two played games) and 2027 live (round 1 half played, round 2 to come).
@@ -48,6 +48,20 @@ INSERT INTO ladder_projections (season, team_id, as_of, simulations, generated_a
   (2027, 3, '2027-03-17', 10000, '2027-03-18 00:00+00', 0.6, 2.4, 95.0, 1.0, 1.0, 0.15, '{0.15,0.2,0.35,0.3}'),
   (2028, 1, NULL, 10000, '2028-03-01 00:00+00', 0.4, 1.6, 98.0, 1.0, 1.0, 0.4, '{0.4,0.6}'),
   (2028, 2, NULL, 10000, '2028-03-01 00:00+00', 0.6, 2.4, 102.0, 1.0, 1.0, 0.6, '{0.6,0.4}');
+
+-- Rating history: run 'tuned' is the one served; 'tier0' must be ignored. 2026: Sydney 1550 -> 1560 -> 1570,
+-- Geelong 1500 -> 1490 (no game after round 1), West Coast 1480 (bye in round 1) -> 1470. 2027: Sydney 1556 -> 1558,
+-- Footscray 1500 -> 1498. 2028 (fixtured, unplayed) holds the stored next-game ratings.
+INSERT INTO elo_runs (id, name, config) VALUES (1, 'tuned', '{}'), (2, 'tier0', '{}');
+INSERT INTO elo_ratings (run_id, match_id, home_rating_pre, away_rating_pre, home_vai, away_vai, expected_home_win_prob,
+                         league_avg_conversion, adjusted_margin, actual_home_outcome, rating_change, home_rating_post,
+                         away_rating_post) VALUES
+  (1, 'afltables-1', 1550, 1500, 20, 0, 0.6, 0.5, 10, 0.6, 10, 1560, 1490),
+  (1, 'afltables-2', 1480, 1560, 75, 0, 0.5, 0.5, -30, 0.2, -10, 1470, 1570),
+  (1, 'afltables-3', 1556, 1500, 20, 0, 0.6, 0.5, 0, 0.5, 2, 1558, 1498),
+  (2, 'afltables-1', 1999, 1999, 0, 0, 0.5, 0.5, 0, 0.5, 0, 1999, 1999);
+INSERT INTO rating_scale (id, points_per_elo, source, updated_at) VALUES (1, 0.125, 'margin_model', now());
+INSERT INTO elo_season_ratings (season, team_id, rating) VALUES (2028, 1, 1546.4), (2028, 2, 1492.0);
 """
 
 

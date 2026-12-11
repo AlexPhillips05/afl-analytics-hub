@@ -12,7 +12,8 @@ from fastapi.responses import JSONResponse
 from app import queries
 from app.db import get_conn
 from app.metrics import match_bits, summarise, tip_correct
-from app.schemas import (Accuracy, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
+from app.ratings import RatingRow, build_history
+from app.schemas import (Accuracy, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam, RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
                          TeamRating)
 
 app = FastAPI(title="AFL Analytics Hub API", version="0.1.0")
@@ -101,6 +102,25 @@ def ratings(conn=Depends(get_conn)):
     )
 
 
+@app.get("/api/ratings/seasons", response_model=list[int])
+def rating_seasons(conn=Depends(get_conn)):
+    return queries.rating_seasons(conn)
+
+
+@app.get("/api/ratings/history", response_model=RatingHistory)
+def rating_history(season: int | None = None, conn=Depends(get_conn)):
+    """Each club's rating after every game of a season, by round slot. Default: the latest season with ratings."""
+    if season is None:
+        seasons = queries.rating_seasons(conn)
+        season = seasons[0] if seasons else None
+    rows = [RatingRow(*r) for r in queries.rating_rows(conn, season)] if season is not None else []
+    if not rows:
+        raise HTTPException(404, f"No ratings for {season}")
+    slots, teams = build_history(rows)
+    return RatingHistory(season=season, as_of=max(r.date for r in rows), points_per_elo=queries.points_per_elo(conn),
+                         slots=slots, teams=teams)
+
+
 def _percentage(points_for: int, points_against: int) -> float:
     if points_against == 0:
         return 0.0 if points_for == 0 else float("inf")
@@ -127,6 +147,7 @@ def ladder(season: int | None = None, conn=Depends(get_conn)):
         raise HTTPException(404, f"No ladder for {season}")
     as_of, latest_round, unplayed = queries.ladder_meta(conn, season)
     projected = {r[0]: r for r in queries.ladder_projection_rows(conn, season)}
+    ratings = queries.ladder_ratings(conn, season)
 
     teams = []
     for name, played, wins, losses, draws, pf, pa in rows:
@@ -135,6 +156,7 @@ def ladder(season: int | None = None, conn=Depends(get_conn)):
             team=name, played=played, wins=wins, losses=losses, draws=draws, points_for=pf, points_against=pa,
             percentage=min(_percentage(pf, pa), 9999.0),   # JSON can't carry infinity (unbeaten, nothing conceded)
             points=4 * wins + 2 * draws,
+            rating=ratings.get(name),
             projection=LadderProjection(expected_wins=p[3], expected_points=p[4], expected_percentage=p[5],
                                         finals=p[6], top4=p[7], first=p[8], positions=p[9]) if p else None,
         ))
@@ -149,5 +171,6 @@ def ladder(season: int | None = None, conn=Depends(get_conn)):
         season=season, finals_spots=10 if season >= 2026 else 8, as_of=as_of, latest_round=latest_round,
         status="pre-season" if as_of is None else "in-progress" if unplayed else "final",
         projection_run=LadderRun(simulations=any_run[1], generated_at=any_run[2]) if any_run else None,
+        points_per_elo=queries.points_per_elo(conn),
         teams=[LadderTeam(rank=i, **t) for i, t in enumerate(teams, start=1)],
     )
