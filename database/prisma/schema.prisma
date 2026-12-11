@@ -20,6 +20,7 @@ model Team {
   tips         Prediction[]
   eloCurrent   EloCurrent?
   ladderProjections LadderProjection[]
+  eloSeasonRatings EloSeasonRating[]
 
   @@map("teams")
 }
@@ -306,4 +307,29 @@ model LadderProjection {
 
   @@id([season, teamId])
   @@map("ladder_projections")
+}
+
+// ---------- Ratings page (data_pipeline/predict_round.py) ----------
+
+// Points of predicted margin per Elo point, so ratings can be shown as points against an average club. One row
+// (id 1), replaced on each run: the margin model's elo_diff coefficient, or Elo's own scale for a non-linear model.
+model RatingScale {
+  id           Int      @id @default(1)
+  pointsPerElo Float    @map("points_per_elo")
+  source       String // "margin_model" or "elo_implied"
+  updatedAt    DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@map("rating_scale")
+}
+
+// Each club's rating for its next game in the latest fixtured season (carried over if it hasn't started). Replaced
+// on each run; the ladder reads it for that season.
+model EloSeasonRating {
+  season Int
+  teamId Int   @map("team_id")
+  rating Float
+  team   Team  @relation(fields: [teamId], references: [id])
+
+  @@id([season, teamId])
+  @@map("elo_season_ratings")
 }
