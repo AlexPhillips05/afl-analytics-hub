@@ -274,7 +274,7 @@ A neutral scoresheet palette (chalk, ink, graphite rules) with one fluoro voice,
 Club colours are data, not tokens: each club's primary colour lives in `lib/teams.ts` (an unknown club falls back to a neutral grey). Text on a club colour is chosen by contrast (`readableTextOn`: white or near-black, whichever reads better). Each club also has a **clash colour** (its second colour). Like the AFL's clash guernseys, when two clubs' primaries are within CIE76 Delta E 30 of each other (navy v navy, red v red, blue v blue), the away club's field wears its clash colour; the home club always keeps its primary (`fieldColours` in `lib/teams.ts`; a test checks every possible pairing ends up at least Delta E 30 apart, and every clash colour passes AA with its text). Pale fields (the white clash colours) get a 1px ink edge in light mode so they hold against chalk (Richmond's yellow and the gold clash colours hold on their own and take none); in dark mode they take the same faint edge as every club. A club's code is always visible: inside its field when the field is at least 4rem wide, otherwise in ink in the lane just outside the bar, so colour is never the only carrier of who is who.
 
 ### Named Rules
-**The Model's Voice Rule.** Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the finish strip, the seam, the Working result. The only other uses are the logo's ball (the site's brand is the model, so its mark wears the model's colour; `ball`) and system affordances (text selection, and the focus ring in dark mode and on the ink band). Never use it for links, buttons, headings or decoration.
+**The Model's Voice Rule.** Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the finish strip, the seam, the Working result, and the ratings chart's hovered reading. The only other uses are the logo's ball (the site's brand is the model, so its mark wears the model's colour; `ball`) and system affordances (text selection, and the focus ring in dark mode and on the ink band). Never use it for links, buttons, headings or decoration.
 
 **The Fluoro Edge Rule.** Solid fluoro blocks (tip markers, the round score chip, the Working result) carry a 1px inset `marker-ink` edge (`marker-edge`), so fluoro reads as a stamped block, not a glow. On the dark ground that edge all but vanishes, which is intended: a near-white edge there read as a halo. Every finish-strip fill takes a finer 0.5px hairline edge in light mode only (`marker-edge-bar`). The record's round strip takes no edge (it would thin its 5px bars), and the seam keeps its own 1.5px `marker-ink` outline in both modes.
 
@@ -378,6 +378,43 @@ Dividers: a heavy 3px ink rule labelled "Finals line" under the last finals spot
 ### Finish Strip
 One 7px cell per place, filled fluoro (the model's voice) to that place's share of the simulations, scaled to the club's most likely place so the shape reads at a glance, on a hairline track; a 6px gap marks the finals line. The column is headed "Finishing position %" with "1st" and the last place labelled at its ends. Fills grow up from the baseline on arrival (560ms, ease-out-quart, staggered 18ms per row and per place, the same sweep as the round strip; replayed when the season changes; off under reduced motion), and every fill carries the light-mode hairline edge (The Fluoro Edge Rule); a non-zero share is drawn at least 2px tall so no visible fill is a bare sliver. Labelled for screen readers ("Most likely 3rd (35%); 85% chance of 2nd to 4th").
 
+### Ratings Chart
+Custom SVG, no chart library. Every club is a thin muted line (`--muted` at 35%); picked clubs are 2.5px in their club
+colour with round ends and corners, over a 5px `--line-edge`: a halo in the ground colour in light mode, parting
+crossing lines without outlining them (an ink edge made light mode heavy and dark mode neon); in dark mode a faint light
+edge (white at 28%) on every line, as the club swatches have, so navy and black clubs hold on charcoal. That dark-mode
+edge is provisional; to drop it, set the token's dark value to the ground. In dark mode the lines are also lifted
+(`.club-line`: OKLCH lightness +0.08, chroma ×1.25, same hue) at the usual width, because a thin line on charcoal, with
+a light edge beside it, reads duller than the same colour as a block; the swatches and bars keep the true colour, and so
+does a browser without relative colour syntax. No clash colours on this page: every line wears its club's primary (some
+clashes are unavoidable among 18; the list and tooltip name clubs). The Average rule (0 pts / 1500 Elo) is a 1.5px
+`--ink` line; its value ("0" / "1500") at the left and "Average" at the right sit on fluoro chips with an ink edge in
+light mode only (`--marker-edge-bar`; on the charcoal ground a dark edge reads as a smudge), the page's one always-on
+fluoro (the model's zero point); other gridlines are `--rule`. Hover (desktop) or tap (phone) snaps to the nearest point
+within 24px: that line lifts out and a square `--surface` tooltip with an ink ring names the club, round, rating, change
+and game. Fluoro marks the model's reading where you point: the hovered point is a fluoro dot and the tooltip's rating
+sits on a fluoro chip, both edged in marker ink in both modes (the dot must hold on any line, Richmond's yellow
+included). Changes read "▲ +4.1" / "▼ −2.0": the arrow in `--up` green / `--down` red, the signed amount in ink.
+
+**Motion:** a picked club's line draws itself in from the season's start (520ms, ease-out-quart, 28ms stagger) on load
+and when picked; the other lines fade in (400ms). Lines keep a fixed drawing order: hover lifts a copy of the line on
+top (never animated), because moving a line in the DOM restarts its animation. Clicking a line picks or unpicks its
+club; on a phone the first tap shows its details and a second tap on the same line picks it. Every club starts picked
+(the whole chart draws in, highest rated first). Pointing at a club, on the chart or at its row (or focusing the row),
+lifts its line, shades its row, and fades the other picked lines to 30% so it stands out among 18; a row lights the line
+without the details popup. Off under reduced motion.
+
+The ranked list beside it is the control: each row is an `aria-pressed` toggle ending in the picked line's colour (8px
+clear of the Season column; with the club swatch's `--field-edge` drawn outside the bar: none in light mode, a faint
+light rim in dark; inset, it ate into dark clubs' bars so they looked thinner), with the change over the last three
+games and since the season's start; club short names below 2xl (the code swatch carries identity). Rating, Last 3 and
+Season headings sort the list (largest first, then smallest); the sorted heading turns ink with a ▼/▲ after it; rank
+stays the rating rank. Change colours reach 7:1 (AAA) on ground and surface in both modes; the arrow and sign still
+carry the direction. The chart's top tick label centres on the list's headings. The controls row above the chart and
+list holds Clubs (Show all / Clear all), Show ratings as, and Season, each a labelled box of the same height, so the
+chart and list start level. Points | Elo is a segmented control, the chosen side filled ink; it only relabels: the lines
+never move.
+
 ### Notice
 Empty and error states are a ruled block, not a card: a 3px ink rule, a condensed title at 24px and a 14px graphite explanation, capped at 672px wide.
 
@@ -395,7 +432,8 @@ Skeleton rows match the real grid in the hairline colour and breathe (opacity to
 - **Do** keep UI text at 14px or more and captions at 12px or more, and meet WCAG AA in both light and dark.
 - **Do** use the drawn 16px square-capped icons from `components/icons.tsx`.
 - **Do** use native selects for pickers and put the choice in the URL.
-- **Do** keep motion to the seam's arrival and the Working reveal, and switch both off under reduced motion.
+- **Do** keep motion to the seam's arrival, the Working reveal, the finish strips and the ratings lines drawing in, and
+  switch them all off under reduced motion.
 - **Do** define new colours as `light-dark()` tokens in `globals.css` and use them through their Tailwind names.
 
 ### Don't:

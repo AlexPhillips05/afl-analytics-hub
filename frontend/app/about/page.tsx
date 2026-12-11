@@ -47,6 +47,17 @@ export default function AboutPage() {
           weren&apos;t expected to, or win by more than expected, and it rises more. This is an{" "}
           <strong>Elo rating</strong>, the same idea used to rank chess players, adapted for footy.
         </p>
+        <p>
+          The{" "}
+          <Link href="/ratings" className="font-semibold underline">
+            Ratings
+          </Link>{" "}
+          page shows every club&apos;s rating after each game, as points against an average club: <strong>+13</strong>{" "}
+          means the model expects that club to beat an average side by about 13 points at a neutral ground, and{" "}
+          <strong>−13</strong> to lose by about as much. It&apos;s the same conversion the tips use for predicted
+          margins. Each new season starts with every rating pulled part of the way back towards 0 (see below), so
+          before a season starts the ladder&apos;s ratings are smaller than where the clubs finished last season.
+        </p>
       </Section>
 
       <Section id="inputs" title="What goes into a rating">
@@ -96,8 +107,8 @@ export default function AboutPage() {
             The seam in each game sits at this point, and the dashed line marks 50%.
           </Term>
           <Term term="The margin">
-            How much it expects to win by (&ldquo;by 9 pts&rdquo;). When a game is very close the margin can round to
-            nothing, shown as &ldquo;a point either way&rdquo;.
+            How much it expects to win by (&ldquo;By 9 pts&rdquo;). When a game is very close the margin can round to
+            nothing, shown as &ldquo;A point either way&rdquo;.
           </Term>
           <Term term="Locked">
             Tips can change during the week as other results come in, but once a game starts its tip is frozen and
