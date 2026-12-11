@@ -1,10 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- Behind the Posts: the four posts (components/logo.tsx PostsMark) in chalk on an ink tile. -->
+  <!-- Behind the Posts: the fluoro ball behind the four posts (components/logo.tsx PostsMark), chalk on an ink tile. -->
   <rect width="32" height="32" fill="#141414"/>
-  <g fill="#f2f2ee" transform="translate(4 4)">
-    <rect x="1.5" y="9" width="3" height="13"/>
-    <rect x="7.5" y="2" width="3" height="20"/>
-    <rect x="13.5" y="2" width="3" height="20"/>
-    <rect x="19.5" y="9" width="3" height="13"/>
+  <g transform="translate(4 4)">
+    <path d="M-10.5 0C-5.775-6.75 5.775-6.588 10.133-.702Q10.553 0 10.133.702C5.775 6.588-5.775 6.75-10.5 0Z" transform="translate(12 9.5) rotate(-12)" fill="#edff33"/>
+    <g fill="#f2f2ee" stroke="#141414" stroke-width="1" paint-order="stroke">
+      <rect x="1.5" y="9" width="3" height="13"/>
+      <rect x="7.5" y="2" width="3" height="20"/>
+      <rect x="13.5" y="2" width="3" height="20"/>
+      <rect x="19.5" y="9" width="3" height="13"/>
+    </g>
   </g>
 </svg>
