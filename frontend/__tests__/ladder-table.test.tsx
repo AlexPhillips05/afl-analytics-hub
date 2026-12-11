@@ -7,7 +7,7 @@ import type { Ladder, LadderTeam } from "@/lib/api";
 function club(rank: number, team: string, points: number, projection = true): LadderTeam {
   return {
     rank, team, played: 3, wins: points / 4, losses: 3 - points / 4, draws: 0, points_for: 240, points_against: 220,
-    percentage: 109.09, points,
+    percentage: 109.09, points, rating: 1617.3,
     projection: projection
       ? { expected_wins: 14.2, expected_points: 56.8, expected_percentage: 112.4, finals: 0.81, top4: 0.32,
           first: 0.05, positions: [0.05, 0.27, 0.3, 0.38] }
@@ -17,7 +17,7 @@ function club(rank: number, team: string, points: number, projection = true): La
 
 const LIVE: Ladder = {
   season: 2027, finals_spots: 2, as_of: "2027-04-12", latest_round: "Round 3", status: "in-progress",
-  projection_run: { simulations: 10000, generated_at: "2027-04-13T00:00:00Z" },
+  projection_run: { simulations: 10000, generated_at: "2027-04-13T00:00:00Z" }, points_per_elo: 0.128,
   teams: [club(1, "Sydney", 12), club(2, "Geelong", 8), club(3, "Footscray", 4), club(4, "West Coast", 0)],
 };
 
@@ -47,6 +47,42 @@ describe("LadderTable", () => {
     render(<LadderTable ladder={LIVE} />);
 
     expect(screen.getAllByRole("img", { name: "Most likely 4th (38%); 95% chance of 2nd to 4th" })).toHaveLength(4);
+  });
+
+  test("each club's rating as points vs average, with Elo on hover", () => {
+    render(<LadderTable ladder={LIVE} />);
+
+    expect(screen.getByRole("columnheader", { name: "Rating" })).toBeInTheDocument();
+    const cell = within(screen.getAllByRole("row").find((r) => r.dataset.club === "Sydney")!).getByText("+15.0");
+    expect(cell).toHaveAttribute("title", "1617 Elo");
+  });
+
+  test("the Elo is also readable text, not only a tooltip", () => {
+    render(<LadderTable ladder={LIVE} />);
+
+    const cell = within(screen.getAllByRole("row").find((r) => r.dataset.club === "Sydney")!).getByText("+15.0").closest("td")!;
+    expect(cell).toHaveTextContent(", 1617 Elo");
+    expect(cell).not.toHaveTextContent("carried");
+    expect(screen.getByRole("columnheader", { name: "Rating" })).not.toHaveAttribute("title");
+  });
+
+  test("before the season starts, ratings are described as carried into it", () => {
+    render(<LadderTable ladder={{ ...LIVE, status: "pre-season" }} />);
+
+    const title = "Carried into 2027: last season's rating, pulled part of the way back to average";
+    expect(screen.getByTitle(title)).toHaveTextContent("Rating");
+    const cell = within(screen.getAllByRole("row").find((r) => r.dataset.club === "Sydney")!).getByText("+15.0").closest("td")!;
+    expect(cell).toHaveTextContent(", 1617 Elo, carried into 2027");
+    expect(cell).toHaveAttribute("title", "1617 Elo, carried into 2027");
+  });
+
+  test("a club with no rating shows a dash; no stored scale shows Elo", () => {
+    render(<LadderTable ladder={{ ...LIVE, points_per_elo: null,
+                                  teams: [{ ...LIVE.teams[0], rating: null }, ...LIVE.teams.slice(1)] }} />);
+
+    const rows = screen.getAllByRole("row").filter((r) => r.dataset.club);
+    expect(within(rows[0]).getAllByText("–").length).toBeGreaterThan(0);
+    expect(within(rows[1]).getByText("1617")).toBeInTheDocument();
   });
 
   test("a past season shows only the actual columns", () => {

@@ -5,7 +5,7 @@ import { chance, finishSummary, likelyRange, ordinal, statusLabel } from "@/lib/
 
 const base: Ladder = {
   season: 2027, finals_spots: 10, as_of: null, latest_round: null, status: "pre-season", projection_run: null,
-  teams: [],
+  points_per_elo: null, teams: [],
 };
 
 describe("ladder helpers", () => {

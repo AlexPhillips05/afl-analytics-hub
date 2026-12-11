@@ -79,3 +79,15 @@ def test_ladder_order_ties_break_on_points_for_then_name(client, test_url):
     # Western, Brisbane and Adelaide: 4 points and 200%. Points for (100 v 60) splits Western from the others;
     # Brisbane and Adelaide have identical records, so alphabetical. Then the losers by percentage and name.
     assert [t["team"] for t in body["teams"]] == ["Western", "Adelaide", "Brisbane", "Gold", "Hawk", "Port"]
+
+
+def test_ladder_ratings(client):
+    def ratings(season):
+        body = client.get("/api/ladder", params={"season": season}).json()
+        return body["points_per_elo"], {t["team"]: t["rating"] for t in body["teams"]}
+
+    # The latest fixtured season reads the stored next-game ratings.
+    assert ratings(2028) == (0.125, {"Sydney": 1546.4, "Geelong": 1492.0})
+    # Other seasons: each club's last rating of that season (none yet: null).
+    assert ratings(2027) == (0.125, {"Footscray": 1498, "Sydney": 1558, "Geelong": None, "West Coast": None})
+    assert ratings(2026) == (0.125, {"Sydney": 1570, "Geelong": 1490, "West Coast": 1470})
