@@ -42,3 +42,11 @@ export function deltaE(a: string, b: string): number {
   const [p, q] = [lab(a), lab(b)];
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
+
+/**
+ * A pale club colour (a white clash colour) needs an ink edge to hold against the chalk ground in light mode. Yellows
+ * and golds (Richmond, Gold Coast's clash, relative luminance ~0.67) hold on their own, so the cut-off sits above them.
+ */
+export function isPale(colour: string): boolean {
+  return relativeLuminance(colour) > 0.8;
+}

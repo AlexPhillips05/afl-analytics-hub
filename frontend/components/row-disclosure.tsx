@@ -6,7 +6,9 @@ import { ChevronIcon } from "@/components/icons";
 
 /**
  * One game row's layout plus its "Working" disclosure. Server-rendered slots come in as props; only the open/closed
- * state lives in the browser. Phones stack when/where, the fields, then the tip; from md it is one ruled row.
+ * state lives in the browser. Phones stack when/where (with the Working toggle at its right), the fields, then the
+ * tip, inset 40px to line up with the bar; from md it is one ruled row, the toggle last. The md columns keep the
+ * tips table's widths: the tip (18rem) and toggle (5rem) columns plus their gap make the 24rem tip column.
  */
 export function RowDisclosure({
   meta,
@@ -23,22 +25,22 @@ export function RowDisclosure({
   const panelId = useId();
   return (
     <>
-      <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2.5 py-3 md:grid-cols-[11.5rem_minmax(0,1fr)_24rem] md:gap-y-0 md:py-2">
-        <div className="col-span-2 md:col-span-1">{meta}</div>
-        <div className="col-span-2 md:col-span-1">{fields}</div>
-        <div className="col-span-2 flex items-center gap-3 md:col-span-1 md:pl-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 py-3 md:grid-cols-[11.5rem_minmax(0,1fr)_18rem_5rem] md:gap-y-0 md:py-2">
+        <div className="col-start-1 row-start-1">{meta}</div>
+        <div className="col-span-2 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1">{fields}</div>
+        <div className="col-span-2 row-start-3 flex min-w-0 items-center gap-3 pl-10 md:col-span-1 md:col-start-3 md:row-start-1 md:pl-2">
           {tip}
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={panelId}
-            onClick={() => setOpen((o) => !o)}
-            className="ml-auto flex h-9 shrink-0 items-center gap-1 px-1 text-sm font-semibold text-muted transition-colors duration-150 hover:text-ink aria-expanded:text-ink"
-          >
-            Working
-            <ChevronIcon className={`size-3.5 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
-          </button>
         </div>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((o) => !o)}
+          className="col-start-2 row-start-1 flex h-9 shrink-0 items-center gap-1 justify-self-end px-1 text-sm font-semibold text-muted transition-colors duration-150 hover:text-ink aria-expanded:text-ink md:col-start-4"
+        >
+          Working
+          <ChevronIcon className={`size-3.5 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+        </button>
       </div>
       <div
         id={panelId}

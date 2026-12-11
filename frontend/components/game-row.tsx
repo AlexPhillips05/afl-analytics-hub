@@ -14,7 +14,7 @@ export function GameRow({ game, row = 0 }: { game: Game; row?: number }) {
     <article aria-label={`${home.name} v ${away.name}`} className="border-t">
       <RowDisclosure
         meta={
-          <p className="flex gap-x-2 text-[0.8125rem] leading-5 md:flex-col">
+          <p className="flex flex-wrap gap-x-2 text-[0.8125rem] leading-5 md:flex-col">
             <span className="font-semibold">
               <GameTime iso={game.start_time} confirmed={game.time_confirmed} />
             </span>

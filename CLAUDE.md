@@ -16,7 +16,7 @@ This file provides full project context for Claude Code. Read this before making
 5. Live and historical fantasy scores
 6. Potentially more features down the line
 
-### Current Status (updated 2026-12-10)
+### Current Status (updated 2026-12-11)
 - Project scaffold complete. `frontend/` is still the default create-next-app page; `backend/` serves predictions (FastAPI)
 - R exploration script written and tested (`data_pipeline/exploreFitzRoy.R`). It writes `sample_*.csv` files (gitignored)
 - Elo engine: design spec and 6-task implementation plan written (see `docs/superpowers/`)
@@ -57,6 +57,12 @@ This file provides full project context for Claude Code. Read this before making
     at every round of 2010–2026 (`calibrate_ladder.py`; constants in `ladder/calibration.py`). Fit on 2010–2021: holdout
     2022–2026 log loss 0.3341 vs 0.3681 fixed-strength (adopted). Pre-season top five: 86% projected vs 87% actual for
     the top 10 (was 94–98%)
+- Frontend polish (`frontend-polish`): fluoro warmed to #edff33 (the limit before it clashes with Richmond, Delta E
+  30.4); dark mode is a charcoal ground (#1d1d1a) under the same #141414 band as light mode; fluoro blocks and the seam
+  edged in marker-ink in both modes; only white club fields (`isPale`) get the ink edge, in light mode only; a round's
+  byes below its games (home-and-away rounds and the Opening Round; clubs from the season's ladder) as the ladder's
+  `ClubSwatch`; tip markers sized per round (`tipColumnWidth`), inset on phones with Working on the date line; logo is
+  a fluoro ball behind outlined posts (the one fluoro use that isn't the model; `--ball`), header logo 40px/32px
 
 ---
 
@@ -157,7 +163,7 @@ afl-analytics-hub/
 └── frontend/                   # Next.js application (no club logos: codes on club colours)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
     ├── app/                    # page.tsx (home), about/, style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
-    ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, round-picker ...
+    ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch ...
     ├── lib/                    # api.ts (typed client), teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts
     ├── __tests__/              # Vitest + React Testing Library
     ├── e2e/                    # Playwright smoke tests (need the API running)
@@ -220,6 +226,8 @@ npm run dev        # http://localhost:3000 (style guide at /style-guide)
 npm test           # Vitest
 npm run test:e2e   # Playwright, desktop + phone (stop `npm run dev` first: one Next dev server per folder)
 npm run lint && npm run typecheck
+# A globals.css change not showing up: Turbopack's dev cache can serve a stale stylesheet. Stop the site,
+# rm -rf .next/dev, start again
 ```
 
 ### Running the data pipeline
@@ -331,7 +339,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── frontend-improvements            ✅ merged (colour mode, clash colours, round score, Behind the Posts logo)
 ├── future-planning                  ✅ merged (Ladder, Brownlow, Fantasy menu items as coming soon pages)
 ├── frontend-ladder                  ✅ merged (projected ladder)
-├── ladder-calibration               ← CURRENT: projected ladder calibration
+├── ladder-calibration               ✅ merged (projected ladder calibration)
+├── frontend-polish                  ← CURRENT: colours, byes, tip markers, logo
 └── ...
 ```
 

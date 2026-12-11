@@ -1,12 +1,15 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 
+import { ClubSwatch } from "@/components/club-swatch";
 import { GameRow } from "@/components/game-row";
 import { Notice } from "@/components/notice";
 import { RecordBar } from "@/components/record-bar";
 import { RoundPicker } from "@/components/round-picker";
-import { TIP_MARKER_WIDTH } from "@/components/tip-marker";
-import { ApiError, getAccuracy, getRounds, getSeasons, getTips, type Accuracy, type Source } from "@/lib/api";
-import { firstWithGames, parseTipsQuery, roundStatus, sourceFor } from "@/lib/home";
+import { TIP_MARKER_WIDTH, tipColumnWidth } from "@/components/tip-marker";
+import { ApiError, getAccuracy, getLadder, getRounds, getSeasons, getTips, type Accuracy, type Source } from "@/lib/api";
+import { byes, firstWithGames, parseTipsQuery, roundStatus, sourceFor } from "@/lib/home";
+import { team } from "@/lib/teams";
 import { roundMark } from "@/lib/working";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -47,10 +50,12 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     );
   }
 
-  const [rounds, seasonAccuracy, latestBacktest] = await Promise.all([
+  const [rounds, seasonAccuracy, latestBacktest, ladder] = await Promise.all([
     getRounds({ season: tips.season, source: tips.source }).catch(() => []),
     accuracyOrNull(tips.season, tips.source),
     accuracyOrNull(undefined, "backtest"),
+    // The season's clubs, for the round's byes (none shown if the ladder is unavailable).
+    getLadder({ season: tips.season }).catch(() => null),
   ]);
   // This season's record once games are played; before that (e.g. pre-season), the latest backtest season.
   const accuracy = firstWithGames(seasonAccuracy, latestBacktest);
@@ -65,13 +70,16 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const backtest = tips.source === "backtest";
   // The round's own record (locked tips with results only), from the season accuracy already fetched.
   const roundScore = seasonAccuracy?.rounds.find((r) => r.round_number === tips.round_number && r.games > 0);
+  const onBye = byes(tips.round_name, tips.games, ladder?.teams.map((t) => t.team) ?? []).map(team);
+  // The status and Backtest chips keep their 12px text on the round score's 24px height.
+  const chip = "cond inline-flex h-6 items-center px-1.5 text-xs tracking-wider";
 
   return (
     <>
       {/* Keyed by season so its round strip animates again when the season changes. */}
       {accuracy ? <RecordBar key={`${accuracy.season}-${accuracy.source}`} accuracy={accuracy} schedule={recordRounds} /> : null}
       <Page>
-        <section aria-labelledby="round-heading">
+        <section aria-labelledby="round-heading" style={{ "--tip-w": tipColumnWidth(tips.games) } as CSSProperties}>
           <div className="flex flex-wrap items-start gap-x-4 gap-y-5 pb-5 sm:items-end sm:gap-x-6">
             <p aria-hidden="true" className="cond text-[4rem] leading-[0.78] tracking-[-0.01em] sm:text-[6rem]">
               {roundMark(tips.round_name)}
@@ -81,9 +89,9 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
                 <h1 id="round-heading" className="cond text-[1.75rem] leading-none sm:text-[2rem]">
                   {tips.round_name} · {tips.season}
                 </h1>
-                <span className="cond px-1.5 py-0.5 text-xs tracking-wider ring-[1.5px] ring-ink ring-inset">{status}</span>
+                <span className={`${chip} ring-[1.5px] ring-ink ring-inset`}>{status}</span>
                 {backtest ? (
-                  <span className="cond bg-ink px-1.5 py-0.5 text-xs tracking-wider text-ground">Backtest</span>
+                  <span className={`${chip} bg-ink text-ground`}>Backtest</span>
                 ) : null}
                 {roundScore ? (
                   <p className="cond marker-edge bg-marker px-1.5 py-0.5 text-base leading-tight tracking-wide text-marker-ink">
@@ -135,6 +143,17 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
               <GameRow key={game.fixture_id} game={game} row={i} />
             ))}
           </div>
+          {onBye.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5 pt-4">
+              <span className="mr-1 text-xs font-semibold tracking-wide text-muted uppercase">Bye</span>
+              {onBye.map((club) => (
+                <span key={club.code} title={club.name} className="flex">
+                  <ClubSwatch club={club} />
+                </span>
+              ))}
+              <span className="sr-only">: {onBye.map((club) => club.name).join(", ")}</span>
+            </div>
+          ) : null}
         </section>
       </Page>
     </>

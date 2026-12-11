@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import type { SeasonInfo } from "@/lib/api";
-import { firstWithGames, parseTipsQuery, roundStatus, sourceFor } from "@/lib/home";
+import { byes, firstWithGames, parseTipsQuery, roundStatus, sourceFor } from "@/lib/home";
 import { BACKTEST_2026, CORRECT, LOCKED, UPCOMING } from "@/lib/samples";
 
 const SEASONS: SeasonInfo[] = [
@@ -42,5 +42,32 @@ describe("firstWithGames", () => {
     expect(firstWithGames(empty2027, BACKTEST_2026)).toBe(BACKTEST_2026);
     expect(firstWithGames(null, BACKTEST_2026)).toBe(BACKTEST_2026);
     expect(firstWithGames(empty2027, null)).toBeNull();
+  });
+});
+
+describe("byes", () => {
+  const CLUBS = ["Sydney", "Geelong", "Richmond", "Carlton", "Footscray", "Adelaide"];
+  const games = [
+    { home_team: "Sydney", away_team: "Geelong" },
+    { home_team: "Carlton", away_team: "Adelaide" },
+  ];
+
+  test("a home-and-away round's byes are the season's clubs that don't play, by club name", () => {
+    // Footscray displays as "Western Bulldogs", so it sorts after Richmond.
+    expect(byes("Round 12", games, CLUBS)).toEqual(["Richmond", "Footscray"]);
+  });
+
+  test("a full round has no byes", () => {
+    expect(byes("Round 3", games, ["Sydney", "Geelong", "Carlton", "Adelaide"])).toEqual([]);
+  });
+
+  test("the Opening Round counts: clubs that don't play it are on a bye", () => {
+    expect(byes("Opening Round", games, CLUBS)).toEqual(["Richmond", "Footscray"]);
+  });
+
+  test("finals have no byes: clubs sitting those out aren't on a bye", () => {
+    for (const name of ["Finals Week 1", "Wildcard Finals", "Grand Final"]) {
+      expect(byes(name, games, CLUBS)).toEqual([]);
+    }
   });
 });
