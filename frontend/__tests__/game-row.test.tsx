@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 
 import { GameRow } from "@/components/game-row";
+import { tipColumnWidth } from "@/components/tip-marker";
 import { CORRECT, DRAW, LOCKED, PROVISIONAL, UPCOMING, WRONG } from "@/lib/samples";
 
 describe("GameRow", () => {
@@ -79,5 +80,16 @@ describe("GameRow", () => {
     expect(panel).toHaveTextContent("Gap 82 Elo points to Sydney");
     expect(panel).toHaveTextContent("61.6% Sydney");
     expect(panel).not.toHaveTextContent("unrounded"); // rounds to the marker's 62%
+  });
+});
+
+describe("tipColumnWidth", () => {
+  test("a round with no results yet fits markers without an icon", () => {
+    expect(tipColumnWidth([UPCOMING, LOCKED])).toBe("6.75rem");
+  });
+
+  test("once any game has a result, markers make room for the tick, cross or equals", () => {
+    expect(tipColumnWidth([UPCOMING, CORRECT])).toBe("8.125rem");
+    expect(tipColumnWidth([WRONG, DRAW])).toBe("8.125rem");
   });
 });

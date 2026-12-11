@@ -25,10 +25,19 @@ const OUTCOME_LABEL = { pending: "Tip", correct: "Correct tip", wrong: "Wrong ti
  * gains a tick; a wrong one loses it, outlined and struck through. Never red or green: club colours own those.
  */
 /**
- * Every marker is the same width (wide enough for "✓ GWS 100%"), text centred, so a round's markers line up as a
- * column; the tips table's "Tip" heading uses the same width to sit the next heading over the detail line.
+ * A round's markers share one minimum width, `--tip-w` (set by the page from tipColumnWidth), so they line up as a
+ * column; the tips table's "Tip" heading uses the same width to sit the next heading over the detail line. A marker is
+ * never narrower than its content plus 8px a side, so an unusual one (a 100% chance) grows rather than clips.
  */
-export const TIP_MARKER_WIDTH = "w-[8.5rem]";
+export const TIP_MARKER_WIDTH = "min-w-[var(--tip-w,8.125rem)]";
+
+/**
+ * The tip column's width for a round: the widest marker content (the condensed "GWS 99%", 91px) plus 8px a side, and
+ * 22px more once any game has a result, for the tick, cross or equals and its gap.
+ */
+export function tipColumnWidth(games: Pick<Game, "result">[]): string {
+  return games.some((g) => g.result) ? "8.125rem" : "6.75rem";
+}
 
 export function TipMarker({ game }: { game: Game }) {
   const { tipped, chance, outcome } = tipOf(game);

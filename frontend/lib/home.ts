@@ -1,5 +1,6 @@
 // Home page logic, kept pure so it can be unit tested (async server components can't be, in Vitest).
 import type { Accuracy, Game, SeasonInfo, Source } from "@/lib/api";
+import { team } from "@/lib/teams";
 
 export type TipsQuery = { season?: number; round?: number };
 
@@ -31,4 +32,17 @@ export function roundStatus(games: Game[]): RoundStatus {
 /** The first accuracy with any scored games (e.g. this season live, else the latest backtest), or null. */
 export function firstWithGames(...candidates: (Accuracy | null)[]): Accuracy | null {
   return candidates.find((a) => a !== null && a.games > 0) ?? null;
+}
+
+/**
+ * The clubs on a bye: those in the season (`clubs`, AFL Tables names) that don't play this round, sorted by display
+ * name. Home-and-away rounds ("Round 12") and the Opening Round have byes; clubs sitting out the finals aren't on
+ * one.
+ */
+export function byes(roundName: string, games: Pick<Game, "home_team" | "away_team">[], clubs: string[]): string[] {
+  if (!/^(Round \d+|Opening Round)$/.test(roundName)) return [];
+  const playing = new Set(games.flatMap((g) => [g.home_team, g.away_team]));
+  return clubs
+    .filter((club) => !playing.has(club))
+    .sort((a, b) => team(a).name.localeCompare(team(b).name));
 }
