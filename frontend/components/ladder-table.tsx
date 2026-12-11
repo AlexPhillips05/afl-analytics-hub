@@ -1,6 +1,6 @@
+import { ClubSwatch } from "@/components/club-swatch";
 import { FinishStrip, finishStripWidth } from "@/components/finish-strip";
 import type { Ladder, LadderTeam } from "@/lib/api";
-import { readableTextOn, relativeLuminance } from "@/lib/color";
 import { chance, ordinal } from "@/lib/ladder";
 import { team as clubFor } from "@/lib/teams";
 
@@ -11,7 +11,6 @@ const headLeft = `${headBase} text-left`;
 
 function ClubCell({ row }: { row: LadderTeam }) {
   const club = clubFor(row.team);
-  const pale = relativeLuminance(club.colour) > 0.6;
   return (
     <th
       scope="row"
@@ -19,17 +18,7 @@ function ClubCell({ row }: { row: LadderTeam }) {
     >
       <span className="flex items-center gap-2.5">
         <span className="cond w-6 text-right text-lg leading-none text-muted">{row.rank}</span>
-        <span
-          className="cond inline-flex h-7 w-12 items-center justify-center text-base leading-none"
-          style={{
-            background: club.colour,
-            color: readableTextOn(club.colour),
-            boxShadow: `inset 0 0 0 1px ${pale ? "var(--rule-strong)" : "var(--field-edge)"}`,
-          }}
-          aria-hidden="true"
-        >
-          {club.code}
-        </span>
+        <ClubSwatch club={club} />
         <span className="text-sm">
           <span className="sm:hidden">{club.short}</span>
           <span className="hidden sm:inline">{club.name}</span>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import type { Game } from "@/lib/api";
-import { relativeLuminance } from "@/lib/color";
+import { isPale } from "@/lib/color";
 import { percent, percentOneDp, signedBits, tipMarginText } from "@/lib/format";
 import { fieldColours, team, venueName, type Team } from "@/lib/teams";
 import { eloPoints, working } from "@/lib/working";
@@ -15,7 +15,7 @@ function Stack({ club, colour, elo, vai, venue, strength }: {
   strength: number;
 }) {
   return (
-    <div className="flex flex-col gap-1 border-t-[3px] pt-2" style={{ borderTopColor: relativeLuminance(colour) > 0.6 ? "var(--rule-strong)" : colour }}>
+    <div className="flex flex-col gap-1 border-t-[3px] pt-2" style={{ borderTopColor: isPale(colour) ? `light-dark(var(--rule-strong), ${colour})` : colour }}>
       <p className="cond text-lg leading-tight">{club.short}</p>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 text-sm leading-6">
         <dt className="text-muted">Elo rating</dt>

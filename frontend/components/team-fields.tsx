@@ -1,14 +1,12 @@
 import type { CSSProperties } from "react";
 
-import { readableTextOn, relativeLuminance } from "@/lib/color";
+import { isPale, readableTextOn } from "@/lib/color";
 import { percent } from "@/lib/format";
 import { fieldColours, type Team } from "@/lib/teams";
 
-// A pale field (a white clash colour, Richmond's yellow) gets an ink edge so it holds against the chalk ground.
-const PALE = 0.6;
-
 function fieldStyle(colour: string, extra?: CSSProperties): CSSProperties {
-  const edge = relativeLuminance(colour) > PALE ? "var(--rule-strong)" : "var(--field-edge)";
+  // A pale field (a white clash colour) gets an ink edge in light mode so it holds against chalk.
+  const edge = isPale(colour) ? "var(--field-edge-pale)" : "var(--field-edge)";
   return { background: colour, color: readableTextOn(colour), boxShadow: `inset 0 0 0 1px ${edge}`, ...extra };
 }
 
@@ -70,7 +68,7 @@ export function TeamFields({
           <Side team={home} align="start" />
           <span
             aria-hidden="true"
-            className="absolute -top-1 -right-[3px] -bottom-1 z-[2] w-[6px] bg-marker ring-[1.5px] ring-ink"
+            className="absolute -top-1 -right-[3px] -bottom-1 z-[2] w-[6px] bg-marker ring-[1.5px] ring-marker-ink"
           />
         </span>
         <span className="@container relative flex h-full min-w-0 flex-1 justify-end" style={fieldStyle(colours.away)}>
