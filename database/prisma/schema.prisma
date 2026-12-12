@@ -22,6 +22,7 @@ model Team {
   ladderProjections LadderProjection[]
   eloSeasonRatings EloSeasonRating[]
   playerMatches PlayerMatch[]
+  brownlowProjections BrownlowProjection[]
 
   @@map("teams")
 }
@@ -416,6 +417,7 @@ model Player {
   surname   String
   matches   PlayerMatch[]
   estimates BrownlowEstimate[]
+  brownlowProjections BrownlowProjection[]
 
   @@map("players")
 }
@@ -485,4 +487,29 @@ model BrownlowEstimate {
 
   @@id([fixtureId, playerId, source])
   @@map("brownlow_estimates")
+}
+
+// ---------- Brownlow projections (per-round history of the projected count) ----------
+
+model BrownlowProjection {
+  season        Int
+  round         Int // official round number (Opening Round = 0): the projection after that round's games
+  source        String // "live" or "backtest"
+  playerId      String   @map("player_id")
+  teamId        Int      @map("team_id")
+  votesSoFar    Float    @map("votes_so_far") // expected votes from games already estimated
+  expectedTotal Float    @map("expected_total")
+  low           Float // 10th percentile of the simulated season total
+  high          Float // 90th percentile
+  pWin          Float?   @map("p_win") // null when ineligible; a shared win counts for each player
+  pTop3         Float    @map("p_top3")
+  ineligible    Boolean
+  simulations   Int
+  generatedAt   DateTime @map("generated_at") @db.Timestamptz(6)
+  modelVersion  String   @map("model_version")
+  player        Player   @relation(fields: [playerId], references: [id])
+  team          Team     @relation(fields: [teamId], references: [id])
+
+  @@id([season, round, source, playerId])
+  @@map("brownlow_projections")
 }

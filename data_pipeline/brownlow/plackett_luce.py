@@ -89,3 +89,18 @@ def vote_probabilities(s: np.ndarray, starts: np.ndarray) -> np.ndarray:
         p1 = e * (B.sum() - B.sum(axis=1) - B.sum(axis=0))
         out[a:b] = np.column_stack([p3, p2, p1])
     return out
+
+
+def sequence_log_probs(s: np.ndarray, starts: np.ndarray, chosen: np.ndarray) -> np.ndarray:
+    """Log-probability of each game's chosen 3-2-1 sequence under scores `s`, (games,) in row order."""
+    counts = np.diff(np.append(starts, len(s)))
+    m_g = _game_max(s, starts)
+    e = np.exp(s - np.repeat(m_g, counts))
+    z = np.add.reduceat(e, starts)
+    tiny = np.finfo(float).tiny
+    ll = np.zeros(len(starts))
+    for k in range(3):
+        c = chosen[:, k]
+        ll += s[c] - m_g - np.log(np.maximum(z, tiny))
+        z = z - e[c]
+    return ll

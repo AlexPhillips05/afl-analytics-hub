@@ -13,8 +13,9 @@ from app import queries
 from app.db import get_conn
 from app.metrics import match_bits, summarise, tip_correct
 from app.ratings import RatingRow, build_history
-from app.schemas import (Accuracy, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam, RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
-                         TeamRating)
+from app.schemas import (Accuracy, BrownlowBoard, BrownlowHistory, BrownlowPlayer, BrownlowPoint, BrownlowRace,
+                         BrownlowSeason, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam, RatingHistory,
+                         Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source, TeamRating)
 
 app = FastAPI(title="AFL Analytics Hub API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["GET"])  # Next.js dev
@@ -174,3 +175,44 @@ def ladder(season: int | None = None, conn=Depends(get_conn)):
         points_per_elo=queries.points_per_elo(conn),
         teams=[LadderTeam(rank=i, **t) for i, t in enumerate(teams, start=1)],
     )
+
+
+def _brownlow_season(conn, season: int) -> tuple[str, list[int]]:
+    for s, source, rounds in queries.brownlow_seasons(conn):
+        if s == season:
+            return source, rounds
+    raise HTTPException(404, f"No Brownlow projection for {season}")
+
+
+@app.get("/api/brownlow/seasons", response_model=list[BrownlowSeason])
+def brownlow_seasons(conn=Depends(get_conn)):
+    return [{"season": s, "source": source, "rounds": rounds} for s, source, rounds in queries.brownlow_seasons(conn)]
+
+
+@app.get("/api/brownlow", response_model=BrownlowBoard)
+def brownlow(season: int, round: int | None = None, conn=Depends(get_conn)):
+    """The projected count as it stood after a round (default: the latest stored round). Live rows where the season
+    has them, otherwise backtest rows."""
+    source, rounds = _brownlow_season(conn, season)
+    round_ = rounds[-1] if round is None else round
+    rows = queries.brownlow_board(conn, season, source, round_)
+    if not rows:
+        raise HTTPException(404, f"No Brownlow projection for {season} round {round_}")
+    players = [BrownlowPlayer(player_id=r[0], name=r[1], team=r[2], votes_so_far=r[3], expected_total=r[4],
+                              low=r[5], high=r[6], p_win=r[7], p_top3=r[8], ineligible=r[9], actual_votes=r[12])
+               for r in rows]
+    return BrownlowBoard(season=season, round=round_, source=source, simulations=rows[0][10],
+                         generated_at=rows[0][11], players=players)
+
+
+@app.get("/api/brownlow/history", response_model=BrownlowHistory)
+def brownlow_history(season: int, conn=Depends(get_conn)):
+    """Each round's expected total and win chance for every player who was ever in a round's top 10."""
+    source, _ = _brownlow_season(conn, season)
+    players = []
+    for pid, group in groupby(queries.brownlow_history(conn, season, source), key=lambda r: r[0]):
+        rows = list(group)    # ordered by round, so the last row's club is his latest (a player can change club)
+        players.append(BrownlowRace(player_id=pid, name=rows[0][1], team=rows[-1][2],
+                                    points=[BrownlowPoint(round=r[3], expected_total=r[4], p_win=r[5])
+                                            for r in rows]))
+    return BrownlowHistory(season=season, source=source, players=players)

@@ -204,3 +204,56 @@ def ladder_ratings(conn, season: int) -> dict[str, float]:
         WHERE m.season = %(s)s
         ORDER BY s.team_id, m.date DESC, m.afltables_game DESC
     """, {"run": RATINGS_RUN, "s": season}))
+
+
+def brownlow_seasons(conn) -> list[tuple[int, str, list[int]]]:
+    """(season, source, rounds) per season with projections: live where the season has live rows, else backtest."""
+    rows = _all(conn, """
+        SELECT season, source, array_agg(DISTINCT round ORDER BY round)
+        FROM brownlow_projections GROUP BY season, source ORDER BY season DESC, source DESC
+    """)
+    chosen: dict[int, tuple[int, str, list[int]]] = {}
+    for season, source, rounds in rows:          # 'live' sorts before 'backtest' (DESC)
+        chosen.setdefault(season, (season, source, list(rounds)))
+    return list(chosen.values())
+
+
+def brownlow_board(conn, season: int, source: str, round_: int) -> list[tuple]:
+    """(player_id, name, team, votes_so_far, expected_total, low, high, p_win, p_top3, ineligible, simulations,
+    generated_at, actual_votes) for one stored round, by expected total. actual_votes is null until counted."""
+    return _all(conn, """
+        WITH counted AS (
+            SELECT pm.player_id, sum(pm.brownlow_votes)::int AS votes
+            FROM player_matches pm JOIN matches m ON m.id = pm.match_id
+            WHERE m.season = %(s)s AND NOT m.is_final AND pm.brownlow_votes IS NOT NULL
+            GROUP BY pm.player_id
+        ), done AS (SELECT EXISTS (SELECT 1 FROM counted) AS yes)
+        SELECT b.player_id, p.given_name || ' ' || p.surname, t.name, b.votes_so_far, b.expected_total, b.low,
+               b.high, b.p_win, b.p_top3, b.ineligible, b.simulations, b.generated_at,
+               CASE WHEN done.yes THEN coalesce(c.votes, 0) END
+        FROM brownlow_projections b
+        JOIN players p ON p.id = b.player_id
+        JOIN teams t ON t.id = b.team_id
+        CROSS JOIN done
+        LEFT JOIN counted c ON c.player_id = b.player_id
+        WHERE b.season = %(s)s AND b.source = %(src)s AND b.round = %(r)s
+        ORDER BY b.expected_total DESC, p.surname
+    """, {"s": season, "src": source, "r": round_})
+
+
+def brownlow_history(conn, season: int, source: str) -> list[tuple]:
+    """(player_id, name, team, round, expected_total, p_win) for players ever in a round's top 10 by expected
+    total, ordered by player then round."""
+    return _all(conn, """
+        WITH ranked AS (
+            SELECT player_id, rank() OVER (PARTITION BY round ORDER BY expected_total DESC) AS place
+            FROM brownlow_projections WHERE season = %(s)s AND source = %(src)s
+        ), top AS (SELECT DISTINCT player_id FROM ranked WHERE place <= 10)
+        SELECT b.player_id, p.given_name || ' ' || p.surname, t.name, b.round, b.expected_total, b.p_win
+        FROM brownlow_projections b
+        JOIN top USING (player_id)
+        JOIN players p ON p.id = b.player_id
+        JOIN teams t ON t.id = b.team_id
+        WHERE b.season = %(s)s AND b.source = %(src)s
+        ORDER BY p.surname, b.player_id, b.round
+    """, {"s": season, "src": source})

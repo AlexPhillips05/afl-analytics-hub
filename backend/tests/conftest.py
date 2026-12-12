@@ -6,6 +6,7 @@ from app.db import database_url, get_conn
 from app.main import app
 
 TABLES = (
+    "brownlow_projections, brownlow_estimates, player_matches, players, "
     "ladder_projections, predictions, elo_current, elo_season_ratings, rating_scale, fixtures, raw_afl_fixture, "
     "elo_ratings, elo_runs, team_match_stats, matches, raw_afltables_results, raw_afltables_player_stats, teams, venues"
 )

@@ -23,8 +23,10 @@ from brownlow.artifact import BrownlowModel, save
 from brownlow.evaluate import (MIN_Z, beats, coaches_order_probs, paired_diff, probability_frame, season_summary,
                                season_totals, three_vote_hit_rate, top3_exact_rate)
 from brownlow.features import build_features, training_rows
-from brownlow.training import (DEV_FIRST, DEV_LAST, HOLDOUT_FIRST, HOLDOUT_LAST, VALIDATION_SEASONS, arrays, fit,
-                               seasons, select_alpha, select_groups)
+from brownlow.plackett_luce import sequence_log_probs
+from brownlow.scaling import chosen_rows, game_starts
+from brownlow.training import (DEV_FIRST, DEV_LAST, HOLDOUT_FIRST, HOLDOUT_LAST, VALIDATION_SEASONS, arrays,
+                               fit, fit_temperature, oof_scores, seasons, select_alpha, select_groups)
 from db.connection import connect
 from db.player_matches import read_player_matches
 
@@ -33,7 +35,8 @@ MODEL_PATH = DATA_DIR / "brownlow_model.joblib"
 HOLDOUT_MODEL_PATH = DATA_DIR / "brownlow_holdout_model.joblib"
 REPORT_PATH = DATA_DIR / "brownlow_report.json"
 # Times the 2022-2026 holdout has informed a decision. Raise it each time a holdout result changes a choice.
-HOLDOUT_LOOKS = 1
+# 1: Plackett–Luce vs ordinal (2026-12-12). 2: the temperature (brownlow-projection, 2026-12-12).
+HOLDOUT_LOOKS = 2
 
 
 def per_season(rows: pd.DataFrame, probs: np.ndarray, log_probs: np.ndarray | None) -> dict:
@@ -87,6 +90,26 @@ def main() -> int:
     kind = "ordinal" if ordinal_cv and ordinal_holdout else "plackett_luce"
     alpha = cv[kind][0]
 
+    temperature, calibration = 1.0, None
+    if kind == "plackett_luce":
+        scores, game, votes = oof_scores(alpha, dev, columns)
+        temperature = fit_temperature(scores, game, votes)
+        starts = game_starts(game)
+        chosen = chosen_rows(votes, starts)
+        Xh, gh, vh = arrays(holdout, columns)
+        hs, h_starts = dev_models[kind].scores(Xh), game_starts(gh)
+        h_chosen = chosen_rows(vh, h_starts)
+        calibration = {
+            "temperature": temperature,
+            "cv_before": float(sequence_log_probs(scores, starts, chosen).mean()),
+            "cv_after": float(sequence_log_probs(scores / temperature, starts, chosen).mean()),
+            "holdout_before": float(sequence_log_probs(hs, h_starts, h_chosen).mean()),
+            "holdout_after": float(sequence_log_probs(hs / temperature, h_starts, h_chosen).mean()),
+        }
+        print(f"Temperature {temperature:.3f}: CV mean log-prob {calibration['cv_before']:.4f} -> "
+              f"{calibration['cv_after']:.4f}; holdout {calibration['holdout_before']:.4f} -> "
+              f"{calibration['holdout_after']:.4f}")
+
     for name, result in held.items():
         print(f"Holdout {name}:")
         for season, m in result["seasons"].items():
@@ -98,10 +121,10 @@ def main() -> int:
 
     today = date.today().isoformat()
     save(BrownlowModel(kind, dev_models[kind], columns, alpha, (DEV_FIRST, DEV_LAST),
-                       f"{kind}-{DEV_FIRST}-{DEV_LAST}-holdout-{today}"), HOLDOUT_MODEL_PATH)
+                       f"{kind}-{DEV_FIRST}-{DEV_LAST}-holdout-{today}", temperature), HOLDOUT_MODEL_PATH)
     first, last = int(rows["season"].min()), int(rows["season"].max())
     final = BrownlowModel(kind, fit(kind, alpha, rows, columns), columns, alpha, (first, last),
-                          f"{kind}-{first}-{last}-{today}")
+                          f"{kind}-{first}-{last}-{today}", temperature)
     save(final, MODEL_PATH)
 
     report = {
@@ -110,7 +133,8 @@ def main() -> int:
         "feature_steps": [vars(s) for s in steps], "features": columns,
         "cv": {k: {"alpha": a, "mean_log_prob": float(ll.mean())} for k, (a, ll) in cv.items()}
               | {"ordinal_minus_pl": {"mean": diff, "se": se}, "ordinal_passes_cv": ordinal_cv},
-        "holdout": held, "chosen": kind, "final": {"trained_seasons": [first, last], "version": final.version},
+        "holdout": held, "chosen": kind,
+        "calibration": calibration, "final": {"trained_seasons": [first, last], "version": final.version},
     }
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(json.dumps(report, indent=2))

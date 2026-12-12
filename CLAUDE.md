@@ -84,7 +84,26 @@ This file provides full project context for Claude Code. Read this before making
     3/4/2/8/1 (Cripps, Neale, Cripps, Rowell, Daicos). 2026 (first season umpires saw stats) the most predictable
   - `seed_brownlow_backtest.py` wrote 47,201 backtest estimates; locked live estimates (`brownlow_estimates`) by
     `estimate_brownlow.py` (off-season: "no live estimates until next season's games")
-  - Spec 2 (rest-of-season projection, count simulation, `/brownlow` page) to come
+  - Spec 2 split: 2a (projection, below) built; 2b `frontend-brownlow` (the `/brownlow` page) next
+- Brownlow projection (`brownlow-projection`): rest-of-season count simulation, replay backtest, API
+  - Temperature: `train_brownlow.py` fits T on 2015–2021 out-of-fold scores; T = 0.990 (CV log-prob −4.5499 -> −4.5497,
+    holdout −5.1452 -> −5.1515): no real change; the CV/holdout gap is the seasons, not overconfidence.
+    `HOLDOUT_LOOKS = 2`; backtest estimates re-seeded (47,201)
+  - `brownlow_projection/`: recency-weighted form of centred log p3 shrunk to last season, chance of playing (weighted
+    share of club games; 0 after missing the last 3), Gumbel top-3 draw (exact Plackett–Luce 3-2-1; shared wins count
+    for each; ineligible never win). Settings (fit on 2015, 2017–2019, 2021; walk-forward estimates 2014–2021):
+    half-life 12 games, shrink 6, no-history form −1.81, sigma 0.75 (one random strength offset per player per
+    simulated season)
+  - Replay 2022–2026 (`PROJECTION_HOLDOUT_LOOKS = 2`): look 1 (no offset) failed the gate (winner log loss 4.56 vs
+    naive 4.30; overconfident). Look 2: winner log loss 2.88 vs naive 4.30; top-3 log loss 0.0126 vs 0.0211; top-3 calls
+    80–100% came true 92% (pred 90%); 85% of actual totals inside the 10–90% range. Gate PASS; 4,781 backtest rows
+  - Actual winner's chance after round 10: 2026 Daicos ~44–63% mid-season, 91–94% late; 2024 rose to 20–28% from R18;
+    2022/2025 winners never above 13% (the vote model never rated them). Early-season top-30 totals over-projected ~5
+    votes (regression to the mean). Fixture difficulty corr +0.06: no Elo tilt needed
+  - Ineligible (`eligibility.py`; developer-approved): 2023 Serong (R17), 2024 Heeney (R17), 2026 Harley Reid (R24);
+    2022 Cripps' ban was overturned
+  - `brownlow_projections` table (migration `20261212072137_brownlow_projections`); API `/api/brownlow/seasons`,
+    `/api/brownlow?season=&round=` (leaderboard; `actual_votes` once counted), `/api/brownlow/history?season=`
 
 ---
 
@@ -148,6 +167,8 @@ afl-analytics-hub/
 │   ├── train_brownlow.py       # Brownlow model: CV + single holdout + final refit -> data/brownlow_*.joblib (~7.5 min)
 │   ├── seed_brownlow_backtest.py # honest 2022–2026 backtest estimates -> brownlow_estimates
 │   ├── estimate_brownlow.py    # live Brownlow estimates for played games (written once coaches votes are in, then locked)
+│   ├── project_brownlow.py     # live Brownlow count projection (rest of season) -> brownlow_projections
+│   ├── replay_brownlow.py      # projection fit (--fit, --fit-sigma) and 2022–2026 replay -> data/brownlow_projection_report.json
 │   ├── load_matches.py         # raw_afltables_results -> teams/venues sync + clean matches
 │   ├── load_team_stats.py      # raw_afltables_player_stats -> team_match_stats (summed per team per match)
 │   ├── load_fixture.py         # raw_afl_fixture -> fixtures (AFL Tables names), linked to played matches
@@ -160,7 +181,8 @@ afl-analytics-hub/
 │   ├── project_ladder.py       # ladder projection for the latest fixtured season -> ladder_projections
 │   ├── calibrate_ladder.py     # ladder strength-offset fit: backtest 2010–2026 -> data/ladder_calibration.json
 │   ├── data/                   # Local outputs (gitignored): tuned_config.json, layer2_model.joblib, ladder_calibration.json,
-│   │                           # brownlow_model.joblib, brownlow_holdout_model.joblib, brownlow_report.json
+│   │                           # brownlow_model.joblib, brownlow_holdout_model.joblib, brownlow_report.json,
+│   │                           # brownlow_projection_report.json
 │   ├── pyproject.toml          # pytest config (pythonpath=".", testpaths="tests")
 │   ├── requirements.R          # R package dependencies installer script
 │   ├── requirements.txt        # Python data processing & modeling dependencies (incl. pytest)
@@ -179,12 +201,15 @@ afl-analytics-hub/
 │   │   ├── tuning.py           # grids, scoring rules, coordinate search
 │   │   └── tuned.py            # TUNED_CONFIG (Tier-1 values) + provenance
 │   ├── db/                     # psycopg2 access: connection, reference sync, matches, team stats, Elo runs,
-│   │                           # ratings.py (rating scale, season ratings), player_matches.py, brownlow.py
+│   │                           # ratings.py (rating scale, season ratings), player_matches.py, brownlow.py,
+│   │                           # brownlow_projections.py
 │   ├── features/               # Layer 2 features (pure): rest.py, form.py, build.py (build_features)
 │   ├── layer2/                 # margin models: splits, calibration, estimators, evaluate, artifact
 │   ├── fixture/                # AFL API name mapping (names.py) and cleaning (clean.py)
 │   ├── brownlow/               # Brownlow vote model: names/load (linking), features, scaling/plackett_luce/ordinal,
 │   │                           # evaluate/training/artifact, estimates
+│   ├── brownlow_projection/    # count projection: form.py, simulate.py, season.py, eligibility.py (INELIGIBLE),
+│   │                           # calibration.py (SETTINGS), replay.py, run.py
 │   ├── predictions/            # prediction rows from Elo + margin model (build.py); rating_scale.py (points per Elo)
 │   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), runner (run.py),
 │   │                           # strength-offset calibration (calibration.py, backtest.py, fitting.py)
@@ -266,7 +291,7 @@ npm run lint && npm run typecheck
 
 ### Running the data pipeline
 After a round: `./update_round.sh` runs the after-results steps below in order (fetch results, player stats and fixture;
-load; Elo history; tips + ladder) and stops at the first failure (`--dry-run` lists them). `./dev.sh` starts PostgreSQL,
+load; Elo history; tips + ladder; Brownlow steps; ends with "Project Brownlow count") and stops at the first failure (`--dry-run` lists them). `./dev.sh` starts PostgreSQL,
 the API and the website for local development; `./stop.sh` stops any API or website left running (ports 8000, 3000,
 3200).
 ```bash
@@ -288,8 +313,12 @@ Rscript data_pipeline/fetch_player_stats_afl.R # AFL API player stats 2012–pre
 Rscript data_pipeline/fetch_coaches_votes.R    # coaches votes -> raw_coaches_votes (per played round)
 python data_pipeline/load_player_matches.py    # players + player_matches with coaches and Brownlow votes (~16 s)
 python data_pipeline/estimate_brownlow.py      # live Brownlow estimates for played games (locked once written)
+python data_pipeline/project_brownlow.py       # live Brownlow count projection for the latest season (replaces that round only)
 python data_pipeline/train_brownlow.py         # by hand, once a season after the count: Brownlow CV + holdout + final model (~7.5 min)
 python data_pipeline/seed_brownlow_backtest.py # by hand: 2022–2026 Brownlow backtest estimates (after load_player_matches.py)
+python data_pipeline/replay_brownlow.py --fit  # by hand: fit projection form settings (~20 min)
+python data_pipeline/replay_brownlow.py --fit-sigma # by hand: fit the strength-offset sigma (~13 min)
+python data_pipeline/replay_brownlow.py        # by hand: 2022–2026 projection replay + report (~12 min)
 python data_pipeline/project_ladder.py         # optional: ladder only (predict_round.py already runs it)
 python data_pipeline/calibrate_ladder.py       # optional: re-fit the ladder's strength spread (several minutes)
 python data_pipeline/tune_elo.py               # optional: re-run tuning (~1 min)
@@ -337,6 +366,7 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `raw_coaches_votes` | `fetch_coaches_votes.R` | AFL Coaches Association votes (5-4-3-2-1) for home-and-away games as fitzRoy returns them; `round_index` = position in the season; fully replaced; no FKs |
 | `players` | `load_player_matches.py` | AFL API players; upserted, never deleted (estimates reference them) |
 | `player_matches` | `load_player_matches.py` | One row per player per played match (2012+) with coaches and Brownlow votes; rebuilt each load; cascades from `matches` |
+| `brownlow_projections` | `project_brownlow.py`, `replay_brownlow.py` | One row per season x round x source x player (contenders with p_win > 0 plus the top 30): votes so far, expected total, 10th/90th pct, p_win (null if ineligible), p_top3; live re-run replaces that round only, replay replaces all backtest rows |
 | `brownlow_estimates` | `estimate_brownlow.py`, `seed_brownlow_backtest.py` | One per player per home-and-away game per source (`live` / `backtest`): p3/p2/p1, expected votes; keyed by fixture (not match) so rebuilding matches keeps locked live rows; a live row is written once and never changed |
 
 R and Python never create or alter tables. R must never use `dbWriteTable(overwrite = TRUE)`.
@@ -397,7 +427,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── frontend-polish                  ✅ merged (colours, byes, tip markers, logo)
 ├── ratings-page                     ✅ merged (team ratings page + ladder rating column)
 ├── frontend-polish-2                ✅ merged (ladder Points/Elo switch, ink focus ring, About sub-pages)
-├── brownlow-votes                   ← CURRENT: Brownlow vote model (spec 1: player data, per-game vote estimates)
+├── brownlow-votes                   ✅ merged (Brownlow vote model: player data, per-game vote estimates)
+├── brownlow-projection              ← CURRENT: Brownlow projection (spec 2a: count simulation, replay, API)
 └── ...
 ```
 
@@ -625,7 +656,8 @@ since `TUNED_CONFIG` itself was refitted on 2022–2026.
 ### Brownlow Vote Projections
 - Spec 1 built (`brownlow-votes`; see Current Status and `docs/superpowers/specs/2026-12-12-brownlow-votes-design.md`):
   per-game 3-2-1 estimates from a Plackett–Luce ranking model, not regression
-- Spec 2 next: rest-of-season projection, count simulation, `/brownlow` page
+- Spec 2a built (`brownlow-projection`: rest-of-season projection, count simulation, replay, API)
+- Spec 2b next: `frontend-brownlow` (the `/brownlow` page, designed with Impeccable)
 - Note: umpire biases are significant (2026 was the first season umpires saw stats)
 
 ### AFL Fantasy / SuperCoach Projections
@@ -681,3 +713,7 @@ different naming, or a different formula shape. Full reasoning in
 - Essendon 2016 and COVID 2020 are known data anomalies — exclude from parameter optimisation
 - FootyWire is blocked — do not suggest FootyWire-based solutions
 - Champion Data API is not accessible — do not suggest it
+
+### Brownlow ineligible players
+- Suspended players still poll votes but can't win. Add one line per confirmed suspension to `INELIGIBLE` in
+  `data_pipeline/brownlow_projection/eligibility.py`, `from_round` = round of the incident; delete it if overturned

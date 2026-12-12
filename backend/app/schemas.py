@@ -161,3 +161,51 @@ class Ladder(BaseModel):
     projection_run: LadderRun | None
     points_per_elo: float | None
     teams: list[LadderTeam]
+
+
+class BrownlowSeason(BaseModel):
+    season: int
+    source: Source
+    rounds: list[int]
+
+
+class BrownlowPlayer(BaseModel):
+    player_id: str
+    name: str
+    team: str
+    votes_so_far: float           # expected votes from games already estimated
+    expected_total: float
+    low: float                    # 10th percentile of the simulated total
+    high: float                   # 90th percentile
+    p_win: float | None           # null when ineligible; shared wins count for each player
+    p_top3: float
+    ineligible: bool
+    actual_votes: int | None      # once the season is counted
+
+
+class BrownlowBoard(BaseModel):
+    season: int
+    round: int
+    source: Source
+    simulations: int
+    generated_at: datetime
+    players: list[BrownlowPlayer]
+
+
+class BrownlowPoint(BaseModel):
+    round: int
+    expected_total: float
+    p_win: float | None
+
+
+class BrownlowRace(BaseModel):
+    player_id: str
+    name: str
+    team: str
+    points: list[BrownlowPoint]
+
+
+class BrownlowHistory(BaseModel):
+    season: int
+    source: Source
+    players: list[BrownlowRace]
