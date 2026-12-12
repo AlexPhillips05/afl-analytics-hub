@@ -40,7 +40,7 @@ export function SiteHeader() {
                   <Link
                     href={href}
                     aria-current={active ? "page" : undefined}
-                    className={`inline-block border-b-[3px] pt-3 pb-[0.5625rem] transition-colors duration-150 lg:pt-[1.125rem] lg:pb-[0.9375rem] ${
+                    className={`inline-block border-b-[3px] focus-visible:-outline-offset-2 pt-3 pb-[0.5625rem] transition-colors duration-150 lg:pt-[1.125rem] lg:pb-[0.9375rem] ${
                       active
                         ? "border-band-ink text-band-ink"
                         : "border-transparent text-band-muted hover:text-band-ink"
