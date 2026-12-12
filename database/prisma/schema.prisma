@@ -21,6 +21,7 @@ model Team {
   eloCurrent   EloCurrent?
   ladderProjections LadderProjection[]
   eloSeasonRatings EloSeasonRating[]
+  playerMatches PlayerMatch[]
 
   @@map("teams")
 }
@@ -84,6 +85,7 @@ model Match {
   eloRatings    EloRating[]
   teamStats     TeamMatchStat[]
   fixtures      Fixture[]
+  playerMatches PlayerMatch[]
 
   @@index([season, roundNumber])
   @@index([date, afltablesGame])
@@ -247,6 +249,7 @@ model Fixture {
   venue         Venue?       @relation(fields: [venueId], references: [id])
   match         Match?       @relation(fields: [matchId], references: [id], onDelete: SetNull)
   predictions   Prediction[]
+  brownlowEstimates BrownlowEstimate[]
 
   @@index([season, roundNumber])
   @@map("fixtures")
@@ -332,4 +335,154 @@ model EloSeasonRating {
 
   @@id([season, teamId])
   @@map("elo_season_ratings")
+}
+
+// ---------- Brownlow inputs (raw; data_pipeline/fetch_player_stats_afl.R and fetch_coaches_votes.R) ----------
+
+// AFL API player stats per player per match, 2012 onwards. Values untouched apart from renaming; fully replaced each
+// fetch; no FKs. data_pipeline/load_player_matches.py links them to matches.
+model RawAflPlayerStat {
+  id                      Int      @id @default(autoincrement())
+  providerId              String   @map("provider_id") // AFL API match id, e.g. "CD_M20240140001"
+  season                  Int
+  roundNumber             Int      @map("round_number") // AFL API numbering (Opening Round = 0)
+  roundName               String   @map("round_name")
+  utcStartTime            DateTime @map("utc_start_time") @db.Timestamptz(6)
+  homeTeam                String   @map("home_team") // AFL API names (fixture/names.py maps them)
+  awayTeam                String   @map("away_team")
+  team                    String
+  playerId                String   @map("player_id") // AFL API id, e.g. "CD_I1000953"
+  givenName               String   @map("given_name")
+  surname                 String
+  jumperNumber            Int?     @map("jumper_number")
+  position                String? // named position on the team sheet: BPL, C, RK, INT, ...
+  captain                 Boolean?
+  timeOnGround            Int?     @map("time_on_ground") // percent
+  kicks                   Int?
+  handballs               Int?
+  disposals               Int?
+  marks                   Int?
+  contestedMarks          Int?     @map("contested_marks")
+  tackles                 Int?
+  goals                   Int?
+  behinds                 Int?
+  goalAssists             Int?     @map("goal_assists")
+  scoreInvolvements       Int?     @map("score_involvements")
+  clearances              Int?
+  centreClearances        Int?     @map("centre_clearances")
+  stoppageClearances      Int?     @map("stoppage_clearances")
+  contestedPossessions    Int?     @map("contested_possessions")
+  uncontestedPossessions  Int?     @map("uncontested_possessions")
+  hitouts                 Int?
+  kickIns                 Int?     @map("kick_ins") // from about 2021
+  interceptMarks          Int?     @map("intercept_marks")
+  intercepts              Int?
+  spoils                  Int?
+  metresGained            Int?     @map("metres_gained")
+  inside50s               Int?     @map("inside_50s")
+  centreBounceAttendances Int?     @map("centre_bounce_attendances") // from about 2021
+  freesFor                Int?     @map("frees_for")
+  freesAgainst            Int?     @map("frees_against")
+  ratingPoints            Float?   @map("rating_points") // AFL Player Ratings
+  fantasyPoints           Int?     @map("fantasy_points") // AFL Fantasy (dreamTeamPoints)
+  fetchedAt               DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@index([season])
+  @@map("raw_afl_player_stats")
+}
+
+// AFL Coaches Association votes (5-4-3-2-1 from each coach) for home-and-away games, as fitzRoy returns them.
+// round_index = the round's position in its season (1 = the Opening Round from 2024). Fully replaced; no FKs.
+model RawCoachesVote {
+  id           Int      @id @default(autoincrement())
+  season       Int
+  roundIndex   Int      @map("round_index")
+  homeTeam     String   @map("home_team") // coaches names, e.g. "GWS Giants" (brownlow/names.py maps them)
+  awayTeam     String   @map("away_team")
+  playerName   String   @map("player_name") // "Justin McInerney (SYD)"
+  coachesVotes Float    @map("coaches_votes")
+  fetchedAt    DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@index([season, roundIndex])
+  @@map("raw_coaches_votes")
+}
+
+// ---------- Players and player match stats (data_pipeline/load_player_matches.py) ----------
+
+// AFL API players. Upserted, never deleted: estimates reference them.
+model Player {
+  id        String             @id // AFL API id, e.g. "CD_I1000953"
+  givenName String             @map("given_name")
+  surname   String
+  matches   PlayerMatch[]
+  estimates BrownlowEstimate[]
+
+  @@map("players")
+}
+
+// One row per player per played match (2012+), with the votes. Rebuilt each load; cascades from matches.
+model PlayerMatch {
+  matchId                 String  @map("match_id")
+  playerId                String  @map("player_id")
+  teamId                  Int     @map("team_id")
+  position                String?
+  captain                 Boolean?
+  timeOnGround            Int?    @map("time_on_ground")
+  kicks                   Int?
+  handballs               Int?
+  disposals               Int?
+  marks                   Int?
+  contestedMarks          Int?    @map("contested_marks")
+  tackles                 Int?
+  goals                   Int?
+  behinds                 Int?
+  goalAssists             Int?    @map("goal_assists")
+  scoreInvolvements       Int?    @map("score_involvements")
+  clearances              Int?
+  centreClearances        Int?    @map("centre_clearances")
+  stoppageClearances      Int?    @map("stoppage_clearances")
+  contestedPossessions    Int?    @map("contested_possessions")
+  uncontestedPossessions  Int?    @map("uncontested_possessions")
+  hitouts                 Int?
+  kickIns                 Int?    @map("kick_ins")
+  interceptMarks          Int?    @map("intercept_marks")
+  intercepts              Int?
+  spoils                  Int?
+  metresGained            Int?    @map("metres_gained")
+  inside50s               Int?    @map("inside_50s")
+  centreBounceAttendances Int?    @map("centre_bounce_attendances")
+  freesFor                Int?    @map("frees_for")
+  freesAgainst            Int?    @map("frees_against")
+  ratingPoints            Float?  @map("rating_points")
+  fantasyPoints           Int?    @map("fantasy_points")
+  coachesVotes            Int?    @map("coaches_votes") // 0-10; null while the game's coaches votes aren't in
+  brownlowVotes           Int?    @map("brownlow_votes") // 0-3 in counted home-and-away games; null otherwise
+  match                   Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  player                  Player  @relation(fields: [playerId], references: [id])
+  team                    Team    @relation(fields: [teamId], references: [id])
+
+  @@id([matchId, playerId])
+  @@index([playerId])
+  @@map("player_matches")
+}
+
+// ---------- Brownlow estimates (backtest: seed_brownlow_backtest.py; live: estimate_brownlow.py) ----------
+
+// One row per player per home-and-away game per source. Keyed by fixture (never deleted), not match: rebuilding
+// matches must not delete locked live rows. Live rows are written once and never changed.
+model BrownlowEstimate {
+  fixtureId     String   @map("fixture_id")
+  playerId      String   @map("player_id")
+  source        String // "live" or "backtest"
+  p3            Float
+  p2            Float
+  p1            Float
+  expectedVotes Float    @map("expected_votes")
+  modelVersion  String   @map("model_version")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  fixture       Fixture  @relation(fields: [fixtureId], references: [id])
+  player        Player   @relation(fields: [playerId], references: [id])
+
+  @@id([fixtureId, playerId, source])
+  @@map("brownlow_estimates")
 }
