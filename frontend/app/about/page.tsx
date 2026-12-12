@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { AboutHeader, Section, Term } from "@/components/about-section";
 import { WorkingPanel } from "@/components/working-panel";
 import { UPCOMING } from "@/lib/samples";
 
@@ -9,37 +10,18 @@ export const metadata: Metadata = {
   description: "How the tips are made, what the numbers mean, and how accuracy is measured.",
 };
 
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
-  return (
-    <section id={id} aria-labelledby={`${id}-heading`} className="flex scroll-mt-8 flex-col gap-3 border-t pt-6">
-      <h2 id={`${id}-heading`} className="cond text-[1.625rem] leading-tight">
-        {title}
-      </h2>
-      <div className="flex max-w-[68ch] flex-col gap-3 text-base leading-7">{children}</div>
-    </section>
-  );
-}
-
-function Term({ term, children }: { term: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-1 border-t border-dashed py-3 sm:grid-cols-[11rem_1fr] sm:gap-6">
-      <dt className="font-semibold">{term}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
 export default function AboutPage() {
   return (
     <main className="mx-auto flex w-full max-w-[90rem] flex-col gap-10 px-4 pt-8 pb-16 sm:px-8 sm:pt-12 lg:px-12">
-      <header className="flex max-w-[68ch] flex-col gap-4">
-        <h1 className="cond text-[2.75rem] leading-[0.95] sm:text-[3.5rem]">About the model</h1>
-        <p className="text-lg leading-8 text-muted">
-          Every AFL game gets a tip, a win chance and a predicted margin, made by a rating model built from results
-          going back to 2000. Every number on the tips page can be traced back to two ratings and a ground. Here is
-          how.
-        </p>
-      </header>
+      <AboutHeader title="About the model">
+        Every AFL game gets a tip, a win chance and a predicted margin, made by a rating model built from results
+        going back to 2000. Every number on the tips page can be traced back to two ratings and a ground. Here is
+        how. The projected ladder has{" "}
+        <Link href="/about/ladder" className="font-semibold text-ink underline">
+          its own page
+        </Link>
+        .
+      </AboutHeader>
 
       <Section id="ratings" title="Ratings Explained">
         <p>
@@ -140,31 +122,6 @@ export default function AboutPage() {
             in.
           </Term>
         </dl>
-      </Section>
-
-      <Section id="how-the-ladder-is-projected" title="How the ladder is projected">
-        <p>
-          The projected ladder plays out every remaining home-and-away game 10,000 times. In each run, a game&apos;s
-          winner is drawn using that game&apos;s tip (a 62% tip wins 62 times in 100), and its margin and score are
-          drawn around the predicted margin, so percentage moves the way it does in a real season. Each run ends with
-          a full ladder; across all 10,000, the page shows how often each club finished in each place.
-        </p>
-        <p>
-          A rating is only the model&apos;s best guess, and early in a season it can be well off. So each run also
-          allows for the model having misjudged each club: before the run starts, every club&apos;s strength is
-          nudged up or down by a random amount and stays that way for the whole run. Some runs give a top club a
-          bad year, the way real seasons sometimes do. The nudge is the same size all season, but it matters less as
-          the season goes on: with fewer games left, even a misjudged club can only move a place or two. The projection
-          is re-run every time the tips are updated.
-        </p>
-        <p>
-          How big the nudges are was fitted by projecting the ladder at every round of 2010 to 2021 and checking it
-          against how those seasons finished, then tested on 2022 to 2026, where it beat the fixed-strength
-          projection, before being refitted on every season (2016 and 2020 are left out as unusual seasons). Without
-          the nudges the projection was too sure of itself: before 2027 it put the five top-rated clubs at 94 to 98%
-          to make the top 10, yet from 2010 to 2026 such clubs made it 87% of the time (65 of 75).
-          Run back over those same seasons with the nudges, the projection gives them about 86%.
-        </p>
       </Section>
 
       <Section id="backtest" title="The backtest & why it's honest">
