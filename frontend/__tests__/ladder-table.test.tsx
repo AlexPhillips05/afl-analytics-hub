@@ -1,8 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 
 import { LadderTable } from "@/components/ladder-table";
 import type { Ladder, LadderTeam } from "@/lib/api";
+
+beforeEach(() => localStorage.clear());
 
 function club(rank: number, team: string, points: number, projection = true): LadderTeam {
   return {

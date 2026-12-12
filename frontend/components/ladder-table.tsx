@@ -2,9 +2,9 @@ import Link from "next/link";
 
 import { ClubSwatch } from "@/components/club-swatch";
 import { FinishStrip, finishStripWidth } from "@/components/finish-strip";
+import { LadderRating } from "@/components/ladder-rating";
 import type { Ladder, LadderTeam } from "@/lib/api";
 import { chance, ordinal } from "@/lib/ladder";
-import { formatRating } from "@/lib/ratings";
 import { team as clubFor } from "@/lib/teams";
 
 const num = "px-2 py-2.5 text-right whitespace-nowrap";
@@ -48,9 +48,9 @@ function Divider({ label, columns, heavy }: { label: string; columns: number; he
 
 /**
  * The ladder as a ruled table: rank and club (pinned when the table scrolls sideways on phones), then points and
- * percentage, the club's rating (points vs average), the rest of the actual record, and, when the season is
- * projected, the projection and each club's finish strip. A heavy rule marks the finals line (the Wildcard round
- * counts as finals); a dashed one the top 4.
+ * percentage, the club's rating (points vs average or Elo, per the Points | Elo switch), the rest of the actual
+ * record, and, when the season is projected, the projection and each club's finish strip. A heavy rule marks the
+ * finals line (the Wildcard round counts as finals); a dashed one the top 4.
  */
 export function LadderTable({ ladder }: { ladder: Ladder }) {
   const projected = ladder.teams.some((t) => t.projection);
@@ -117,19 +117,18 @@ function Rows({ row, ladder, projected, columns }: {
   row: LadderTeam; ladder: Ladder; projected: boolean; columns: number;
 }) {
   const p = row.projection;
-  const eloText = row.rating === null
-    ? undefined
-    : `${Math.round(row.rating)} Elo${ladder.status === "pre-season" ? `, carried into ${ladder.season}` : ""}`;
   return (
     <>
       <tr data-club={row.team} className="border-b">
         <ClubCell row={row} />
         <td className={`${num} cond text-lg`}>{row.points}</td>
         <td className={num}>{row.played === 0 ? "–" : row.percentage.toFixed(1)}</td>
-        <td className={num} title={eloText}>
-          {row.rating === null ? "–" : formatRating(row.rating, "points", ladder.points_per_elo)}
-          {eloText ? <span className="sr-only">, {eloText}</span> : null}
-        </td>
+        <LadderRating
+          className={num}
+          rating={row.rating}
+          pointsPerElo={ladder.points_per_elo}
+          carriedInto={ladder.status === "pre-season" ? ladder.season : null}
+        />
         {projected ? (
           <>
             <td className={`${num} cond text-lg`}>{p ? chance(p.finals) : "–"}</td>
