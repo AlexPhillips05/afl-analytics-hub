@@ -72,6 +72,19 @@ This file provides full project context for Claude Code. Read this before making
   /ratings via the `rating-scale` localStorage key); the focus ring is ink in both modes (chalk on the band, never
   fluoro); About split into sub-pages with a sub-nav: `/about` (the model), `/about/ladder`, and coming-soon
   `/about/brownlow`, `/about/fantasy`
+- Brownlow votes (`brownlow-votes`): AFL API player stats (2012+) and coaches votes linked to the AFL Tables Brownlow
+  votes (`player_matches`: 138,833 rows, 1,917 players; all 2,960 home-and-away games 2012–2026 linked); Plackett–Luce
+  model of each game's 3-2-1 (ordinal logit baseline) with game-relative stats, coaches votes and team result (42
+  features: composites, role, position, reputation; captain dropped).
+  Spec: `docs/superpowers/specs/2026-12-12-brownlow-votes-design.md`
+  - CV (validate 2015–2021) mean log-prob per game: Plackett–Luce −4.550, ordinal −4.742 (diff −0.192, SE 0.024)
+    -> Plackett–Luce.
+    Holdout 2022–2026 (looked at once): pooled log-prob −5.145 (ordinal −5.187); 3-vote hit 66.7 / 53.6 / 53.1 / 57.0 / 70.5%
+    vs coaches-order 58.6 / 49.8 / 50.7 / 53.1 / 64.3%; top-10 overlap 8/7/6/8/7; actual winner's predicted rank
+    3/4/2/8/1 (Cripps, Neale, Cripps, Rowell, Daicos). 2026 (first season umpires saw stats) the most predictable
+  - `seed_brownlow_backtest.py` wrote 47,201 backtest estimates; locked live estimates (`brownlow_estimates`) by
+    `estimate_brownlow.py` (off-season: "no live estimates until next season's games")
+  - Spec 2 (rest-of-season projection, count simulation, `/brownlow` page) to come
 
 ---
 
@@ -129,6 +142,12 @@ afl-analytics-hub/
 │   ├── fetch_results.R         # R: AFL Tables results 2000–present -> raw_afltables_results
 │   ├── fetch_player_stats.R    # R: AFL Tables player stats 2000–present -> raw_afltables_player_stats
 │   ├── fetch_fixture.R         # R: AFL fixture (AFL API) 2022–next season -> raw_afl_fixture
+│   ├── fetch_player_stats_afl.R # R: AFL API player stats 2012–present -> raw_afl_player_stats
+│   ├── fetch_coaches_votes.R   # R: coaches votes 2012–present (per played round) -> raw_coaches_votes
+│   ├── load_player_matches.py  # raw AFL API stats + coaches votes + AFL Tables Brownlow votes -> players, player_matches
+│   ├── train_brownlow.py       # Brownlow model: CV + single holdout + final refit -> data/brownlow_*.joblib (~7.5 min)
+│   ├── seed_brownlow_backtest.py # honest 2022–2026 backtest estimates -> brownlow_estimates
+│   ├── estimate_brownlow.py    # live Brownlow estimates for played games (written once coaches votes are in, then locked)
 │   ├── load_matches.py         # raw_afltables_results -> teams/venues sync + clean matches
 │   ├── load_team_stats.py      # raw_afltables_player_stats -> team_match_stats (summed per team per match)
 │   ├── load_fixture.py         # raw_afl_fixture -> fixtures (AFL Tables names), linked to played matches
@@ -140,7 +159,8 @@ afl-analytics-hub/
 │   ├── tune_elo.py             # Two-stage constant tuning (Stage A holdout gate, Stage B refit)
 │   ├── project_ladder.py       # ladder projection for the latest fixtured season -> ladder_projections
 │   ├── calibrate_ladder.py     # ladder strength-offset fit: backtest 2010–2026 -> data/ladder_calibration.json
-│   ├── data/                   # Local outputs (gitignored): tuned_config.json, layer2_model.joblib, ladder_calibration.json
+│   ├── data/                   # Local outputs (gitignored): tuned_config.json, layer2_model.joblib, ladder_calibration.json,
+│   │                           # brownlow_model.joblib, brownlow_holdout_model.joblib, brownlow_report.json
 │   ├── pyproject.toml          # pytest config (pythonpath=".", testpaths="tests")
 │   ├── requirements.R          # R package dependencies installer script
 │   ├── requirements.txt        # Python data processing & modeling dependencies (incl. pytest)
@@ -159,10 +179,12 @@ afl-analytics-hub/
 │   │   ├── tuning.py           # grids, scoring rules, coordinate search
 │   │   └── tuned.py            # TUNED_CONFIG (Tier-1 values) + provenance
 │   ├── db/                     # psycopg2 access: connection, reference sync, matches, team stats, Elo runs,
-│   │                           # ratings.py (rating scale, season ratings)
+│   │                           # ratings.py (rating scale, season ratings), player_matches.py, brownlow.py
 │   ├── features/               # Layer 2 features (pure): rest.py, form.py, build.py (build_features)
 │   ├── layer2/                 # margin models: splits, calibration, estimators, evaluate, artifact
 │   ├── fixture/                # AFL API name mapping (names.py) and cleaning (clean.py)
+│   ├── brownlow/               # Brownlow vote model: names/load (linking), features, scaling/plackett_luce/ordinal,
+│   │                           # evaluate/training/artifact, estimates
 │   ├── predictions/            # prediction rows from Elo + margin model (build.py); rating_scale.py (points per Elo)
 │   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), runner (run.py),
 │   │                           # strength-offset calibration (calibration.py, backtest.py, fitting.py)
@@ -262,6 +284,12 @@ python data_pipeline/report_features.py        # Layer 2 feature report (2010–
 python data_pipeline/train_layer2.py           # Layer 2 CV + holdout + final model (~20 s)
 python data_pipeline/seed_backtest.py          # 2022–2026 backtest tips (re-run after load_matches.py + load_fixture.py)
 python data_pipeline/predict_round.py          # live tips + current ratings: run before each round and after results
+Rscript data_pipeline/fetch_player_stats_afl.R # AFL API player stats 2012–present -> raw_afl_player_stats (several minutes)
+Rscript data_pipeline/fetch_coaches_votes.R    # coaches votes -> raw_coaches_votes (per played round)
+python data_pipeline/load_player_matches.py    # players + player_matches with coaches and Brownlow votes (~16 s)
+python data_pipeline/estimate_brownlow.py      # live Brownlow estimates for played games (locked once written)
+python data_pipeline/train_brownlow.py         # by hand, once a season after the count: Brownlow CV + holdout + final model (~7.5 min)
+python data_pipeline/seed_brownlow_backtest.py # by hand: 2022–2026 Brownlow backtest estimates (after load_player_matches.py)
 python data_pipeline/project_ladder.py         # optional: ladder only (predict_round.py already runs it)
 python data_pipeline/calibrate_ladder.py       # optional: re-fit the ladder's strength spread (several minutes)
 python data_pipeline/tune_elo.py               # optional: re-run tuning (~1 min)
@@ -305,6 +333,11 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `ladder_projections` | `predict_round.py`, `project_ladder.py` | One row per club for the latest fixtured season: expected wins/points/percentage, finals/top-4/first chances, finishing-place shares |
 | `rating_scale` | `predict_round.py` | One row: points of predicted margin per Elo point (margin model's `elo_diff` slope, or Elo's own scale) |
 | `elo_season_ratings` | `predict_round.py` | Each club's rating for its next game in the latest fixtured season (carried over before it starts) |
+| `raw_afl_player_stats` | `fetch_player_stats_afl.R` | AFL API player stats per player per match, 2012 onwards; values untouched apart from renaming; fully replaced each fetch; no FKs |
+| `raw_coaches_votes` | `fetch_coaches_votes.R` | AFL Coaches Association votes (5-4-3-2-1) for home-and-away games as fitzRoy returns them; `round_index` = position in the season; fully replaced; no FKs |
+| `players` | `load_player_matches.py` | AFL API players; upserted, never deleted (estimates reference them) |
+| `player_matches` | `load_player_matches.py` | One row per player per played match (2012+) with coaches and Brownlow votes; rebuilt each load; cascades from `matches` |
+| `brownlow_estimates` | `estimate_brownlow.py`, `seed_brownlow_backtest.py` | One per player per home-and-away game per source (`live` / `backtest`): p3/p2/p1, expected votes; keyed by fixture (not match) so rebuilding matches keeps locked live rows; a live row is written once and never changed |
 
 R and Python never create or alter tables. R must never use `dbWriteTable(overwrite = TRUE)`.
 
@@ -314,12 +347,19 @@ R and Python never create or alter tables. R must never use `dbWriteTable(overwr
 
 | Source | Access Method | Used For | Notes |
 |---|---|---|---|
-| fitzRoy (R package) | `library(fitzRoy)` | Historical match results, player stats, fixtures, ladder | Primary extraction tool |
+| fitzRoy (R package) | `library(fitzRoy)` | Historical match results, player stats, fixtures, ladder | Primary extraction tool (see the coaches-votes note below) |
 | Fryzigg API | via fitzRoy `fetch_player_stats_fryzigg()` | Rich historical player stats (81 columns) | Does NOT update in-season — training data only |
 | Squiggle API | via fitzRoy `fetch_squiggle_data()` in R or direct HTTP | Fixtures, live scores, ladder, tips, standings | Free, well-documented, reliable. Exploration paused for now; fitzRoy/AFL API are the primary sources |
 | AFL official API | `aflapi.afl.com.au/afl/v2/` | Fixtures, results, ladder | Undocumented, can break without notice, could be used for live data? |
 | FootyWire | Previously via fitzRoy | Player stats | **BLOCKED** — FootyWire now blocks automated scraping via ModSecurity/Cloudflare. Do not attempt. |
 | Champion Data API | Commercial only | Full live player stats | Restricted to AFL-accredited organisations — not accessible |
+
+### Coaches votes note
+`fetch_coaches_votes()` mislabels rounds above 23 since 2023, so `fetch_coaches_votes.R` calls
+`fitzRoy:::scrape_coaches_votes(season, round, "AFLM", FALSE)` per played round. An unpublished round returns the latest
+published round's page, so a round repeating the previous round's games is dropped as not published. Linking quirks
+(team pair either way round, Opening Round postponements, duplicate names, source corrections) live in
+`brownlow/names.py`.
 
 ### FootyWire Note
 All FootyWire-based fitzRoy functions are **non-functional** due to Cloudflare blocking. These include:
@@ -356,7 +396,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── ladder-calibration               ✅ merged (projected ladder calibration)
 ├── frontend-polish                  ✅ merged (colours, byes, tip markers, logo)
 ├── ratings-page                     ✅ merged (team ratings page + ladder rating column)
-├── frontend-polish-2                ← CURRENT: ladder Points/Elo switch, ink focus ring, About sub-pages
+├── frontend-polish-2                ✅ merged (ladder Points/Elo switch, ink focus ring, About sub-pages)
+├── brownlow-votes                   ← CURRENT: Brownlow vote model (spec 1: player data, per-game vote estimates)
 └── ...
 ```
 
@@ -582,11 +623,10 @@ since `TUNED_CONFIG` itself was refitted on 2022–2026.
 ## Future Models (not started)
 
 ### Brownlow Vote Projections
-- Completely separate model from outcome model
-- Fundamentally a player-game ranking problem, not regression
-- Key stats: disposal quality, contested possessions, clearances, inside 50s
-- Note: umpire biases are significant and must be modelled
-- Data source: `fetch_coaches_votes()`, Fryzigg player stats
+- Spec 1 built (`brownlow-votes`; see Current Status and `docs/superpowers/specs/2026-12-12-brownlow-votes-design.md`):
+  per-game 3-2-1 estimates from a Plackett–Luce ranking model, not regression
+- Spec 2 next: rest-of-season projection, count simulation, `/brownlow` page
+- Note: umpire biases are significant (2026 was the first season umpires saw stats)
 
 ### AFL Fantasy / SuperCoach Projections
 - Estimate per-player statistical output per game

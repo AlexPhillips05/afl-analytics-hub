@@ -2,14 +2,18 @@
 # Bring everything up to date after a round of games: fetch results, player stats and the fixture, rebuild the
 # clean tables, re-run Elo, then re-tip the remaining games and re-project the ladder.
 #
-#   ./update_round.sh            # run every step (~3-4 minutes; needs the internet for the R fetches)
+#   ./update_round.sh            # run every step (~12-15 minutes; needs the internet for the R fetches)
 #   ./update_round.sh --dry-run  # list the steps without running them
+#
+# Steps 3-10 leave player_matches empty (load_matches.py cascades it away) until "Load player match stats and votes"
+# succeeds, so a failure there leaves the Brownlow tables empty until it is fixed and re-run.
 #
 # Stops at the first step that fails and says which one. Safe to re-run: every step replaces or upserts its data,
 # and tips that have locked at first bounce are never changed.
 #
 # Not included (run by hand when needed): train_layer2.py (retrain the margin model), seed_backtest.py (rebuild the
-# 2022-2026 backtest), tune_elo.py (re-tune Elo constants).
+# 2022-2026 backtest), tune_elo.py (re-tune Elo constants), train_brownlow.py and seed_brownlow_backtest.py (retrain
+# the Brownlow model and rebuild its backtest; do this once a season, after the count).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,6 +31,10 @@ STEPS=(
   "Load the fixture and link played games|python data_pipeline/load_fixture.py"
   "Re-run Elo history|python data_pipeline/run_elo_history.py"
   "Tip remaining games and project the ladder|python data_pipeline/predict_round.py"
+  "Fetch player stats (AFL API)|Rscript data_pipeline/fetch_player_stats_afl.R"
+  "Fetch coaches votes|Rscript data_pipeline/fetch_coaches_votes.R"
+  "Load player match stats and votes|python data_pipeline/load_player_matches.py"
+  "Estimate Brownlow votes|python data_pipeline/estimate_brownlow.py"
 )
 
 if $DRY_RUN; then
