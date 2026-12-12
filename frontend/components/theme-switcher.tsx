@@ -55,7 +55,7 @@ export function ThemeSwitcher() {
         <label
           key={value}
           title={label}
-          className="relative flex size-8 cursor-pointer sm:size-9 items-center justify-center text-band-muted transition-colors duration-150 hover:text-band-ink has-checked:text-band-ink has-checked:ring-[1.5px] has-checked:ring-band-ink has-checked:ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marker"
+          className="relative flex size-8 cursor-pointer sm:size-9 items-center justify-center text-band-muted transition-colors duration-150 hover:text-band-ink has-checked:text-band-ink has-checked:ring-[1.5px] has-checked:ring-band-ink has-checked:ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-band-ink"
         >
           <input
             type="radio"

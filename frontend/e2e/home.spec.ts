@@ -120,3 +120,83 @@ test("ladder: the menu link opens it", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Ladder", exact: true }))
     .toHaveAttribute("aria-current", "page");
 });
+
+test("the focus colour is ink in both colour modes, never fluoro", async ({ page }) => {
+  await page.goto("/about");
+  const focusColour = () =>
+    page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.color = "var(--focus)";
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    });
+
+  await page.getByRole("radio", { name: "Light" }).check();
+  await expect.poll(focusColour).toBe("rgb(20, 20, 20)");     // ink, #141414
+  await page.getByRole("radio", { name: "Dark" }).check();
+  await expect.poll(focusColour).toBe("rgb(236, 236, 230)");  // ink in dark mode, #ecece6
+});
+
+test("ladder: the Elo switch changes the Rating column, and Ratings remembers it", async ({ page }) => {
+  await page.goto("/ladder");
+  const rating = page.locator("tr[data-club]").first().locator("td").nth(2);   // Pts, %, Rating
+  await expect(rating).toHaveText(/^[+−]\d+\.\d/);
+
+  await page.getByRole("radio", { name: "Elo" }).check();
+
+  await expect(rating).toHaveText(/^1\d{3}(?!\d)/);
+  await page.goto("/ratings");
+  await expect(page.getByRole("radio", { name: "Elo" })).toBeChecked();
+});
+
+test("about: the sub-navigation moves between the About pages", async ({ page }) => {
+  await page.goto("/about");
+  const about = page.getByRole("navigation", { name: "About" });
+  await expect(about.getByRole("link", { name: "The model" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "How the ladder is projected" })).toHaveCount(0);
+
+  await about.getByRole("link", { name: "Ladder" }).click();
+  await expect(page).toHaveURL("/about/ladder");
+  await expect(page.getByRole("heading", { level: 1, name: "About the projected ladder" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "About" }))
+    .toHaveAttribute("aria-current", "page");
+
+  for (const [label, title] of [["Brownlow", "About the Brownlow predictor"], ["Fantasy", "About the fantasy projections"]]) {
+    await about.getByRole("link", { name: label }).click();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(page.getByText("Coming soon", { exact: true })).toBeVisible();
+  }
+});
+
+test("ladder: 'How the ladder is projected' opens its About page", async ({ page }) => {
+  await page.goto("/ladder");
+
+  await page.getByRole("link", { name: "How the ladder is projected" }).click();
+
+  await expect(page).toHaveURL("/about/ladder");
+});
+
+test("header: keyboard focus is a chalk ring, drawn inside the link", async ({ page, isMobile }) => {
+  test.skip(isMobile, "keyboard focus is a desktop concern");
+  await page.goto("/about");
+  const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Fantasy" });
+  await link.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");   // focus by keyboard, so :focus-visible applies
+
+  await expect(link).toBeFocused();
+  await expect(link).toHaveCSS("outline-color", "rgb(242, 242, 238)");   // band-ink, not fluoro
+  await expect(link).toHaveCSS("outline-offset", "-2px");                // inside the nav's scroll box
+});
+
+test("about: the sub-navigation doesn't scroll when its links fit", async ({ page }) => {
+  await page.goto("/about/ladder");
+
+  const overflow = await page.getByRole("navigation", { name: "About" }).evaluate((nav) => ({
+    y: nav.scrollHeight - nav.clientHeight,
+    x: nav.scrollWidth - nav.clientWidth,
+  }));
+  expect(overflow).toEqual({ x: 0, y: 0 });
+});

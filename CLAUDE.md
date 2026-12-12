@@ -16,7 +16,7 @@ This file provides full project context for Claude Code. Read this before making
 5. Live and historical fantasy scores
 6. Potentially more features down the line
 
-### Current Status (updated 2026-12-11)
+### Current Status (updated 2026-12-12)
 - Project scaffold complete. `frontend/` is still the default create-next-app page; `backend/` serves predictions (FastAPI)
 - R exploration script written and tested (`data_pipeline/exploreFitzRoy.R`). It writes `sample_*.csv` files (gitignored)
 - Elo engine: design spec and 6-task implementation plan written (see `docs/superpowers/`)
@@ -68,6 +68,10 @@ This file provides full project context for Claude Code. Read this before making
   (points = `(rating − 1500) × points_per_elo`, the margin model's `elo_diff` slope, stored by `predict_round.py` in
   `rating_scale`). `/api/ratings/seasons`, `/api/ratings/history`; the ladder gains a Rating column
   (`elo_season_ratings` for the latest fixtured season, else the club's last rating of the season)
+- Frontend polish 2 (`frontend-polish-2`): the Ladder's Rating column follows a Points | Elo switch (shared with
+  /ratings via the `rating-scale` localStorage key); the focus ring is ink in both modes (chalk on the band, never
+  fluoro); About split into sub-pages with a sub-nav: `/about` (the model), `/about/ladder`, and coming-soon
+  `/about/brownlow`, `/about/fantasy`
 
 ---
 
@@ -169,7 +173,8 @@ afl-analytics-hub/
 │
 └── frontend/                   # Next.js application (no club logos: codes on club colours)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
-    ├── app/                    # page.tsx (home), about/, ratings/, style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
+    ├── app/                    # page.tsx (home), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/,
+    │                           # fantasy/, style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch ...
     ├── lib/                    # api.ts (typed client), teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts
     ├── __tests__/              # Vitest + React Testing Library
@@ -350,7 +355,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── frontend-ladder                  ✅ merged (projected ladder)
 ├── ladder-calibration               ✅ merged (projected ladder calibration)
 ├── frontend-polish                  ✅ merged (colours, byes, tip markers, logo)
-├── ratings-page                     ← CURRENT: team ratings page + ladder rating column
+├── ratings-page                     ✅ merged (team ratings page + ladder rating column)
+├── frontend-polish-2                ← CURRENT: ladder Points/Elo switch, ink focus ring, About sub-pages
 └── ...
 ```
 
