@@ -106,7 +106,7 @@ export default function AboutPage() {
           </Term>
           <Term term="MAE">
             Mean absolute error: how far the predicted margin was from the real one, in points, on average. Lower is
-            better: an MAE of 26 means the margin was out by about four goals a game.
+            better: an MAE of 26 means the margin was off by about four goals a game.
           </Term>
           <Term term="Bits">
             Rewards confidence that turns out right and punishes confidence that turns out wrong. A 50% tip scores 0;

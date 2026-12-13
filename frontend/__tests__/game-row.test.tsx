@@ -41,7 +41,7 @@ describe("GameRow", () => {
     const row = screen.getByRole("article");
     expect(row).toHaveTextContent("Correct tip: Brisbane Lions, 56% chance.");
     expect(row).toHaveTextContent("BRI won 96–89");
-    expect(row).toHaveTextContent("out by 2 · +0.17 bits");
+    expect(row).toHaveTextContent("Off by 2 pts · +0.17 bits");
   });
 
   test("wrong tip", () => {
@@ -50,7 +50,7 @@ describe("GameRow", () => {
     const row = screen.getByRole("article");
     expect(row).toHaveTextContent("Wrong tip: Sydney Swans, 69% chance.");
     expect(row).toHaveTextContent("FRE won 83–71");
-    expect(row).toHaveTextContent("out by 29 · −0.70 bits");
+    expect(row).toHaveTextContent("Off by 29 pts · −0.70 bits");
   });
 
   test("draw", () => {

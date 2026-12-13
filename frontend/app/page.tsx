@@ -102,14 +102,13 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
                 ) : null}
               </div>
               <p className="max-w-[60ch] text-sm leading-6 text-muted">
-                {tips.games.length} {tips.games.length === 1 ? "game" : "games"} ·{" "}
-                {backtest
-                  ? "the tips the model would have made, without having seen this season"
-                  : "tips update until first bounce, then lock for good"}
+                {tips.games.length} {tips.games.length === 1 ? "game" : "games"}
                 {roundScore ? (
                   <>
-                    {" "}· this round: MAE {(roundScore.mae ?? 0).toFixed(1)} pts,{" "}
-                    {(roundScore.bits_per_game ?? 0).toFixed(3)} bits per game
+                    {" "}· This round: MAE {(roundScore.mae ?? 0).toFixed(1)} pts,{" "}
+                    {/* Total bits as the record bar shows it (bits per game x games), then the rate. */}
+                    {((roundScore.bits_per_game ?? 0) * roundScore.games).toFixed(1)} bits (
+                    {(roundScore.bits_per_game ?? 0).toFixed(3)} per game)
                   </>
                 ) : null}
               </p>
@@ -124,7 +123,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             className="hidden grid-cols-[11.5rem_minmax(0,1fr)_24rem] gap-x-4 pb-2 text-xs font-semibold tracking-wide text-muted uppercase md:grid"
           >
             <span>
-              <span className="text-ink">When</span> · where
+              <span className="text-ink">When</span> · Where
             </span>
             <span className="grid grid-cols-3 px-10">
               <span>Home</span>
@@ -134,7 +133,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             <span className="flex gap-3 pl-2">
               <span className={`${TIP_MARKER_WIDTH} shrink-0`}>Tip</span>
               {/* The detail line is the margin before a game and the result after it. */}
-              <span>{status === "Upcoming" ? "Margin" : status === "Complete" ? "Result" : "Margin · result"}</span>
+              <span>{status === "Upcoming" ? "Margin" : status === "Complete" ? "Result" : "Margin · Result"}</span>
             </span>
           </div>
           {/* The dashed 50% axis runs from the first row's rule down, never through the column labels above. */}

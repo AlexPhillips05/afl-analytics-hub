@@ -13,7 +13,7 @@ const schedule = (n: number) => Array.from({ length: n }, (_, i) => ({ round_num
 test("shows the season's record, labelled as a backtest, with a link to the definitions", () => {
   render(<RecordBar accuracy={BACKTEST_2026} />);
 
-  const bar = screen.getByRole("region", { name: "2026 season · backtest" });
+  const bar = screen.getByRole("region", { name: "2026 season · Backtest" });
   expect(bar).toHaveTextContent("157/218");
   expect(bar).toHaveTextContent("72.0%");
   expect(bar).toHaveTextContent("25.8");
@@ -37,7 +37,7 @@ test("the round strip has a slot for every round of the season, played or not", 
     />,
   );
 
-  expect(screen.getByRole("region", { name: "2027 season · live tips" })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "2027 season · Live tips" })).toBeInTheDocument();
   const strip = screen.getByRole("img", { name: "Tips correct by round: 2 of 24 rounds played; best 100.0%, worst 66.7%" });
   expect(strip.children).toHaveLength(24);
   expect(strip.children[0]).toHaveAttribute("title", "Round 1: 6 of 9");

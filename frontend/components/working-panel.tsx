@@ -69,7 +69,7 @@ export function WorkingPanel({ game }: { game: Game }) {
         </p>
         {game.result ? (
           <p className="text-muted">
-            Result: margin out by <span className="font-semibold text-ink">{game.result.margin_error.toFixed(1)} pts</span>,{" "}
+            Result: margin off by <span className="font-semibold text-ink">{game.result.margin_error.toFixed(1)} pts</span>,{" "}
             <span className="font-semibold text-ink">{signedBits(game.result.bits)} bits</span> for this game.
           </p>
         ) : null}
