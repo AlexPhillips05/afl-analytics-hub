@@ -111,7 +111,7 @@ class RatingTeam(BaseModel):
 
 class RatingHistory(BaseModel):
     season: int
-    as_of: date                   # date of the last game included
+    as_of: date | None            # date of the last game included; None before the season's first game
     points_per_elo: float | None  # points of predicted margin per Elo point; None until predict_round.py stores it
     slots: list[RatingSlot]
     teams: list[RatingTeam]       # highest latest rating first
@@ -209,3 +209,64 @@ class BrownlowHistory(BaseModel):
     season: int
     source: Source
     players: list[BrownlowRace]
+
+
+class BrownlowTrendPoint(BaseModel):
+    round: int
+    p_win: float | None
+
+
+class BrownlowCell(BaseModel):
+    round: int
+    status: Literal["played", "dnp", "bye", "awaiting", "projected"]
+    expected_votes: float | None  # played: the round's estimate(s); projected: his share of the remaining votes
+    actual_votes: int | None      # played cells once counted
+    fixture_id: str | None        # played and awaiting cells
+
+
+class BrownlowSheetPlayer(BrownlowPlayer):
+    win_trend: list[BrownlowTrendPoint]
+    cells: list[BrownlowCell]
+
+
+class BrownlowSheet(BaseModel):
+    season: int
+    round: int
+    source: Source
+    simulations: int
+    generated_at: datetime
+    counted: bool
+    winners: list[str]    # the counted season's Medal winner(s) (ties give several); empty until counted
+    rounds: list[int]
+    players: list[BrownlowSheetPlayer]
+
+
+class BrownlowGamePlayer(BaseModel):
+    player_id: str
+    name: str
+    team: str
+    p3: float
+    p2: float
+    p1: float
+    expected_votes: float
+    actual_votes: int | None      # once counted
+    outside_top: bool = False     # polled but not among the game's top players by expected votes
+
+
+class BrownlowGame(BaseModel):
+    fixture_id: str
+    start_time: datetime
+    home_team: str
+    away_team: str
+    home_score: int | None
+    away_score: int | None
+    home_win_prob: float | None  # the stored tip's (the estimates' source, else the other source); null if none
+    players: list[BrownlowGamePlayer]
+
+
+class BrownlowGames(BaseModel):
+    season: int
+    round: int
+    source: Source
+    counted: bool
+    games: list[BrownlowGame]

@@ -2,7 +2,7 @@ import psycopg2
 
 
 def test_rating_seasons_newest_first(client):
-    assert client.get("/api/ratings/seasons").json() == [2027, 2026]
+    assert client.get("/api/ratings/seasons").json() == [2028, 2027, 2026]
 
 
 def test_history_defaults_to_the_latest_season_with_ratings(client):
@@ -42,6 +42,15 @@ def test_points_per_elo_is_null_before_the_pipeline_stores_it(client, test_url):
 
     assert client.get("/api/ratings/history").json()["points_per_elo"] is None
     assert client.get("/api/ladder").json()["points_per_elo"] is None
+
+
+def test_preseason_history_is_the_carried_over_ratings(client):
+    body = client.get("/api/ratings/history", params={"season": 2028}).json()
+
+    assert (body["season"], body["as_of"]) == (2028, None)
+    assert body["slots"] == [{"key": "start", "label": "Start"}]
+    assert [(t["team"], t["rating"]) for t in body["teams"]] == [("Sydney", 1546.4), ("Geelong", 1492.0)]
+    assert body["teams"][0]["points"] == [{"slot": "start", "rating": 1546.4, "change": 0.0, "bye": False, "game": None}]
 
 
 def test_empty_database(empty_client):

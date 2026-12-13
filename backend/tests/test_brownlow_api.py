@@ -31,6 +31,7 @@ def brownlow_client(client, test_url):
 
 def test_seasons_prefer_live_rows(brownlow_client):
     assert brownlow_client.get("/api/brownlow/seasons").json() == [
+        {"season": 2028, "source": "live", "rounds": []},
         {"season": 2027, "source": "live", "rounds": [1]},
         {"season": 2026, "source": "backtest", "rounds": [1, 2]}]
 
@@ -81,3 +82,8 @@ def test_history_lists_a_player_once_under_his_latest_club(brownlow_client, test
     heeney = [p for p in body["players"] if p["name"] == "Isaac Heeney"]
     assert len(heeney) == 1 and heeney[0]["team"] == "Sydney"
     assert [pt["round"] for pt in heeney[0]["points"]] == [0, 1, 2]
+
+
+def test_preseason_has_no_sheet(brownlow_client):
+    assert brownlow_client.get("/api/brownlow/sheet", params={"season": 2028}).status_code == 404
+    assert brownlow_client.get("/api/brownlow", params={"season": 2028}).status_code == 404
