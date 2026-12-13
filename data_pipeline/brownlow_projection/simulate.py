@@ -10,7 +10,7 @@ import pandas as pd
 VOTES = np.array([3, 2, 1])
 LOW_Q, HIGH_Q = 10, 90
 BATCH = 250             # simulations per vectorised batch (memory ~ BATCH x games x slots)
-TOP_N = 30              # stored rows: contenders (p_win > 0) plus this many by expected total
+TOP_N = 50              # stored rows: contenders (p_win > 0) plus this many by expected total (the page shows 50)
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,7 @@ class GameSlots:
 
 
 def _pad(games: list[GameSlots]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(games, slots) player index (-1 for padding), score (-inf) and chance of playing (0)."""
     width = max(3, max(len(g.players) for g in games))
     idx = np.full((len(games), width), -1)
     scores = np.full((len(games), width), -np.inf)
@@ -50,7 +51,9 @@ def draw_votes(scores: np.ndarray, chances: np.ndarray, rng: np.random.Generator
 def simulate_totals(games: list[GameSlots], n_players: int, sims: int, rng: np.random.Generator,
                     batch: int = BATCH, sigma: float = 0.0) -> np.ndarray:
     """(sims, n_players) simulated season totals over `games`. With sigma > 0 each player gets one random strength
-    offset (normal, SD sigma, in score units) per simulated season, shared by all of his games."""
+    offset (normal, SD sigma, in score units) per simulated season, shared by all of his games. A game with stored
+    estimates comes with its scores pre-adjusted (debias.py) so that under the offset each player's expected votes
+    still equal his estimate."""
     totals = np.zeros((sims, n_players))
     if not games:
         return totals

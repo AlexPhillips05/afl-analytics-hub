@@ -107,3 +107,31 @@ def test_last_seasons_form_carries_into_the_projection_through_the_prior():
     data = SeasonData(2027, apps, flat, [("f2", "A", "B")], prev_apps, prev_est)
     table = project(data, Settings(5.0, 6.0, -1.0), set(), 4_000, seed=7).set_index("player_id")
     assert table.loc["b3", "expected_total"] > table.loc["b2", "expected_total"]
+
+
+def test_with_no_games_left_expected_total_equals_votes_so_far():
+    # Played games are nudged too, but their scores are debiased (debias.py) so each player keeps his estimate.
+    from brownlow.plackett_luce import vote_probabilities
+    probs = vote_probabilities(np.array([3.0, 1.5, 0.5, 0.0, -0.5, -1.0]), np.array([0]))   # a consistent PL game
+    est = pd.DataFrame({"match_id": "m1", "player_id": A + B, "p3": probs[:, 0],
+                        "expected_votes": probs @ np.array([3.0, 2.0, 1.0])})
+    apps = _apps([("m1", 1, 1, {"A": A, "B": B})])
+    nudged = Settings(half_life=5.0, shrink=3.0, no_history=-1.0, sigma=1.5)
+    table = project(_season(apps, est), nudged, set(), 20_000, seed=6)
+    assert table["expected_total"].to_numpy() == pytest.approx(table["votes_so_far"].to_numpy(), abs=0.05)
+
+
+def test_a_played_games_debiasing_is_solved_once_across_projections(monkeypatch):
+    # Performance guard: replays project the same played games round after round; the solve is cached per game.
+    from brownlow_projection import debias
+    calls = []
+    real = debias.debias_scores
+    monkeypatch.setattr(debias, "_CACHE", {})
+    monkeypatch.setattr(debias, "debias_scores", lambda *a, **k: calls.append(1) or real(*a, **k))
+    apps = _apps([("m1", 1, 1, {"A": A, "B": B}), ("m2", 2, 8, {"A": A, "B": B})])
+    est = pd.concat([_estimates("m1", A + B, EXPECTED), _estimates("m2", A + B, EXPECTED)], ignore_index=True)
+    nudged = Settings(half_life=5.0, shrink=3.0, no_history=-1.0, sigma=1.0)
+    project(_season(apps, est), nudged, set(), 100, seed=7)
+    project(as_of_round(_season(apps, est), 1), nudged, set(), 100, seed=7)
+    project(_season(apps, est), nudged, set(), 100, seed=8)
+    assert len(calls) == 2

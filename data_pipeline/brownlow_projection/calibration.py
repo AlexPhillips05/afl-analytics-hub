@@ -19,11 +19,14 @@ HALF_LIFE = 12.0
 SHRINK = 6.0
 NO_HISTORY = -1.8097
 
-# One random strength offset per player per simulated season, shared by all his games (log p3 units): umpires rate
-# some players above or below the model all year. Added after replay look 1 failed the gate (overconfident).
-# replay_brownlow.py --fit-sigma (2026-12-12, same fit seasons, half-life 12 / shrink 6 held): sigma 0 / 0.25 / 0.5 /
-# 0.75 / 1.0 / 1.5 -> top-3 log loss 0.01567 / 0.01474 / 0.01353 / 0.01323 / 0.01344 / 0.01463; winner log loss
-# 1.624 / 1.454 / 1.274 / 1.268 / 1.383 / 1.717. Both best at 0.75.
+# One random strength offset per player per simulated season, shared by all his games (log p3 units): umpires rate some
+# players above or below the model all year. Added after replay look 1 failed the gate (overconfident); fitted at 0.75
+# (look 2 passed), but an offset isn't mean-preserving, so a leader's expected total could fall below his votes so far.
+# Look 3 (2026-12-13) skipped played games instead: mean fixed, but late-season ranges too narrow (69% inside after
+# R17). Now (look 4) every game takes the offset and played games' scores are pre-adjusted (debias.py) so each player's
+# mean votes are kept. Refit (replay_brownlow.py --fit-sigma, same fit seasons, half-life 12 / shrink 6 held):
+# sigma 0 / 0.25 / 0.5 / 0.75 / 1.0 / 1.5 -> top-3 log loss 0.01567 / 0.01477 / 0.01354 / 0.01318 / 0.01323 / 0.01399;
+# winner log loss 1.624 / 1.455 / 1.267 / 1.243 / 1.312 / 1.523. Both best at 0.75.
 SIGMA = 0.75
 
 SETTINGS = Settings(HALF_LIFE, SHRINK, NO_HISTORY, SIGMA)
