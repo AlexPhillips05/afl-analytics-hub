@@ -245,3 +245,33 @@
     animation: none;
   }
 }
+
+/* Brownlow count sheet: on a round change the vote cells fill left to right, one column after another (18ms apart,
+   520ms each: the pace of the seams and ladder strips), so the season's votes draw up to the AFTER rule. The sheet remounts (keyed by season and round) to replay it. */
+@keyframes vote-fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+.vote-fill {
+  animation: vote-fill 520ms var(--ease-out-quart) both;
+  animation-delay: calc(var(--col, 0) * 18ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vote-fill {
+    animation: none;
+  }
+}
+
+/* Projected rounds: a hairline hatch across the cell, and inside it a block washed in fluoro at the played cells' steps
+   (--wash, never solid) under a hatch in ink, so the per-game rate reads but stays behind the played cells. */
+@utility hatch {
+  background-image: repeating-linear-gradient(135deg, var(--rule) 0 1.5px, transparent 1.5px 5px);
+}
+@utility hatch-wash {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ink) 28%, transparent) 0 1.5px,
+    transparent 1.5px 5px
+  );
+}

@@ -71,7 +71,7 @@ This file provides full project context for Claude Code. Read this before making
 - Frontend polish 2 (`frontend-polish-2`): the Ladder's Rating column follows a Points | Elo switch (shared with
   /ratings via the `rating-scale` localStorage key); the focus ring is ink in both modes (chalk on the band, never
   fluoro); About split into sub-pages with a sub-nav: `/about` (the model), `/about/ladder`, and coming-soon
-  `/about/brownlow`, `/about/fantasy`
+  `/about/fantasy` (`/about/brownlow` since built, below)
 - Brownlow votes (`brownlow-votes`): AFL API player stats (2012+) and coaches votes linked to the AFL Tables Brownlow
   votes (`player_matches`: 138,833 rows, 1,917 players; all 2,960 home-and-away games 2012–2026 linked); Plackett–Luce
   model of each game's 3-2-1 (ordinal logit baseline) with game-relative stats, coaches votes and team result (42
@@ -84,7 +84,7 @@ This file provides full project context for Claude Code. Read this before making
     3/4/2/8/1 (Cripps, Neale, Cripps, Rowell, Daicos). 2026 (first season umpires saw stats) the most predictable
   - `seed_brownlow_backtest.py` wrote 47,201 backtest estimates; locked live estimates (`brownlow_estimates`) by
     `estimate_brownlow.py` (off-season: "no live estimates until next season's games")
-  - Spec 2 split: 2a (projection, below) built; 2b `frontend-brownlow` (the `/brownlow` page) next
+  - Spec 2 split: 2a (projection, below) and 2b (`frontend-brownlow`, the `/brownlow` page, below) built
 - Brownlow projection (`brownlow-projection`): rest-of-season count simulation, replay backtest, API
   - Temperature: `train_brownlow.py` fits T on 2015–2021 out-of-fold scores; T = 0.990 (CV log-prob −4.5499 -> −4.5497,
     holdout −5.1452 -> −5.1515): no real change; the CV/holdout gap is the seasons, not overconfidence.
@@ -97,6 +97,9 @@ This file provides full project context for Claude Code. Read this before making
   - Replay 2022–2026 (`PROJECTION_HOLDOUT_LOOKS = 2`): look 1 (no offset) failed the gate (winner log loss 4.56 vs
     naive 4.30; overconfident). Look 2: winner log loss 2.88 vs naive 4.30; top-3 log loss 0.0126 vs 0.0211; top-3 calls
     80–100% came true 92% (pred 90%); 85% of actual totals inside the 10–90% range. Gate PASS; 4,781 backtest rows
+  - Look 4 (2026-12-13, kept): the offset now keeps each player's mean on played games (played games' scores pre-adjusted,
+    `brownlow_projection/debias.py`), so expected never sits below votes so far (within ~0.2, random). Sigma 0.75.
+    Winner log loss 2.91, top-3 0.01251, 84% of totals in range (84% after R17). `PROJECTION_HOLDOUT_LOOKS = 4`; 4,585 rows
   - Actual winner's chance after round 10: 2026 Daicos ~44–63% mid-season, 91–94% late; 2024 rose to 20–28% from R18;
     2022/2025 winners never above 13% (the vote model never rated them). Early-season top-30 totals over-projected ~5
     votes (regression to the mean). Fixture difficulty corr +0.06: no Elo tilt needed
@@ -104,6 +107,26 @@ This file provides full project context for Claude Code. Read this before making
     2022 Cripps' ban was overturned
   - `brownlow_projections` table (migration `20261212072137_brownlow_projections`); API `/api/brownlow/seasons`,
     `/api/brownlow?season=&round=` (leaderboard; `actual_votes` once counted), `/api/brownlow/history?season=`
+- Brownlow page (`frontend-brownlow`, spec 2b): `/brownlow` is "the count sheet" (Impeccable direction chosen 2026-12-12
+  from three dealt structures; brief `frontend/.impeccable/surfaces/app-brownlow-page-tsx.md`). Spec
+  `docs/superpowers/specs/2026-12-12-frontend-brownlow-design.md`; plan `docs/superpowers/plans/2026-12-12-frontend-brownlow.md`
+  - Players x rounds grid (top 20): fluoro vote cells by expected votes (solid at 2.5+), counted votes as ink pips,
+    byes/DNP marks, a heavy "AFTER R{n}" rule with hatched projected rounds (per-game rate printed in the first), summary
+    columns (votes so far, expected with 10–90% range bar, win % with the leader's fluoro chip, Diff (actual − expected),
+    top 3 %, actual). Round buttons (a Round select on phones) replay any season round by round
+    (`?season=&round=&games=`). Tapping a played cell opens that game in "Round N games" below: club fields sized by the
+    stored tip with the seam, top 5 with 3-vote chance, expected and actual votes. Phones: grid scrolls sideways, name
+    pinned, expected + win straight after the name
+  - New read-only API routes (shaping in `backend/app/brownlow.py`): `/api/brownlow/sheet?season=&round=&limit=20`
+    (cells per player per round: played/dnp/bye/awaiting/projected, `win_trend`), `/api/brownlow/games?season=&round=&per_game=5`
+    (each game's top players with p3/p2/p1, expected and actual votes, `home_win_prob` of the stored tip)
+  - Frontend: `app/brownlow/{page,loading}.tsx`, `components/{count-sheet,brownlow-round-picker,range-bar,win-sparkline,
+    brownlow-games}.tsx`, `lib/brownlow.ts`; `TeamFields` gained an opt-in `wideNames` prop (club name from 11.5rem,
+    default 8.5rem; names dropped, never truncated); `e2e/brownlow.spec.ts`. `/about/brownlow` is the method + evidence
+    (vote model; projection with form, chance of playing, per-player nudge, ineligibility; 2022–2026 replay vs naive)
+  - Checks: backend 51 tests; Vitest 193; lint/typecheck clean; Playwright 59 (desktop + phone). Impeccable finish review:
+    fix (7 material) -> fixes -> 2 regressions fixed -> ship. `npm run test:e2e` refuses to start while `./dev.sh`'s
+    `next dev` runs in `frontend/` (stop it first, or reuse the server)
 
 ---
 
@@ -209,7 +232,7 @@ afl-analytics-hub/
 │   ├── brownlow/               # Brownlow vote model: names/load (linking), features, scaling/plackett_luce/ordinal,
 │   │                           # evaluate/training/artifact, estimates
 │   ├── brownlow_projection/    # count projection: form.py, simulate.py, season.py, eligibility.py (INELIGIBLE),
-│   │                           # calibration.py (SETTINGS), replay.py, run.py
+│   │                           # calibration.py (SETTINGS), debias.py, replay.py, run.py
 │   ├── predictions/            # prediction rows from Elo + margin model (build.py); rating_scale.py (points per Elo)
 │   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), runner (run.py),
 │   │                           # strength-offset calibration (calibration.py, backtest.py, fitting.py)
@@ -220,8 +243,8 @@ afl-analytics-hub/
 │
 └── frontend/                   # Next.js application (no club logos: codes on club colours)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
-    ├── app/                    # page.tsx (home), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/,
-    │                           # fantasy/, style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
+    ├── app/                    # page.tsx (home), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
+    │                           # fantasy/ (coming soon), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch ...
     ├── lib/                    # api.ts (typed client), teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts
     ├── __tests__/              # Vitest + React Testing Library
@@ -391,6 +414,11 @@ published round's page, so a round repeating the previous round's games is dropp
 (team pair either way round, Opening Round postponements, duplicate names, source corrections) live in
 `brownlow/names.py`.
 
+Source and timing: fitzRoy scrapes the AFL Coaches Association leaderboard (aflcoaches.com.au) live on each run, so
+there is no lag beyond the AFLCA's own posting. The developer believes a round's votes are usually posted on the Monday
+evening after it (unconfirmed). Live Brownlow estimates and the projection need them, so run `./update_round.sh` after
+that (a run before it leaves the round's games "awaiting" and the /brownlow page on the previous round).
+
 ### FootyWire Note
 All FootyWire-based fitzRoy functions are **non-functional** due to Cloudflare blocking. These include:
 - `fetch_fantasy_scores()`
@@ -428,7 +456,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── ratings-page                     ✅ merged (team ratings page + ladder rating column)
 ├── frontend-polish-2                ✅ merged (ladder Points/Elo switch, ink focus ring, About sub-pages)
 ├── brownlow-votes                   ✅ merged (Brownlow vote model: player data, per-game vote estimates)
-├── brownlow-projection              ← CURRENT: Brownlow projection (spec 2a: count simulation, replay, API)
+├── brownlow-projection              ✅ merged (Brownlow projection: count simulation, replay, API)
+├── frontend-brownlow                ← CURRENT: /brownlow count sheet, /about/brownlow, sheet and games API routes
 └── ...
 ```
 
@@ -657,7 +686,8 @@ since `TUNED_CONFIG` itself was refitted on 2022–2026.
 - Spec 1 built (`brownlow-votes`; see Current Status and `docs/superpowers/specs/2026-12-12-brownlow-votes-design.md`):
   per-game 3-2-1 estimates from a Plackett–Luce ranking model, not regression
 - Spec 2a built (`brownlow-projection`: rest-of-season projection, count simulation, replay, API)
-- Spec 2b next: `frontend-brownlow` (the `/brownlow` page, designed with Impeccable)
+- Spec 2b built (`frontend-brownlow`: the `/brownlow` count sheet, `/about/brownlow`, sheet and games API routes)
+- Next ideas (not started): live count-night mode, a full race chart
 - Note: umpire biases are significant (2026 was the first season umpires saw stats)
 
 ### AFL Fantasy / SuperCoach Projections

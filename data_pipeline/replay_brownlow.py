@@ -45,7 +45,8 @@ FIT_SEASONS = tuple(s for s in range(FIT_FIRST, FIT_LAST + 1) if s not in (2016,
 # Times the 2022-2026 projection replay has been looked at. Re-running it after a retrain only refreshes the stored
 # rows; raise this only when a replay result changes a decision.
 # 1: first replay failed the gate (overconfident); 2: with the per-player offset (2026-12-12)
-PROJECTION_HOLDOUT_LOOKS = 2
+# 3: the offset skipped estimated games (2026-12-13); 4: offset on every game, played games debiased (2026-12-13)
+PROJECTION_HOLDOUT_LOOKS = 4
 
 
 def walk_forward_estimates(features: pd.DataFrame, model: BrownlowModel, season: int) -> pd.DataFrame:

@@ -7,7 +7,7 @@ test("home shows the current round's tips", async ({ page }) => {
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Opening Round|Round \d+|.*Finals?) · \d{4}/);
   await expect(page.getByRole("article").first()).toBeVisible();
-  await expect(page.getByRole("region", { name: /season · (backtest|live tips)/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: /season · (Backtest|Live tips)/ })).toBeVisible();
 });
 
 test("2027 Round 1: nine games, opening with Sydney v Geelong", async ({ page }) => {
@@ -68,7 +68,6 @@ test("colour mode: forcing dark survives a reload", async ({ page }) => {
 });
 
 for (const [label, path, title] of [
-  ["Brownlow", "/brownlow", "Brownlow predictor"],
   ["Fantasy", "/fantasy", "Fantasy scores"],
 ]) {
   test(`${label} is in the menu and shows a coming soon page`, async ({ page }) => {
@@ -163,7 +162,10 @@ test("about: the sub-navigation moves between the About pages", async ({ page })
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "About" }))
     .toHaveAttribute("aria-current", "page");
 
-  for (const [label, title] of [["Brownlow", "About the Brownlow predictor"], ["Fantasy", "About the fantasy projections"]]) {
+  await about.getByRole("link", { name: "Brownlow" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "About the Brownlow predictor" })).toBeVisible();
+
+  for (const [label, title] of [["Fantasy", "About the fantasy projections"]]) {
     await about.getByRole("link", { name: label }).click();
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByText("Coming soon", { exact: true })).toBeVisible();

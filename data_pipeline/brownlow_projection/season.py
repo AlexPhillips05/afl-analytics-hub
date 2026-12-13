@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 import pandas as pd
 
+from brownlow_projection.debias import debiased_game_scores
 from brownlow_projection.form import P3_FLOOR, form_scores, play_chances, season_form
 from brownlow_projection.simulate import GameSlots, simulate_totals, summarise
 from db.brownlow_projections import TABLE_COLUMNS
@@ -66,14 +67,18 @@ def _player_teams(appearances: pd.DataFrame, candidates: pd.DataFrame) -> pd.Ser
     return pd.concat([current, rest[~rest.index.isin(current.index)]])
 
 
-def _estimated_games(estimates: pd.DataFrame, index: dict[str, int]) -> list[GameSlots]:
+def _estimated_games(estimates: pd.DataFrame, index: dict[str, int], sigma: float = 0.0) -> list[GameSlots]:
+    """Played games from their estimates: log p3 scores, debiased for the season offset when sigma > 0 so each
+    player's expected votes under the offset stay at his estimate's."""
     games = []
     for match_id, g in estimates.groupby("match_id", sort=True):
         total = float(g["expected_votes"].sum())
         if abs(total - 6.0) > VOTE_SUM_TOL:
             raise ValueError(f"Game {match_id}: expected votes sum to {total:.3f}, not 6")
-        games.append(GameSlots(np.array([index[p] for p in g["player_id"]]),
-                               np.log(np.maximum(g["p3"].to_numpy(dtype=float), P3_FLOOR)), np.ones(len(g))))
+        scores = np.log(np.maximum(g["p3"].to_numpy(dtype=float), P3_FLOOR))
+        if sigma > 0:
+            scores = debiased_game_scores(match_id, g["player_id"].tolist(), scores, sigma)
+        games.append(GameSlots(np.array([index[p] for p in g["player_id"]]), scores, np.ones(len(g))))
     return games
 
 
@@ -108,7 +113,7 @@ def project(data: SeasonData, settings: Settings, ineligible: set[str], sims: in
     current = season_form(data.appearances, data.estimates, settings.half_life)
     prior = season_form(data.prev_appearances, data.prev_estimates, settings.half_life)["avg"]
     form = form_scores(players, current, prior, settings.shrink, settings.no_history)
-    games = (_estimated_games(data.estimates, index) + _line_up_games(data, form, index)
+    games = (_estimated_games(data.estimates, index, settings.sigma) + _line_up_games(data, form, index)
              + _unplayed_games(data.unplayed, candidates, form, index))
     totals = simulate_totals(games, len(players), sims, np.random.default_rng(seed),
                              sigma=settings.sigma)

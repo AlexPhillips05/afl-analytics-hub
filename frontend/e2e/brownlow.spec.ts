@@ -1,0 +1,72 @@
+import { expect, test } from "@playwright/test";
+
+// Needs the API running with the real database (2026 Brownlow backtest counted; Nick Daicos has a played cell in round 16).
+
+const daicosRow = (page: import("@playwright/test").Page) =>
+  page.locator("tbody tr", { hasText: "Nick Daicos" }).first();
+
+test("the count sheet opens with a backtest season and Nick Daicos", async ({ page }) => {
+  await page.goto("/brownlow?season=2026");
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Brownlow · 2026");
+  await expect(page.getByText("BACKTEST", { exact: true })).toBeVisible();
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(daicosRow(page)).toBeVisible();
+});
+
+test("choosing a round updates the URL and the AFTER label", async ({ page, isMobile }) => {
+  await page.goto("/brownlow?season=2026");
+
+  if (isMobile) {
+    await page.getByRole("combobox", { name: "After round" }).selectOption({ label: "Round 10" });
+  } else {
+    await page.getByRole("link", { name: "After round 10" }).click();
+  }
+
+  await expect(page).toHaveURL(/season=2026&round=10/);
+  await expect(page.getByText("After R10", { exact: true })).toBeAttached();
+});
+
+test("a played cell opens that game in the games list", async ({ page }) => {
+  await page.goto("/brownlow?season=2026");
+
+  await daicosRow(page).locator('td[data-round="16"] a').click();
+
+  await expect(page).toHaveURL(/#game-CD_M20260141603$/);
+  await expect(page.locator("#game-CD_M20260141603")).toBeInViewport();
+});
+
+test("the leader's win chance is in the first viewport, phones included", async ({ page }) => {
+  await page.goto("/brownlow?season=2026&round=16");
+
+  const chip = page.locator("[data-leader]").filter({ visible: true });
+  await expect(chip).toBeInViewport({ ratio: 1 });
+});
+
+test("the games list shows each game's tip as sized fields", async ({ page }) => {
+  await page.goto("/brownlow?season=2026&round=16");
+
+  const game = page.locator("#game-CD_M20260141603");
+  await expect(game.getByRole("img", { name: /%, .*%$/ })).toBeVisible();
+});
+
+test("about: the Brownlow page explains the model", async ({ page }) => {
+  await page.goto("/about/brownlow");
+
+  await expect(page.getByRole("heading", { level: 1, name: "About the Brownlow predictor" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How each game's votes are estimated" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How the rest of the season is projected" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How it was tested" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to the Brownlow count" }).click();
+  await expect(page).toHaveURL(/\/brownlow$/);
+});
+
+test("clicking the Win heading sorts the sheet and keeps it in the URL", async ({ page }) => {
+  await page.goto("/brownlow?season=2026");
+
+  const win = page.getByRole("link", { name: "Sort by win" }).filter({ visible: true });
+  await win.click();
+
+  await expect(page).toHaveURL(/sort=win&dir=desc/);
+  await expect(page.getByRole("link", { name: "Sort by win, largest first" }).filter({ visible: true })).toBeVisible();
+});

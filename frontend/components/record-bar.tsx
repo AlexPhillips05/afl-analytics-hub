@@ -66,7 +66,7 @@ function RoundStrip({ scored, schedule }: { scored: Accuracy["rounds"]; schedule
  */
 export function RecordBar({ accuracy, schedule = [] }: { accuracy: Accuracy; schedule?: RoundInfo[] }) {
   const { season, source, games, tips_correct, tip_accuracy, bits_per_game, mae, rounds } = accuracy;
-  const label = `${season} season · ${source === "backtest" ? "backtest" : "live tips"}`;
+  const label = `${season} season · ${source === "backtest" ? "Backtest" : "Live tips"}`;
   return (
     <section aria-labelledby="record-heading" className="on-band bg-band text-band-ink">
       <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center gap-x-8 gap-y-3 border-t border-band-rule px-4 py-3 sm:px-8 lg:px-12">

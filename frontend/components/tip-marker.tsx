@@ -73,7 +73,7 @@ export function TipDetail({ game }: { game: Game }) {
       <div className="flex min-w-0 flex-col text-[0.8125rem] leading-5 whitespace-nowrap">
         <span className="font-semibold">{score}</span>
         <span className="text-muted">
-          out by {Math.round(result.margin_error)} · {signedBits(result.bits)} bits
+          Off by {Math.round(result.margin_error)} pts · {signedBits(result.bits)} bits
         </span>
       </div>
     );

@@ -230,6 +230,26 @@ components:
     textColor: "{colors.ink}"
     typography: "{typography.body}"
     padding: "16px 24px"
+  vote-cell:
+    backgroundColor: "{colors.marker}"
+    textColor: "{colors.marker-ink}"
+    rounded: "{rounded.none}"
+    width: "22px"
+    height: "24px"
+  round-button:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    width: "27px"
+    height: "24px"
+  round-button-active:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.ground}"
+  leader-chip:
+    backgroundColor: "{colors.marker}"
+    textColor: "{colors.marker-ink}"
+    rounded: "{rounded.none}"
+    width: "48px"
 ---
 
 # Design System: Behind the Posts
@@ -274,13 +294,13 @@ A neutral scoresheet palette (chalk, ink, graphite rules) with one fluoro voice,
 Club colours are data, not tokens: each club's primary colour lives in `lib/teams.ts` (an unknown club falls back to a neutral grey). Text on a club colour is chosen by contrast (`readableTextOn`: white or near-black, whichever reads better). Each club also has a **clash colour** (its second colour). Like the AFL's clash guernseys, when two clubs' primaries are within CIE76 Delta E 30 of each other (navy v navy, red v red, blue v blue), the away club's field wears its clash colour; the home club always keeps its primary (`fieldColours` in `lib/teams.ts`; a test checks every possible pairing ends up at least Delta E 30 apart, and every clash colour passes AA with its text). Pale fields (the white clash colours) get a 1px ink edge in light mode so they hold against chalk (Richmond's yellow and the gold clash colours hold on their own and take none); in dark mode they take the same faint edge as every club. A club's code is always visible: inside its field when the field is at least 4rem wide, otherwise in ink in the lane just outside the bar, so colour is never the only carrier of who is who.
 
 ### Named Rules
-**The Model's Voice Rule.** Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the finish strip, the seam, the Working result, and the ratings chart's hovered reading. The only other uses are the logo's ball (the site's brand is the model, so its mark wears the model's colour; `ball`) and text selection (a system affordance). Never use it for links, buttons, headings or decoration.
+**The Model's Voice Rule.** Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the finish strip, the seam, the Working result, the ratings chart's hovered reading, and on the Brownlow page the count sheet's vote cells (stepped by expected votes; solid with the ink edge at 2.5+), the projected washes, the range bar's expected mark, the leader's win chip, and each game's 3-vote call. Counted (actual) votes are never fluoro: they are ink pips on the sheet and ink numerals in the games list. The only other uses are the logo's ball (the site's brand is the model, so its mark wears the model's colour; `ball`) and text selection (a system affordance). Never use it for links, buttons, headings or decoration.
 
-**The Fluoro Edge Rule.** Solid fluoro blocks (tip markers, the round score chip, the Working result) carry a 1px inset `marker-ink` edge (`marker-edge`), so fluoro reads as a stamped block, not a glow. On the dark ground that edge all but vanishes, which is intended: a near-white edge there read as a halo. Every finish-strip fill takes a finer 0.5px hairline edge in light mode only (`marker-edge-bar`). The record's round strip takes no edge (it would thin its 5px bars), and the seam keeps its own 1.5px `marker-ink` outline in both modes.
+**The Fluoro Edge Rule.** Solid fluoro blocks (tip markers, the round score chip, the Working result, a 2.5+ vote cell, the range bar's expected mark, the Brownlow leader's win chip and a game's 3-vote call) carry a 1px inset `marker-ink` edge (`marker-edge`), so fluoro reads as a stamped block, not a glow. On the dark ground that edge all but vanishes, which is intended: a near-white edge there read as a halo. Every finish-strip fill takes a finer 0.5px hairline edge in light mode only (`marker-edge-bar`). The record's round strip takes no edge (it would thin its 5px bars), while the vote cells' lighter steps and the projected washes take a 1px ink edge in light mode only (`--marker-edge-bar`), so a faint 15% tint still reads as a box against chalk, and the seam keeps its own 1.5px `marker-ink` outline in both modes.
 
 **The Hollow Miss Rule.** A wrong tip loses its fluoro: the marker becomes hollow (1.5px ink outline), its text is struck through and it gains a cross. A tip that came in keeps its fluoro and gains a tick; a draw gains an equals sign. Outcomes are never red or green; club colours own those hues.
 
-**The Club Colour Is Material Rule.** Club colours appear only as fields: the team fields, the club swatches, and the 3px club-coloured rule atop each side of the Working panel (which uses the same, possibly clash, colour as the row; a pale colour falls back to an ink rule). Never use a club colour as text on chalk, and never put text on one without `readableTextOn`.
+**The Club Colour Is Material Rule.** Club colours appear only as fields: the team fields, the club swatches (including the Brownlow player rows' 14px square and the games list's 36x20px code chips), and the 3px club-coloured rule atop each side of the Working panel (which uses the same, possibly clash, colour as the row; a pale colour falls back to an ink rule). Never use a club colour as text on chalk, and never put text on one without `readableTextOn`.
 
 ## Typography
 
@@ -314,7 +334,9 @@ A single 1440px column (`max-width`) with gutters of 16px on phones, 32px from 6
 
 The home page is a ruled table of games. From 768px each game is one row on a three-column grid: when and where (184px), the club fields (flexible), and the tip with its Working toggle (384px: the tip 288px, 16px, the toggle 80px), with 16px between columns and roughly 60px per row, so a nine-game round fits a 1440x900 viewport. Column labels sit above the first rule: "When" in ink (matching the bold date) and "where" in graphite; "Tip" over the markers and, beside it, "Margin" (upcoming round), "Result" (completed) or "Margin · result" (in progress) over the detail line. The dashed 50% axis runs behind every row at the centre of the fields column, so all seams share it. On phones each game stacks: when and where on one line with the Working toggle at its right, then the fields at full width (48px tall), then the tip and its detail line, inset 40px so the marker lines up with the bar's left edge (the fields' lane).
 
-The bar reserves a 40px lane on each side (always, so the 50% axis stays centred). Each field is a size container: the club code shows inside from 64px wide and the short name from 136px; a field narrower than 64px puts its code in the lane beside the bar instead, in condensed ink at 20px. Names drop out gracefully on narrow screens and lopsided games; codes never do.
+The bar reserves a 40px lane on each side (always, so the 50% axis stays centred). Each field is a size container: the club code shows inside from 64px wide and the short name from 136px (184px with `wideNames`, for fields in narrow columns such as the Brownlow games); a field narrower than 64px puts its code in the lane beside the bar instead, in condensed ink at 20px. A name is dropped whole, never truncated, and a short name that repeats the code ("GWS") is not shown twice. Names drop out gracefully on narrow screens and lopsided games; codes never do.
+
+The Brownlow page is a count sheet, then its key, then the chosen round's games. The sheet is a wide ruled table that scrolls sideways (bleeding to the screen edge on phones) with the player column pinned: one 26px column per home-and-away round, 44px rows, and the totals and chances after the rounds from 1024px, or straight after the name below it so a phone shows the leader's chances first. The games sit in two columns from 1024px (40px apart), one below.
 
 Spacing follows a 4px rhythm. Rows have 8-12px vertical padding; page sections are 32px apart; About sections 40px apart. Reading text is capped at 68ch.
 
@@ -342,7 +364,7 @@ Square everything (0px radius): fields, markers, chips, selects, panels, focus r
 ## Components
 
 ### Team Fields (signature)
-Two full-bleed club fields in one 44px row (48px on phones), inside a 40px lane each side: home from the left at its win-probability width, away filling the rest, each in the colour `fieldColours` gives it (the away club wears its clash colour when the primaries clash). At the boundary a 6px fluoro seam, outlined 1.5px in `marker-ink` (near-black in both modes), overhangs the row by 4px top and bottom. A 2px dashed line at 50% sits over the fields in a difference blend so it shows on any club colour. Each side carries the club code (Code style, from a 64px-wide field) and short name (14px, 600, from 136px) in `readableTextOn` text; a narrower field's code sits in the lane in the Code Lane style. A pale field takes the Pale Field Edge. The whole bar is one labelled image ("Sydney Swans 62%, Geelong Cats 38%").
+Two full-bleed club fields in one 44px row (48px on phones), inside a 40px lane each side: home from the left at its win-probability width, away filling the rest, each in the colour `fieldColours` gives it (the away club wears its clash colour when the primaries clash). At the boundary a 6px fluoro seam, outlined 1.5px in `marker-ink` (near-black in both modes), overhangs the row by 4px top and bottom. A 2px dashed line at 50% sits over the fields in a difference blend so it shows on any club colour. Each side carries the club code (Code style, from a 64px-wide field) and short name (14px, 600, from 136px, or 184px with the opt-in `wideNames`; dropped whole, never truncated) in `readableTextOn` text; a narrower field's code sits in the lane in the Code Lane style. A pale field takes the Pale Field Edge. The whole bar is one labelled image ("Sydney Swans 62%, Geelong Cats 38%").
 - **Motion:** on load each home field slides out from the 50% axis to its probability (520ms, ease-out-quart, 28ms stagger per row), once. Under reduced motion the fields render in place.
 
 ### Tip Marker
@@ -417,6 +439,19 @@ list holds Clubs (Show all / Clear all), Show ratings as, and Season, each a lab
 chart and list start level. Points | Elo is a segmented control, the chosen side filled ink; it only relabels: the lines
 never move.
 
+### Count Sheet (Brownlow)
+The season's Brownlow count as a ruled table: the top 50 players by projected total as rows (from lg the table keeps the height of 20 rows, 960px, and scrolls within itself with its heading row pinned to the top and the player column to the left; smaller screens scroll it sideways in the page) (rank in condensed graphite, then the club as in the games list (its code in condensed 12px on a 20x36px chip of its primary colour; the club name for screen readers only), then the name in 14px 600, wrapping to two lines when long), the home-and-away rounds as 26px columns. Each played round up to the chosen one is a 22x24px vote cell holding the model's expected votes for that game in four fluoro steps: 15%, 35% and 65% fluoro, then solid fluoro with the ink edge at 2.5+ expected votes; every step prints its figure in condensed 12px (marker-ink on the two strongest steps, ink on the lighter two), and the three lighter steps carry a 1px ink edge in light mode. Once a season is counted, its actual votes sit under each cell as up to three 4px ink pips (never fluoro). Every played cell links to that round's games and gains a 1.5px inset ink ring on hover. A heavy 3px ink rule (`rule-strong`) runs down the chosen round's right edge, header included, labelled "After R12" in 12px uppercase beside it (to its left near the grid's end). Rounds after it are projected: the cell is hatched in hairline diagonals (135 degrees, 1.5px in 5px) and holds a block in a lighter wash of the same step (12, 28, 50 or 65% fluoro, never solid) under an ink hatch at 28%; the first projected cell prints the player's per-game rate once, in place of the hatch. A didn't-play cell is an 8px graphite outlined square, a bye a graphite "B", a played game awaiting its estimate a dotted ink outline. On arrival, and on each round change (the sheet remounts), the vote cells wipe in left to right (520ms ease-out-quart each, 18ms per column: the pace of the seams and the ladder's strips); off under reduced motion. A key above the sheet, between the header and the round row, repeats every mark at its own size in 12px graphite, so the marks are explained before the sheet is read. Once a season is counted, its actual winner(s) carry a small ink medal (`MedalIcon`: two ribbon straps over a solid disc with an inner ground-coloured ring, 16px, `currentColor`, never fluoro) right after the name, and the whole row, pinned name cell included, sits on an opaque 8% ink tint over the ground (`WINNER_ROW`); the key shows the medal on that tint as "Brownlow Medal winner". Counted seasons end each row with a Diff column: actual votes minus the expected total, signed to one decimal with a true minus ("+16.4", "−4.7"), 14px ink, never coloured for good or bad. The summary headings (votes so far, expected, win, top 3, and once counted actual and Diff) sort the sheet as the ratings list does, as links that keep the sort in the URL: largest first, then smallest first, the active heading inked with a small ▼/▲; a row's rank number and the leader's fluoro win chip stay with the projected order wherever a sort puts the row.
+
+The header row's round marks are buttons from 1024px: 27x24px square, condensed 12px, a hairline border on the surface, turning to the ground with an ink border on hover (150ms); the chosen round is filled ink with ground text; a round with no stored projection is a disabled button in faded graphite. Below 1024px the marks are plain labels (the chosen one inked) and the round is a native select ("After round") beside Season.
+
+Each row ends in its numbers: votes so far (14px), the expected total (condensed 18px) with its Range Bar, the win chance in the condensed voice at 16px, top-3 chance (14px) and, once counted, the actual total (condensed 20px). The leader's win chance is the one fluoro chip in the column (48px wide, ink edge); an ineligible player reads "Ineligible" in 12px graphite instead.
+
+### Range Bar
+A player's projected total on the sheet's shared scale (0 to the largest high, rounded up to the next 10): a 2px hairline track, the 10-90% range as a 10px-tall 1.5px inset ink outline (at least 3px wide), the expected total as a 6x14px solid fluoro mark with the ink edge, and once counted the actual total as a 2px ink tick the bar's full 20px height. 96px wide, 112px from 640px. One labelled image ("Expected 21.4 votes, 10-90% range 16 to 27").
+
+### Brownlow Games
+Below the sheet, the chosen round's games (or the round a sheet cell linked to, with a graphite line saying so). Each game is a ruled block: the time in Meta and, once played, the score in the condensed voice ("BRI 126 – 83 SYD"); then the game's tip as Team Fields with the seam at the stored win probability and `wideNames`; then its five likeliest vote-getters as hairline-ruled rows: a 36x20px club code chip, the name in 14px 600, the 3-vote chance in graphite, the expected votes in the condensed voice at 16px, and once counted the actual votes in condensed ink. The player with the best 3-vote chance (the model's call) has its expected votes on a 44x24px fluoro block with the ink edge. In a counted season any other player who polled follows the five, set off by a dashed strong-rule hairline and a 12px 600 graphite "Also polled" label at its start: the same row and columns, never fluoro. Column heads (12px 600 graphite) sit once atop each grid column. A sheet cell's link targets the game, which takes a 2px ink outline.
+
 ### Notice
 Empty and error states are a ruled block, not a card: a 3px ink rule, a condensed title at 24px and a 14px graphite explanation, capped at 672px wide.
 
@@ -434,8 +469,9 @@ Skeleton rows match the real grid in the hairline colour and breathe (opacity to
 - **Do** keep UI text at 14px or more and captions at 12px or more, and meet WCAG AA in both light and dark.
 - **Do** use the drawn 16px square-capped icons from `components/icons.tsx`.
 - **Do** use native selects for pickers and put the choice in the URL.
-- **Do** keep motion to the seam's arrival, the Working reveal, the finish strips and the ratings lines drawing in, and
-  switch them all off under reduced motion.
+- **Do** keep motion to the seam's arrival, the Working reveal, the finish strips, the ratings lines drawing in and the
+  Brownlow vote cells filling, and switch them all off under reduced motion.
+- **Do** show the model's expected votes in fluoro steps and counted votes in ink; hatch and wash projected rounds so they stay behind played ones.
 - **Do** define new colours as `light-dark()` tokens in `globals.css` and use them through their Tailwind names.
 
 ### Don't:

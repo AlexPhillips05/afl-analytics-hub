@@ -5,17 +5,20 @@ Run (backend venv active, from backend/):  uvicorn app.main:app --reload
 from itertools import groupby
 
 import psycopg2
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import queries
+from app.brownlow import PlayerGame, sheet_cells
 from app.db import get_conn
 from app.metrics import match_bits, summarise, tip_correct
 from app.ratings import RatingRow, build_history
-from app.schemas import (Accuracy, BrownlowBoard, BrownlowHistory, BrownlowPlayer, BrownlowPoint, BrownlowRace,
-                         BrownlowSeason, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam, RatingHistory,
-                         Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source, TeamRating)
+from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlayer, BrownlowGames, BrownlowHistory,
+                         BrownlowPlayer, BrownlowPoint, BrownlowRace, BrownlowSeason, BrownlowSheet,
+                         BrownlowSheetPlayer, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam,
+                         RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
+                         TeamRating)
 
 app = FastAPI(title="AFL Analytics Hub API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["GET"])  # Next.js dev
@@ -105,15 +108,24 @@ def ratings(conn=Depends(get_conn)):
 
 @app.get("/api/ratings/seasons", response_model=list[int])
 def rating_seasons(conn=Depends(get_conn)):
-    return queries.rating_seasons(conn)
+    seasons = queries.rating_seasons(conn)
+    pre = queries.preseason_ratings(conn)
+    return [pre[0], *seasons] if pre else seasons
 
 
 @app.get("/api/ratings/history", response_model=RatingHistory)
 def rating_history(season: int | None = None, conn=Depends(get_conn)):
     """Each club's rating after every game of a season, by round slot. Default: the latest season with ratings."""
+    pre = queries.preseason_ratings(conn)
     if season is None:
         seasons = queries.rating_seasons(conn)
         season = seasons[0] if seasons else None
+    if pre is not None and season == pre[0]:
+        return RatingHistory(
+            season=season, as_of=None, points_per_elo=queries.points_per_elo(conn),
+            slots=[{"key": "start", "label": "Start"}],
+            teams=[{"team": t, "rating": r, "points": [{"slot": "start", "rating": r, "change": 0.0, "bye": False,
+                                                        "game": None}]} for t, r in pre[1]])
     rows = [RatingRow(*r) for r in queries.rating_rows(conn, season)] if season is not None else []
     if not rows:
         raise HTTPException(404, f"No ratings for {season}")
@@ -179,7 +191,7 @@ def ladder(season: int | None = None, conn=Depends(get_conn)):
 
 def _brownlow_season(conn, season: int) -> tuple[str, list[int]]:
     for s, source, rounds in queries.brownlow_seasons(conn):
-        if s == season:
+        if s == season and rounds:
             return source, rounds
     raise HTTPException(404, f"No Brownlow projection for {season}")
 
@@ -216,3 +228,58 @@ def brownlow_history(season: int, conn=Depends(get_conn)):
                                     points=[BrownlowPoint(round=r[3], expected_total=r[4], p_win=r[5])
                                             for r in rows]))
     return BrownlowHistory(season=season, source=source, players=players)
+
+
+@app.get("/api/brownlow/sheet", response_model=BrownlowSheet)
+def brownlow_sheet(season: int, round: int | None = None, limit: int = Query(20, ge=1), conn=Depends(get_conn)):
+    """The count sheet after a round (default: the latest stored round): the top `limit` players by expected total,
+    each with a cell per home-and-away round and his win chance at each stored round so far."""
+    source, stored = _brownlow_season(conn, season)
+    round_ = stored[-1] if round is None else round
+    rows = queries.brownlow_board(conn, season, source, round_)[:limit]
+    if not rows:
+        raise HTTPException(404, f"No Brownlow projection for {season} round {round_}")
+    counted = queries.brownlow_counted(conn, season)
+    winners = queries.brownlow_winners(conn, season) if counted else []
+    ids = [r[0] for r in rows]
+
+    club_games: dict[str, dict[int, int]] = {}
+    for team, r, n in queries.brownlow_club_games(conn, season):
+        club_games.setdefault(team, {})[r] = n
+    rounds = sorted({r for games in club_games.values() for r in games})
+    player_games: dict[str, dict[int, list[PlayerGame]]] = {}
+    for pid, r, fixture_id, expected, votes in queries.brownlow_player_games(conn, season, source, ids):
+        player_games.setdefault(pid, {}).setdefault(r, []).append(PlayerGame(fixture_id, expected, votes))
+    trend: dict[str, list[dict]] = {}
+    for pid, r, p_win in queries.brownlow_win_trend(conn, season, source, round_, ids):
+        trend.setdefault(pid, []).append({"round": r, "p_win": p_win})
+
+    players = [BrownlowSheetPlayer(
+        player_id=r[0], name=r[1], team=r[2], votes_so_far=r[3], expected_total=r[4], low=r[5], high=r[6], p_win=r[7],
+        p_top3=r[8], ineligible=r[9], actual_votes=r[12], win_trend=trend.get(r[0], []),
+        cells=sheet_cells(rounds, round_, club_games.get(r[2], {}), player_games.get(r[0], {}), r[3], r[4], counted))
+        for r in rows]
+    return BrownlowSheet(season=season, round=round_, source=source, simulations=rows[0][10],
+                         generated_at=rows[0][11], counted=counted, winners=winners, rounds=rounds,
+                         players=players)
+
+
+@app.get("/api/brownlow/games", response_model=BrownlowGames)
+def brownlow_games(season: int, round: int, per_game: int = Query(5, ge=1), conn=Depends(get_conn)):
+    """A round's home-and-away games by start time, each with its top `per_game` players by expected votes (plus, once counted, any other who polled; live
+    estimates where the season has them, else backtest). Games not yet estimated have no players."""
+    source = queries.brownlow_estimate_source(conn, season)
+    games = queries.brownlow_games(conn, season, round, source)
+    if not games:
+        raise HTTPException(404, f"No games for {season} round {round}")
+    counted = queries.brownlow_counted(conn, season)
+    by_game: dict[str, list[BrownlowGamePlayer]] = {}
+    for fid, pid, name, team, p3, p2, p1, expected, votes, outside in queries.brownlow_game_players(
+            conn, season, round, source, per_game, counted):
+        by_game.setdefault(fid, []).append(BrownlowGamePlayer(
+            player_id=pid, name=name, team=team, p3=p3, p2=p2, p1=p1, expected_votes=expected,
+            actual_votes=(votes or 0) if counted else None, outside_top=outside))
+    return BrownlowGames(season=season, round=round, source=source, counted=counted, games=[
+        BrownlowGame(fixture_id=fid, start_time=start, home_team=home, away_team=away, home_score=hs, away_score=aws,
+                     home_win_prob=prob, players=by_game.get(fid, []))
+        for fid, start, home, away, hs, aws, prob in games])

@@ -98,7 +98,7 @@ export type RatingSlot = { key: string; label: string }; // "start" | "R0".."R24
 export type RatingTeam = { team: string; rating: number; points: RatingPoint[] };
 export type RatingHistory = {
   season: number;
-  as_of: string; // date of the last game included, "YYYY-MM-DD"
+  as_of: string | null; // date of the last game included, "YYYY-MM-DD"; null before the first game
   points_per_elo: number | null; // null until the pipeline stores it: show Elo only
   slots: RatingSlot[];
   teams: RatingTeam[]; // highest latest rating first
@@ -142,3 +142,81 @@ export const getLadderSeasons = () => get<number[]>("/api/ladder/seasons");
 export const getLadder = (p: { season?: number }) => get<Ladder>("/api/ladder", p);
 export const getRatingSeasons = () => get<number[]>("/api/ratings/seasons");
 export const getRatingHistory = (p: { season?: number }) => get<RatingHistory>("/api/ratings/history", p);
+
+export type BrownlowSeason = { season: number; source: Source; rounds: number[] };
+
+export type BrownlowPlayer = {
+  player_id: string;
+  name: string;
+  team: string; // AFL Tables name
+  votes_so_far: number;
+  expected_total: number;
+  low: number; // 10th percentile of the simulated total
+  high: number; // 90th percentile
+  p_win: number | null; // null when ineligible
+  p_top3: number;
+  ineligible: boolean;
+  actual_votes: number | null; // once the season is counted
+};
+
+export type BrownlowBoard = {
+  season: number;
+  round: number;
+  source: Source;
+  simulations: number;
+  generated_at: string; // ISO 8601, UTC
+  players: BrownlowPlayer[];
+};
+
+export type SheetCellStatus = "played" | "dnp" | "bye" | "awaiting" | "projected";
+export type SheetCell = {
+  round: number;
+  status: SheetCellStatus;
+  expected_votes: number | null;
+  actual_votes: number | null;
+  fixture_id: string | null;
+};
+export type SheetPlayer = BrownlowPlayer & {
+  win_trend: { round: number; p_win: number | null }[];
+  cells: SheetCell[]; // one per entry of the sheet's rounds
+};
+export type BrownlowSheet = {
+  season: number;
+  round: number;
+  source: Source;
+  simulations: number;
+  generated_at: string;
+  counted: boolean;
+  winners: string[]; // player ids of the counted season's Medal winner(s); empty until counted
+  rounds: number[]; // every home-and-away round of the season, ascending
+  players: SheetPlayer[];
+};
+
+export type GamePlayerVotes = {
+  player_id: string;
+  name: string;
+  team: string;
+  p3: number;
+  p2: number;
+  p1: number;
+  expected_votes: number;
+  actual_votes: number | null;
+  outside_top: boolean; // polled votes but not in the game's top players by expected votes
+};
+export type BrownlowGame = {
+  fixture_id: string;
+  start_time: string; // ISO 8601, UTC
+  home_team: string;
+  away_team: string;
+  home_score: number | null;
+  away_score: number | null;
+  home_win_prob: number | null; // the stored tip's home win chance; null if the game has no tip
+  players: GamePlayerVotes[]; // empty until the game has estimates
+};
+export type BrownlowGames = { season: number; round: number; source: Source; counted: boolean; games: BrownlowGame[] };
+
+export const getBrownlowSeasons = () => get<BrownlowSeason[]>("/api/brownlow/seasons");
+export const getBrownlowSheet = (p: { season?: number; round?: number; limit?: number }) =>
+  get<BrownlowSheet>("/api/brownlow/sheet", p);
+export const getBrownlowGames = (p: { season?: number; round?: number }) =>
+  get<BrownlowGames>("/api/brownlow/games", p);

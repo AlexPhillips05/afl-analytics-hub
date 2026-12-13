@@ -168,6 +168,20 @@ def rating_seasons(conn) -> list[int]:
     """, {"run": RATINGS_RUN})]
 
 
+def preseason_ratings(conn) -> tuple[int, list[tuple[str, float]]] | None:
+    """(season, [(team, carried-over rating)]) for the latest fixtured season that has stored ratings but no rated
+    game yet (elo_season_ratings), highest rating first; None when there isn't one."""
+    rows = _all(conn, """
+        SELECT s.season, t.name, s.rating FROM elo_season_ratings s JOIN teams t ON t.id = s.team_id
+        WHERE s.season = (SELECT max(season) FROM elo_season_ratings)
+          AND NOT EXISTS (
+            SELECT 1 FROM elo_ratings r JOIN elo_runs e ON e.id = r.run_id AND e.name = %(run)s
+            JOIN matches m ON m.id = r.match_id WHERE m.season = s.season)
+        ORDER BY s.rating DESC, t.name
+    """, {"run": RATINGS_RUN})
+    return (rows[0][0], [(t, r) for _, t, r in rows]) if rows else None
+
+
 def rating_rows(conn, season: int) -> list[tuple]:
     """(team, opponent, venue, round_number, round_code, is_final, date, score_for, score_against, rating_pre,
     rating_post): one row per club per rated game of the season, in date order (app/ratings.py RatingRow)."""
@@ -215,6 +229,10 @@ def brownlow_seasons(conn) -> list[tuple[int, str, list[int]]]:
     chosen: dict[int, tuple[int, str, list[int]]] = {}
     for season, source, rounds in rows:          # 'live' sorts before 'backtest' (DESC)
         chosen.setdefault(season, (season, source, list(rounds)))
+    # The latest fixtured season, if it has no projection yet: listed with no rounds (pre-season).
+    latest = _all(conn, "SELECT max(season) FROM fixtures")[0][0]
+    if latest is not None and latest not in chosen and (not chosen or latest > max(chosen)):
+        return [(latest, "live", [])] + list(chosen.values())
     return list(chosen.values())
 
 
@@ -257,3 +275,123 @@ def brownlow_history(conn, season: int, source: str) -> list[tuple]:
         WHERE b.season = %(s)s AND b.source = %(src)s
         ORDER BY p.surname, b.player_id, b.round
     """, {"s": season, "src": source})
+
+
+# The season's home-and-away fixtures with each game's official round: matches.round_number once the fixture links to
+# a match, else fixtures.round_number.
+_SEASON_GAMES = """
+    season_games AS (
+        SELECT f.id AS fixture_id, f.match_id, coalesce(m.round_number, f.round_number) AS round, f.start_time,
+               f.home_team_id, f.away_team_id, m.home_goals * 6 + m.home_behinds AS home_score,
+               m.away_goals * 6 + m.away_behinds AS away_score
+        FROM fixtures f LEFT JOIN matches m ON m.id = f.match_id
+        WHERE f.season = %(s)s AND NOT f.is_final
+    )"""
+
+
+def brownlow_counted(conn, season: int) -> bool:
+    """Whether the season's Brownlow votes are in (any home-and-away game has them)."""
+    return _all(conn, """
+        SELECT EXISTS (SELECT 1 FROM player_matches pm JOIN matches m ON m.id = pm.match_id
+                       WHERE m.season = %s AND NOT m.is_final AND pm.brownlow_votes IS NOT NULL)
+    """, (season,))[0][0]
+
+
+def brownlow_winners(conn, season: int) -> list[str]:
+    """Player ids with the season's highest home-and-away Brownlow vote total among players not flagged ineligible on
+    any of the season's projection rows (any source); several on a tie. Empty until the votes are in."""
+    return [r[0] for r in _all(conn, """
+        WITH totals AS (
+            SELECT pm.player_id, SUM(pm.brownlow_votes) AS votes
+            FROM player_matches pm JOIN matches m ON m.id = pm.match_id
+            WHERE m.season = %(s)s AND NOT m.is_final AND pm.brownlow_votes IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM brownlow_projections bp
+                              WHERE bp.season = %(s)s AND bp.player_id = pm.player_id AND bp.ineligible)
+            GROUP BY pm.player_id
+        )
+        SELECT player_id FROM totals WHERE votes = (SELECT MAX(votes) FROM totals) ORDER BY player_id
+    """, {"s": season})]
+
+
+def brownlow_club_games(conn, season: int) -> list[tuple[str, int, int]]:
+    """(team, round, games): each club's home-and-away games per round of the season."""
+    return _all(conn, f"""
+        WITH {_SEASON_GAMES}
+        SELECT t.name, g.round, count(*)::int
+        FROM season_games g JOIN teams t ON t.id IN (g.home_team_id, g.away_team_id)
+        GROUP BY t.name, g.round ORDER BY g.round, t.name
+    """, {"s": season})
+
+
+def brownlow_player_games(conn, season: int, source: str, player_ids: list[str]) -> list[tuple]:
+    """(player_id, round, fixture_id, expected_votes, brownlow_votes): each listed player's played home-and-away games,
+    with the `source` estimate (null until estimated), in start-time order."""
+    return _all(conn, f"""
+        WITH {_SEASON_GAMES}
+        SELECT pm.player_id, g.round, g.fixture_id, e.expected_votes, pm.brownlow_votes
+        FROM season_games g
+        JOIN player_matches pm ON pm.match_id = g.match_id
+        LEFT JOIN brownlow_estimates e ON e.fixture_id = g.fixture_id AND e.player_id = pm.player_id
+                                      AND e.source = %(src)s
+        WHERE pm.player_id = ANY(%(ids)s)
+        ORDER BY pm.player_id, g.start_time
+    """, {"s": season, "src": source, "ids": player_ids})
+
+
+def brownlow_win_trend(conn, season: int, source: str, round_: int, player_ids: list[str]) -> list[tuple]:
+    """(player_id, round, p_win) at each stored round up to `round_`, ordered by player then round."""
+    return _all(conn, """
+        SELECT player_id, round, p_win FROM brownlow_projections
+        WHERE season = %(s)s AND source = %(src)s AND round <= %(r)s AND player_id = ANY(%(ids)s)
+        ORDER BY player_id, round
+    """, {"s": season, "src": source, "r": round_, "ids": player_ids})
+
+
+def brownlow_estimate_source(conn, season: int) -> str:
+    """'live' when the season has live Brownlow estimates, else 'backtest'."""
+    live = _all(conn, """
+        SELECT EXISTS (SELECT 1 FROM brownlow_estimates e JOIN fixtures f ON f.id = e.fixture_id
+                       WHERE f.season = %s AND e.source = 'live')
+    """, (season,))[0][0]
+    return "live" if live else "backtest"
+
+
+def brownlow_games(conn, season: int, round_: int, source: str) -> list[tuple]:
+    """(fixture_id, start_time, home_team, away_team, home_score, away_score, home_win_prob) for a round's
+    home-and-away games, by start time. Scores are null until the fixture links to a played match; the win chance is
+    the stored tip's (the `source` prediction, else the other source's; null when the game has none)."""
+    return _all(conn, f"""
+        WITH {_SEASON_GAMES}
+        SELECT g.fixture_id, g.start_time, h.name, a.name, g.home_score, g.away_score,
+               (SELECT p.home_win_prob FROM predictions p WHERE p.fixture_id = g.fixture_id
+                ORDER BY (p.source = %(src)s) DESC LIMIT 1)
+        FROM season_games g
+        JOIN teams h ON h.id = g.home_team_id
+        JOIN teams a ON a.id = g.away_team_id
+        WHERE g.round = %(r)s
+        ORDER BY g.start_time, g.fixture_id
+    """, {"s": season, "r": round_, "src": source})
+
+
+def brownlow_game_players(conn, season: int, round_: int, source: str, per_game: int,
+                          counted: bool = False) -> list[tuple]:
+    """(fixture_id, player_id, name, team, p3, p2, p1, expected_votes, brownlow_votes, outside_top): each of a round's
+    games' top `per_game` players by expected votes (`source` estimates), by game then expected votes. When `counted`,
+    any other player with Brownlow votes follows (`outside_top`), by votes then expected votes."""
+    return _all(conn, f"""
+        WITH {_SEASON_GAMES}, ranked AS (
+            SELECT g.fixture_id, e.player_id, t.name AS team, e.p3, e.p2, e.p1, e.expected_votes, pm.brownlow_votes,
+                   row_number() OVER (PARTITION BY g.fixture_id ORDER BY e.expected_votes DESC, e.player_id) AS place
+            FROM season_games g
+            JOIN brownlow_estimates e ON e.fixture_id = g.fixture_id AND e.source = %(src)s
+            JOIN player_matches pm ON pm.match_id = g.match_id AND pm.player_id = e.player_id
+            JOIN teams t ON t.id = pm.team_id
+            WHERE g.round = %(r)s
+        )
+        SELECT r.fixture_id, r.player_id, p.given_name || ' ' || p.surname, r.team, r.p3, r.p2, r.p1,
+               r.expected_votes, r.brownlow_votes, r.place > %(n)s AS outside_top
+        FROM ranked r JOIN players p ON p.id = r.player_id
+        WHERE r.place <= %(n)s OR (%(counted)s AND COALESCE(r.brownlow_votes, 0) > 0)
+        ORDER BY r.fixture_id, (r.place > %(n)s),
+                 CASE WHEN r.place > %(n)s THEN r.brownlow_votes END DESC NULLS LAST, r.place
+    """, {"s": season, "r": round_, "src": source, "n": per_game, "counted": counted})

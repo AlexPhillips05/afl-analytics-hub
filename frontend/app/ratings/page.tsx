@@ -7,6 +7,7 @@ import { SeasonSelect } from "@/components/season-select";
 import { ApiError, getRatingHistory, getRatingSeasons } from "@/lib/api";
 import { longDate } from "@/lib/format";
 import { parseTipsQuery } from "@/lib/home";
+import { ratingsStatus } from "@/lib/ratings";
 
 export const metadata: Metadata = {
   title: "Ratings",
@@ -57,10 +58,22 @@ export default async function RatingsPage({ searchParams }: { searchParams: Sear
         history={history}
         intro={
           <div key="intro" className="flex min-w-0 grow basis-full flex-col gap-2 lg:basis-0">
-            <h1 className="cond text-[1.75rem] leading-none sm:text-[2rem]">Ratings · {history.season}</h1>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <h1 className="cond text-[1.75rem] leading-none sm:text-[2rem]">Ratings · {history.season}</h1>
+              <span className="cond px-1.5 py-0.5 text-xs tracking-wider ring-[1.5px] ring-ink ring-inset">
+                {ratingsStatus(history)}
+              </span>
+            </div>
             <p className="max-w-[70ch] text-sm leading-6 text-muted">
-              Each club&apos;s rating after every game, to {longDate(history.as_of)}. Pick clubs from the list, or
-              click a line, to compare them; hover over a line (tap on a phone) for each round&apos;s game.{" "}
+              {history.as_of === null
+                ? "Each club's rating is carried over from last season and updates after each game."
+                : `Each club's rating after every game, to ${longDate(history.as_of)}.`}{" "}
+              {history.as_of === null ? null : (
+                <>
+                  Pick clubs from the list, or click a line, to compare them; hover over a line (tap on a phone) for
+                  each round&apos;s game.{" "}
+                </>
+              )}
               <Link href="/about#ratings" className="font-semibold whitespace-nowrap text-ink underline">
                 How ratings work
               </Link>
