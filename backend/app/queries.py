@@ -374,10 +374,11 @@ def brownlow_games(conn, season: int, round_: int, source: str) -> list[tuple]:
 
 
 def brownlow_game_players(conn, season: int, round_: int, source: str, per_game: int,
-                          counted: bool = False) -> list[tuple]:
+                          counted: bool = False, player: str | None = None) -> list[tuple]:
     """(fixture_id, player_id, name, team, p3, p2, p1, expected_votes, brownlow_votes, outside_top): each of a round's
     games' top `per_game` players by expected votes (`source` estimates), by game then expected votes. When `counted`,
-    any other player with Brownlow votes follows (`outside_top`), by votes then expected votes."""
+    any other player with Brownlow votes follows (`outside_top`), by votes then expected votes. `player` (a sheet
+    cell's player) is always listed in his game, after any of those when outside the top."""
     return _all(conn, f"""
         WITH {_SEASON_GAMES}, ranked AS (
             SELECT g.fixture_id, e.player_id, t.name AS team, e.p3, e.p2, e.p1, e.expected_votes, pm.brownlow_votes,
@@ -391,7 +392,7 @@ def brownlow_game_players(conn, season: int, round_: int, source: str, per_game:
         SELECT r.fixture_id, r.player_id, p.given_name || ' ' || p.surname, r.team, r.p3, r.p2, r.p1,
                r.expected_votes, r.brownlow_votes, r.place > %(n)s AS outside_top
         FROM ranked r JOIN players p ON p.id = r.player_id
-        WHERE r.place <= %(n)s OR (%(counted)s AND COALESCE(r.brownlow_votes, 0) > 0)
+        WHERE r.place <= %(n)s OR (%(counted)s AND COALESCE(r.brownlow_votes, 0) > 0) OR r.player_id = %(p)s
         ORDER BY r.fixture_id, (r.place > %(n)s),
                  CASE WHEN r.place > %(n)s THEN r.brownlow_votes END DESC NULLS LAST, r.place
-    """, {"s": season, "r": round_, "src": source, "n": per_game, "counted": counted})
+    """, {"s": season, "r": round_, "src": source, "n": per_game, "counted": counted, "p": player})

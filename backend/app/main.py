@@ -265,9 +265,11 @@ def brownlow_sheet(season: int, round: int | None = None, limit: int = Query(20,
 
 
 @app.get("/api/brownlow/games", response_model=BrownlowGames)
-def brownlow_games(season: int, round: int, per_game: int = Query(5, ge=1), conn=Depends(get_conn)):
+def brownlow_games(season: int, round: int, per_game: int = Query(5, ge=1), player: str | None = None,
+                   conn=Depends(get_conn)):
     """A round's home-and-away games by start time, each with its top `per_game` players by expected votes (plus, once counted, any other who polled; live
-    estimates where the season has them, else backtest). Games not yet estimated have no players."""
+    estimates where the season has them, else backtest). Games not yet estimated have no players. `player` (the sheet
+    cell's player) is listed in his game even outside the top, flagged `outside_top`."""
     source = queries.brownlow_estimate_source(conn, season)
     games = queries.brownlow_games(conn, season, round, source)
     if not games:
@@ -275,7 +277,7 @@ def brownlow_games(season: int, round: int, per_game: int = Query(5, ge=1), conn
     counted = queries.brownlow_counted(conn, season)
     by_game: dict[str, list[BrownlowGamePlayer]] = {}
     for fid, pid, name, team, p3, p2, p1, expected, votes, outside in queries.brownlow_game_players(
-            conn, season, round, source, per_game, counted):
+            conn, season, round, source, per_game, counted, player):
         by_game.setdefault(fid, []).append(BrownlowGamePlayer(
             player_id=pid, name=name, team=team, p3=p3, p2=p2, p1=p1, expected_votes=expected,
             actual_votes=(votes or 0) if counted else None, outside_top=outside))

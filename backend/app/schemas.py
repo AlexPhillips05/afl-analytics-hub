@@ -250,7 +250,7 @@ class BrownlowGamePlayer(BaseModel):
     p1: float
     expected_votes: float
     actual_votes: int | None      # once counted
-    outside_top: bool = False     # polled but not among the game's top players by expected votes
+    outside_top: bool = False     # polled (or the picked player) but not among the game's top players by expected votes
 
 
 class BrownlowGame(BaseModel):

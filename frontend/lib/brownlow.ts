@@ -86,10 +86,11 @@ export function sortPlayers<T extends BrownlowPlayer>(players: T[], sort: SheetS
 
 /** The sheet as of `round`, optionally with the games list on `games`, a sort, and a game to scroll to. */
 export function sheetHref(p: {
-  season: number; round: number; games?: number; fixtureId?: string; sort?: SheetSort;
+  season: number; round: number; games?: number; player?: string; fixtureId?: string; sort?: SheetSort;
 }): string {
   let href = `/brownlow?season=${p.season}&round=${p.round}`;
   if (p.games !== undefined) href += `&games=${p.games}`;
+  if (p.player !== undefined) href += `&player=${encodeURIComponent(p.player)}`;
   if (p.sort) href += `&sort=${p.sort.key}&dir=${p.sort.dir}`;
   return p.fixtureId ? `${href}#game-${p.fixtureId}` : href;
 }

@@ -134,6 +134,38 @@ describe("BrownlowGames", () => {
     expect(within(last).getByLabelText("Actual votes 1")).toBeInTheDocument();
   });
 
+  test("the picked player's row is highlighted (ink, never fluoro), in his game only", () => {
+    const { container } = render(<BrownlowGames data={data([game("G1"), game("G2")])} asOf={16} picked="G1c" />);
+    const row = within(container.querySelector("#game-G1") as HTMLElement).getByText("Zac Bailey").closest("li")!;
+    expect(row).toHaveAttribute("aria-current", "true");
+    expect(row.className).not.toContain("marker");
+    expect(container.querySelectorAll("[aria-current]")).toHaveLength(1);
+  });
+
+  test("a picked player outside the top who did not poll follows under 'Outside the top 3'", () => {
+    const picked = { ...pv("x", "Quiet Game", "Sydney", 0.01, 0.05, 0), outside_top: true };
+    const polled = { ...pv("y", "Late Polled", "Sydney", 0.9, 0.1, 1), outside_top: true };
+    const g = game("G1", { players: [...game("G1").players, polled, picked] });
+    const { container } = render(<BrownlowGames data={data([g])} asOf={16} picked="x" />);
+    const items = within(container.querySelector("#game-G1") as HTMLElement).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual([
+      expect.stringContaining("Chad Warner"), expect.stringContaining("Will Ashcroft"),
+      expect.stringContaining("Zac Bailey"), expect.stringContaining("Also polled"),
+      expect.stringContaining("Outside the top 3"),
+    ]);
+    expect(within(items[4]).getByText("Quiet Game")).toBeInTheDocument();
+    expect(items[4]).toHaveAttribute("aria-current", "true");
+    expect(items[4].className).toContain("border-dashed");
+  });
+
+  test("before the count, a picked player outside the top is labelled Outside the top, not Also polled", () => {
+    const picked = { ...pv("x", "Quiet Game", "Sydney", 0.01, 0.05), outside_top: true };
+    const g = game("G1", { players: [...game("G1", {}).players.map((p) => ({ ...p, actual_votes: null })), picked] });
+    render(<BrownlowGames data={data([g], false)} asOf={16} picked="x" />);
+    expect(screen.queryByText("Also polled")).toBeNull();
+    expect(screen.getByText("Outside the top 3")).toBeInTheDocument();
+  });
+
   test("no Also polled label when every player is in the top", () => {
     render(<BrownlowGames data={data([game("G1")])} asOf={16} />);
     expect(screen.queryByText("Also polled")).toBeNull();
