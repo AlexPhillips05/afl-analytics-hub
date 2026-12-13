@@ -5,7 +5,6 @@ import { Notice } from "@/components/notice";
 import { RatingsView } from "@/components/ratings-view";
 import { SeasonSelect } from "@/components/season-select";
 import { ApiError, getRatingHistory, getRatingSeasons } from "@/lib/api";
-import { longDate } from "@/lib/format";
 import { parseTipsQuery } from "@/lib/home";
 import { ratingsStatus } from "@/lib/ratings";
 
@@ -67,7 +66,7 @@ export default async function RatingsPage({ searchParams }: { searchParams: Sear
             <p className="max-w-[70ch] text-sm leading-6 text-muted">
               {history.as_of === null
                 ? "Each club's rating is carried over from last season and updates after each game."
-                : `Each club's rating after every game, to ${longDate(history.as_of)}.`}{" "}
+                : "Each club's rating after every game."}{" "}
               {history.as_of === null ? null : (
                 <>
                   Pick clubs from the list, or click a line, to compare them; hover over a line (tap on a phone) for
