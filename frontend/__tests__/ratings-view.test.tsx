@@ -240,17 +240,26 @@ test("the hovered point and the tooltip's rating chip: fluoro with an ink edge i
   expect(chip).toHaveClass("marker-edge");
 });
 
-test("the average line is labelled in fluoro: its value and \"Average\"", () => {
+test("the average line is labelled in ink, not fluoro: its value and \"Average\"", () => {
   render(<RatingsView history={HISTORY} />);
 
-  const chips = [...document.querySelectorAll("[data-average]")];
-  expect(chips.map((c) => c.textContent)).toEqual(["0", "Average"]);
-  for (const chip of chips) {
-    expect(chip).toHaveClass("bg-marker");
-    // An ink edge in light mode only (--marker-edge-bar is transparent in dark mode), like the finish bars.
-    expect(chip.className).toContain("var(--marker-edge-bar)");
-    expect(chip).not.toHaveClass("marker-edge");
+  const labels = [...document.querySelectorAll("[data-average]")];
+  expect(labels.map((c) => c.textContent)).toEqual(["0", "Average"]);
+  for (const label of labels) {
+    expect(label).toHaveClass("text-ink");
+    expect(label.className).not.toContain("marker");
   }
+});
+
+test("only the top-rated club's rating sits on fluoro, wherever a sort puts its row", async () => {
+  render(<RatingsView history={HISTORY} />);
+  const chips = () => [...document.querySelectorAll("[data-top-rating]")];
+  expect(chips().map((c) => c.closest("button")?.dataset.club)).toEqual(["Sydney"]);
+  expect(chips()[0]).toHaveClass("bg-marker", "marker-edge", "text-marker-ink");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: /^Sort by season/ }));
+  await user.click(screen.getByRole("button", { name: /^Sort by season/ }));   // smallest first: Sydney last
+  expect(chips().map((c) => c.closest("button")?.dataset.club)).toEqual(["Sydney"]);
 });
 
 test("the average label follows the units: 1500 in Elo", () => {
