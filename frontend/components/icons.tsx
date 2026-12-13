@@ -78,3 +78,13 @@ export const MoonIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7z" />
   </Icon>
 );
+
+/** A medal: two angled ribbon straps over a round medal. */
+export const MedalIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    {/* Two ribbon straps and a solid disc with an inner ring, so it reads as a medal at 16px, not a glyph. */}
+    <path d="M3.5 0.5h3l2 5.5h-3zM12.5 0.5h-3l-2 5.5h3z" fill="currentColor" stroke="none" />
+    <circle cx="8" cy="10.5" r="5" fill="currentColor" stroke="none" />
+    <circle cx="8" cy="10.5" r="2.75" fill="none" stroke="var(--ground)" strokeWidth="1.25" />
+  </Icon>
+);
