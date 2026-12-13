@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-09T08:55:42+00:00",
+  "generatedAt": "2026-12-12T12:27:44+00:00",
   "title": "Design System: Behind the Posts",
   "extensions": {
     "colorMeta": {
@@ -19,7 +19,7 @@
           "#d1d1cd",
           "#efefeb"
         ],
-        "dark": "#121210"
+        "dark": "#1d1d1a"
       },
       "surface": {
         "role": "neutral",
@@ -36,7 +36,7 @@
           "#d1d1ce",
           "#efefec"
         ],
-        "dark": "#1b1b18"
+        "dark": "#272723"
       },
       "ink": {
         "role": "neutral",
@@ -87,7 +87,7 @@
           "#d1d1ca",
           "#efefe8"
         ],
-        "dark": "#2e2e2a"
+        "dark": "#34342f"
       },
       "rule-strong": {
         "role": "neutral",
@@ -120,8 +120,7 @@
           "#aeaeae",
           "#d1d1d1",
           "#eeeeee"
-        ],
-        "dark": "#262622"
+        ]
       },
       "band-ink": {
         "role": "neutral",
@@ -169,14 +168,13 @@
           "#aeaea8",
           "#d1d1cb",
           "#efefe8"
-        ],
-        "dark": "#3d3d38"
+        ]
       },
       "marker": {
         "role": "primary",
         "displayName": "Fluoro Marker",
-        "canonical": "oklch(94.9% 0.205 118)",
-        "light": "#e4ff3a",
+        "canonical": "#edff33",
+        "light": "#edff33",
         "tonalRamp": [
           "#0a0d00",
           "#242a00",
@@ -219,7 +217,7 @@
           "#d1d1d1",
           "#eeeeee"
         ],
-        "dark": "#e4ff3a"
+        "dark": "#edff33"
       },
       "field-edge": {
         "role": "neutral",
@@ -304,8 +302,18 @@
       },
       {
         "name": "pale-field-edge",
-        "value": "inset 0 0 0 1px var(--rule-strong)",
-        "purpose": "Replaces field-edge on pale club fields (relative luminance above 0.6), both modes. Not elevation."
+        "value": "inset 0 0 0 1px var(--field-edge-pale)",
+        "purpose": "Replaces field-edge on a pale club field (relative luminance above 0.8): ink in light mode, the ordinary faint edge in dark mode. Not elevation."
+      },
+      {
+        "name": "marker-edge",
+        "value": "inset 0 0 0 1px var(--marker-edge)",
+        "purpose": "Solid fluoro blocks: tip markers, round score chip, Working result, 2.5+ vote cells, the range bar's expected mark, the Brownlow leader's win chip and a game's 3-vote call. Not elevation."
+      },
+      {
+        "name": "marker-edge-bar",
+        "value": "inset 0 0 0 0.5px var(--marker-edge-bar)",
+        "purpose": "Finish-strip fills and the ratings Average chips; light mode only."
       }
     ],
     "motion": [
@@ -338,6 +346,11 @@
         "name": "breathe",
         "value": "opacity 1 to 0.55, 1.6s ease-in-out infinite, rows staggered 60ms",
         "purpose": "Loading skeleton rows only. Off under reduced motion."
+      },
+      {
+        "name": "vote-fill",
+        "value": "clip-path inset(0 100% 0 0) to none, 520ms ease-out-quart, delay column x 18ms",
+        "purpose": "Brownlow vote cells wipe in left to right on arrival and on each round change (the sheet remounts). Off under reduced motion."
       }
     ],
     "breakpoints": [
@@ -361,7 +374,12 @@
       {
         "name": "field-name",
         "value": "8.5rem (container)",
-        "purpose": "A club field shows its short name from this width."
+        "purpose": "A club field shows its short name from this width (the default); dropped whole, never truncated."
+      },
+      {
+        "name": "field-name-wide",
+        "value": "11.5rem (container)",
+        "purpose": "With TeamFields `wideNames` (fields in narrow columns, such as the Brownlow games), the short name shows from this width. Names are dropped whole, never truncated."
       }
     ]
   },
@@ -445,15 +463,39 @@
       "description": "Empty and error states: a ruled block under a 3px ink rule, never a floating card.",
       "html": "<div class=\"ds-notice\" role=\"status\"><h2 class=\"ds-notice-title\">No tips for that round</h2><p class=\"ds-notice-body\">That round has no tips yet, or doesn&#39;t exist. <a href=\"#\">Go to this round&#39;s tips</a>.</p></div>",
       "css": ".ds-notice { max-width: 672px; padding-top: 16px; border-top: 3px solid var(--ink, #141414); } .ds-notice-title { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; margin: 0; font-size: 1.5rem; line-height: 1.25; color: var(--ink, #141414); } .ds-notice-body { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; margin: 8px 0 0; font-size: 0.875rem; line-height: 1.5rem; color: var(--muted, #55554f); } .ds-notice-body a { font-weight: 600; color: var(--ink, #141414); text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1.5px; } .ds-notice-body a:focus-visible { outline: 2px solid var(--focus, #141414); outline-offset: 2px; }"
+    },
+    {
+      "name": "Brownlow Vote Cells",
+      "kind": "custom",
+      "refersTo": "vote-cell",
+      "description": "Count sheet cells: expected votes in four fluoro steps (solid with the ink edge at 2.5+; every step prints its figure, and the lighter steps take a 1px ink edge in light mode), actual votes as ink pips, the heavy AFTER rule, then projected rounds hatched over lighter washes with the per-game rate printed once.",
+      "html": "<div class=\"ds-sheet\" role=\"img\" aria-label=\"Expected votes by round\"><span class=\"ds-vc\"><i class=\"ds-v ds-v4\">2.9</i><b class=\"ds-pips\"><u></u><u></u><u></u></b></span><span class=\"ds-vc\"><i class=\"ds-v ds-v3\">1.8</i><b class=\"ds-pips\"><u></u></b></span><span class=\"ds-vc\"><i class=\"ds-v ds-v2\"></i><b class=\"ds-pips\"></b></span><span class=\"ds-vc ds-after\"><i class=\"ds-v ds-v1\"></i><b class=\"ds-pips\"></b></span><span class=\"ds-vc ds-hatch\"><i class=\"ds-w\" style=\"background-color:color-mix(in srgb, var(--marker, #edff33) 28%, transparent)\">0.9</i></span><span class=\"ds-vc ds-hatch\"><i class=\"ds-w ds-whatch\" style=\"background-color:color-mix(in srgb, var(--marker, #edff33) 28%, transparent)\"></i></span></div>",
+      "css": ".ds-sheet { display: flex; } .ds-vc { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 26px; height: 44px; border-bottom: 1px solid var(--rule, #d6d6cf); } .ds-v { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; width: 22px; height: 24px; font-size: 0.75rem; font-style: normal; line-height: 1; color: var(--marker-ink, #141414); animation: ds-vote-fill 520ms cubic-bezier(0.25, 1, 0.5, 1) both; } .ds-vc:nth-child(2) .ds-v { animation-delay: 18ms; } .ds-vc:nth-child(3) .ds-v { animation-delay: 36ms; } .ds-vc:nth-child(4) .ds-v { animation-delay: 54ms; } .ds-v4 { background: var(--marker, #edff33); box-shadow: inset 0 0 0 1px var(--marker-edge, #141414); } .ds-v3 { background: color-mix(in srgb, var(--marker, #edff33) 65%, transparent); } .ds-v2 { background: color-mix(in srgb, var(--marker, #edff33) 35%, transparent); } .ds-v1 { background: color-mix(in srgb, var(--marker, #edff33) 15%, transparent); } .ds-v:hover { box-shadow: inset 0 0 0 1.5px var(--ink, #141414); } .ds-pips { display: flex; gap: 2px; height: 4px; } .ds-pips u { display: block; width: 4px; height: 4px; background: var(--ink, #141414); } .ds-after::after { content: \"\"; position: absolute; top: 0; right: -1.5px; bottom: -1px; width: 3px; background: var(--rule-strong, #141414); } .ds-hatch { background-image: repeating-linear-gradient(135deg, var(--rule, #d6d6cf) 0 1.5px, transparent 1.5px 5px); } .ds-w { display: flex; align-items: center; justify-content: center; width: 22px; height: 24px; margin-bottom: 8px; font-size: 0.75rem; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink, #141414); } .ds-whatch { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink, #141414) 28%, transparent) 0 1.5px, transparent 1.5px 5px); } @keyframes ds-vote-fill { from { clip-path: inset(0 100% 0 0); } } @media (prefers-reduced-motion: reduce) { .ds-v { animation: none; } }"
+    },
+    {
+      "name": "Range Bar",
+      "kind": "custom",
+      "refersTo": "range-bar",
+      "description": "A player's projected Brownlow total on the sheet's shared scale: the 10-90% range outlined in ink, the expected total as a solid fluoro mark with the ink edge, the actual total (once counted) as an ink tick.",
+      "html": "<span class=\"ds-range\" role=\"img\" aria-label=\"Expected 21.4 votes, 10-90% range 16 to 27, actual 24\"><span class=\"ds-range-track\"></span><span class=\"ds-range-band\" style=\"left:40%;width:27.5%\"></span><span class=\"ds-range-exp\" style=\"left:calc(53.5% - 3px)\"></span><span class=\"ds-range-act\" style=\"left:calc(60% - 1px)\"></span></span>",
+      "css": ".ds-range { position: relative; display: block; width: 112px; height: 20px; } .ds-range-track { position: absolute; left: 0; right: 0; top: 9px; height: 2px; background: var(--rule, #d6d6cf); } .ds-range-band { position: absolute; top: 5px; height: 10px; box-shadow: inset 0 0 0 1.5px var(--ink, #141414); } .ds-range-exp { position: absolute; top: 3px; width: 6px; height: 14px; background: var(--marker, #edff33); box-shadow: inset 0 0 0 1px var(--marker-edge, #141414); } .ds-range-act { position: absolute; top: 0; width: 2px; height: 20px; background: var(--ink, #141414); }"
+    },
+    {
+      "name": "Brownlow Round Buttons and Leader Chip",
+      "kind": "chip",
+      "refersTo": "round-button",
+      "description": "The count sheet's header round buttons (chosen round filled ink, no stored projection disabled) and the leader's fluoro win chip.",
+      "html": "<span class=\"ds-rb-row\"><a class=\"ds-rb\" href=\"#\">R11</a><a class=\"ds-rb ds-rb-on\" href=\"#\" aria-current=\"true\">R12</a><button class=\"ds-rb\" type=\"button\" disabled>R13</button></span> <span class=\"ds-lead\">41%</span>",
+      "css": ".ds-rb-row { display: inline-flex; } .ds-rb { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; width: 27px; height: 24px; margin-right: -1px; font-size: 0.75rem; line-height: 1; border: 1px solid var(--rule, #d6d6cf); background: var(--surface, #fbfbf8); color: var(--ink, #141414); text-decoration: none; border-radius: 0; transition: background-color 150ms, border-color 150ms; position: relative; } .ds-rb:hover:not(:disabled) { z-index: 1; border-color: var(--rule-strong, #141414); background: var(--ground, #f2f2ee); } .ds-rb:focus-visible { z-index: 3; outline: 2px solid var(--focus, #141414); outline-offset: 2px; } .ds-rb-on, .ds-rb-on:hover:not(:disabled) { z-index: 1; border-color: var(--rule-strong, #141414); background: var(--ink, #141414); color: var(--ground, #f2f2ee); } .ds-rb:disabled { cursor: not-allowed; background: var(--ground, #f2f2ee); color: color-mix(in srgb, var(--muted, #55554f) 60%, transparent); } .ds-lead { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variation-settings: 'wdth' 62; font-weight: 850; text-transform: uppercase; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; display: inline-block; width: 48px; padding: 2px 0; text-align: center; font-size: 1rem; line-height: 1.25rem; background: var(--marker, #edff33); color: var(--marker-ink, #141414); box-shadow: inset 0 0 0 1px var(--marker-edge, #141414); }"
     }
   ],
   "narrative": {
     "northStar": "The Guernsey",
-    "overview": "**Creative North Star: \"The Guernsey\"**\n\nClub colour is the material. Every game is two full-bleed club colour fields, home from the left and away from the right, meeting at a fluoro seam placed at the model's win probability. Every seam in a round sits on one shared dashed 50% axis, so a round's confidence reads as a single stepped shape before any number is read. Around that, the page is a scoresheet: a chalk ground, an ink band carrying the wordmark and the season record, hairline rules between rows, and condensed black caps for codes and numerals, like the number on a jumper.\n\nThe system is dense and flat. There are no cards, no rounded corners and no drop shadows; separation comes from rules, the ink band and the club fields themselves. One colour belongs to the model: a fluoro marker that appears only where the model speaks (its tip, a tip that came in, the record's round-by-round proof). Everything else is ink on chalk, so the fluoro is never confused with decoration and club colours are never confused with outcomes.\n\nThe page follows the device's light or dark setting by default; a three-way switch on the ink band (match device, light, dark) can force either, remembered per browser. Dark mode is the same world at night: a near-black ground, an ink band lifted one step so it still reads as a band, and a faint edge on club fields so navy and black clubs hold their shape.",
+    "overview": "**Creative North Star: \"The Guernsey\"**\n\nClub colour is the material. Every game is two full-bleed club colour fields, home from the left and away from the right, meeting at a fluoro seam placed at the model's win probability. Every seam in a round sits on one shared dashed 50% axis, so a round's confidence reads as a single stepped shape before any number is read. Around that, the page is a scoresheet: a chalk ground, an ink band carrying the wordmark and the season record, hairline rules between rows, and condensed black caps for codes and numerals, like the number on a jumper.\n\nThe system is dense and flat. There are no cards, no rounded corners and no drop shadows; separation comes from rules, the ink band and the club fields themselves. One colour belongs to the model: a fluoro marker that appears only where the model speaks (its tip, a tip that came in, the record's round-by-round proof). Everything else is ink on chalk, so the fluoro is never confused with decoration and club colours are never confused with outcomes.\n\nThe page follows the device's light or dark setting by default; a three-way switch on the ink band (match device, light, dark) can force either, remembered per browser. Dark mode is the same world at night: a charcoal ground (#1d1d1a) under the same ink band as light mode, one step darker, so the band still reads as a band and black and navy clubs stand clear of the page, and a faint edge on club fields so navy and black clubs hold their shape.",
     "keyCharacteristics": [
       "Two club colour fields per game, meeting at a fluoro seam on a shared dashed 50% axis.",
       "Chalk ground, ink band header running into the season record bar.",
-      "Fluoro (#e4ff3a) is the model's voice only.",
+      "Fluoro (#edff33) is the model's voice only.",
       "Archivo variable: condensed black caps (wdth 62, weight 850) for codes, numerals and titles; normal width (wdth 100) for everything read as text.",
       "Square corners, no cards, no shadows; hairline rules separate rows.",
       "Light and dark from one set of `light-dark()` tokens."
@@ -461,7 +503,12 @@
     "rules": [
       {
         "name": "The Model's Voice Rule",
-        "body": "Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the seam, the Working result. The only other uses are system affordances (text selection, and the focus ring in dark mode and on the ink band). Never use it for links, buttons, headings or decoration.",
+        "body": "Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the finish strip, the seam, the Working result, the ratings chart's hovered reading, and on the Brownlow page the count sheet's vote cells (stepped by expected votes; solid with the ink edge at 2.5+), the projected washes, the range bar's expected mark, the leader's win chip, and each game's 3-vote call. Counted (actual) votes are never fluoro: they are ink pips on the sheet and ink numerals in the games list. The only other uses are the logo's ball (the site's brand is the model, so its mark wears the model's colour; `ball`) and text selection (a system affordance). Never use it for links, buttons, headings or decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fluoro Edge Rule",
+        "body": "Solid fluoro blocks (tip markers, the round score chip, the Working result, a 2.5+ vote cell, the range bar's expected mark, the Brownlow leader's win chip and a game's 3-vote call) carry a 1px inset `marker-ink` edge (`marker-edge`), so fluoro reads as a stamped block, not a glow. On the dark ground that edge all but vanishes, which is intended: a near-white edge there read as a halo. Every finish-strip fill takes a finer 0.5px hairline edge in light mode only (`marker-edge-bar`). The record's round strip takes no edge (it would thin its 5px bars), while the vote cells' lighter steps and the projected washes take a 1px ink edge in light mode only (`--marker-edge-bar`), so a faint 15% tint still reads as a box against chalk, and the seam keeps its own 1.5px `marker-ink` outline in both modes.",
         "section": "colors"
       },
       {
@@ -471,7 +518,7 @@
       },
       {
         "name": "The Club Colour Is Material Rule",
-        "body": "Club colours appear only as fields: the team fields, the club swatches, and the 3px club-coloured rule atop each side of the Working panel (which uses the same, possibly clash, colour as the row; a pale colour falls back to an ink rule). Never use a club colour as text on chalk, and never put text on one without `readableTextOn`.",
+        "body": "Club colours appear only as fields: the team fields, the club swatches (including the Brownlow player rows' 14px square and the games list's 36x20px code chips), and the 3px club-coloured rule atop each side of the Working panel (which uses the same, possibly clash, colour as the row; a pale colour falls back to an ink rule). Never use a club colour as text on chalk, and never put text on one without `readableTextOn`.",
         "section": "colors"
       },
       {
@@ -502,14 +549,15 @@
     ],
     "dos": [
       "**Do** draw every game as two club fields meeting at a fluoro seam on the shared dashed 50% axis.",
-      "**Do** keep fluoro (#e4ff3a) for the model's voice: tip, tip that came in, record strip, round score chip, seam, Working result.",
+      "**Do** keep fluoro (#edff33) for the model's voice: tip, tip that came in, record strip, round score chip, seam, Working result, plus the logo's ball.",
       "**Do** show a wrong tip as a hollow, struck-through marker with a cross, and a correct one as fluoro with a tick.",
       "**Do** use the condensed voice (wdth 62, 850, uppercase) for codes, numerals and titles, and wdth 100 for reading and controls.",
       "**Do** pick text on club colours with `readableTextOn`, choose field colours with `fieldColours`, and always print the club code, on its field or in the lane beside it.",
       "**Do** keep UI text at 14px or more and captions at 12px or more, and meet WCAG AA in both light and dark.",
       "**Do** use the drawn 16px square-capped icons from `components/icons.tsx`.",
       "**Do** use native selects for pickers and put the choice in the URL.",
-      "**Do** keep motion to the seam's arrival and the Working reveal, and switch both off under reduced motion.",
+      "**Do** keep motion to the seam's arrival, the Working reveal, the finish strips, the ratings lines drawing in and the Brownlow vote cells filling, and switch them all off under reduced motion.",
+      "**Do** show the model's expected votes in fluoro steps and counted votes in ink; hatch and wash projected rounds so they stay behind played ones.",
       "**Do** define new colours as `light-dark()` tokens in `globals.css` and use them through their Tailwind names."
     ],
     "donts": [
