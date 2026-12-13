@@ -1,6 +1,6 @@
 // Team ratings for display: units (points vs average or Elo), ranking, selection and tooltip words. Pure.
 
-import type { RatingGame, RatingTeam } from "@/lib/api";
+import type { RatingGame, RatingHistory, RatingTeam } from "@/lib/api";
 import { team, venueName } from "@/lib/teams";
 
 export type RatingScale = "points" | "elo";
@@ -108,4 +108,14 @@ export function gameText(game: RatingGame): string {
   const verb =
     game.score_for > game.score_against ? "Win vs" : game.score_for < game.score_against ? "Loss vs" : "Draw vs";
   return `${verb} ${team(game.opponent).name} ${game.score_for}–${game.score_against} at ${venueName(game.venue)}`;
+}
+
+/** The season's state for the title chip, worded like the ladder's: "Final" once the Grand Final is in, "After
+ * {slot}" during the season (the latest slot with a game), "Pre-season" before any game. */
+export function ratingsStatus(history: Pick<RatingHistory, "slots" | "teams">): string {
+  const played = new Set(history.teams.flatMap((t) => t.points.filter((p) => p.game !== null).map((p) => p.slot)));
+  if (played.size === 0) return "Pre-season";
+  if (played.has("GF")) return "Final";
+  const latest = [...history.slots].reverse().find((s) => played.has(s.key));
+  return latest ? `After ${latest.label}` : "In progress";
 }

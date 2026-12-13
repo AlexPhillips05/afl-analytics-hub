@@ -103,3 +103,22 @@ describe("tooltip words", () => {
     expect(gameText({ ...game, score_for: 80 })).toBe("Draw vs Geelong Cats 80–80 at MCG");
   });
 });
+
+describe("ratingsStatus", () => {
+  const game = { opponent: "Geelong", venue: "M.C.G.", score_for: 80, score_against: 70, date: "2026-03-20" };
+  const pt = (slot: string, played: boolean) =>
+    ({ slot, rating: 1500, change: 0, bye: !played, game: played ? game : null });
+  const slots = [{ key: "start", label: "Start" }, { key: "R1", label: "Round 1" }, { key: "R2", label: "Round 2" },
+    { key: "GF", label: "Grand Final" }];
+  const history = (played: string[]) => ({
+    slots, teams: [{ team: "Sydney", rating: 1500, points: slots.map((s) => pt(s.key, played.includes(s.key))) }],
+  });
+
+  test("pre-season, after the latest played slot, then final once the Grand Final is in", async () => {
+    const { ratingsStatus } = await import("@/lib/ratings");
+    expect(ratingsStatus(history([]))).toBe("Pre-season");
+    expect(ratingsStatus(history(["R1"]))).toBe("After Round 1");
+    expect(ratingsStatus(history(["R1", "R2"]))).toBe("After Round 2");
+    expect(ratingsStatus(history(["R1", "R2", "GF"]))).toBe("Final");
+  });
+});

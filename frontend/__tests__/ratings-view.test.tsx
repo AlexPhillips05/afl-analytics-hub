@@ -295,3 +295,16 @@ test("each club line carries its colour for the dark-mode boost (club-line, --cl
   expect(sydney.style.getPropertyValue("--club")).toBe("#D3231A");
   expect(sydney).toHaveAttribute("stroke", "#D3231A");
 });
+
+test("a pre-season history lists the carried-over ratings and shows a note in place of the chart", () => {
+  const start = (name: string, rating: number) => ({
+    team: name, rating, points: [{ slot: "start", rating, change: 0, bye: false, game: null }],
+  });
+  const pre: RatingHistory = {
+    season: 2027, as_of: null, points_per_elo: 0.128, slots: [{ key: "start", label: "Start" }],
+    teams: [start("Sydney", 1640), start("Geelong", 1500)],
+  };
+  render(<RatingsView history={pre} />);
+  expect(screen.getByText("No games yet")).toBeTruthy();
+  expect(pressed()).toEqual(["Sydney", "Geelong"]);
+});
