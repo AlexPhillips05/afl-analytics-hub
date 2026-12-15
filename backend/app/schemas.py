@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 Source = Literal["live", "backtest"]
 
@@ -270,3 +270,109 @@ class BrownlowGames(BaseModel):
     source: Source
     counted: bool
     games: list[BrownlowGame]
+
+
+class FantasySeason(BaseModel):
+    season: int
+    source: str
+    rounds: list[int]
+
+
+class FantasySettings(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    league_size: int
+    def_: int = Field(alias="def")     # "def" is a Python keyword
+    mid: int
+    ruc: int
+    fwd: int
+    bench: int
+    sort: str
+
+
+class FantasyPlayerRow(BaseModel):
+    player_id: str
+    name: str
+    team: str                     # AFL Tables name (e.g. "Footscray"); the frontend maps it for display
+    positions: list[str]
+    position_fallback: bool
+    games_so_far: int
+    avg_so_far: float | None
+    expected_games_remaining: float
+    expected_rest_avg: float | None
+    expected_season_avg: float | None
+    expected_season_total: float
+    season_avg_p10: float | None
+    season_avg_p90: float | None
+    season_total_p10: float
+    season_total_p90: float
+    chance_next: float | None
+    af_proj_avg: float | None
+    af_status: str | None
+    ppr: float
+    vorp: float
+    vorp_position: str | None
+    rank: int
+
+
+class FantasyBoard(BaseModel):
+    season: int
+    round: int
+    source: str
+    remaining_rounds: int
+    settings: FantasySettings
+    players: list[FantasyPlayerRow]
+
+
+class FantasyRoundRow(BaseModel):
+    round: int
+    bye: bool
+    fixture_id: str | None
+    opponent: str | None
+    chance_of_playing: float
+    expected_score: float | None
+    score_sd: float | None
+
+
+class FantasyHistoryRow(BaseModel):
+    after_round: int
+    expected_season_avg: float | None
+    season_avg_p10: float | None
+    season_avg_p90: float | None
+    expected_games_remaining: float
+
+
+class FantasyGameRow(BaseModel):
+    round: int
+    date: date
+    fantasy_points: int | None
+    time_on_ground: int | None
+
+
+class FantasyEstimateRow(BaseModel):
+    fixture_id: str
+    player_id: str | None = None
+    name: str | None = None
+    status: str
+    position: str | None = None
+    expected_tog: float | None = None
+    expected_score: float
+    p10: float
+    p50: float
+    p90: float
+    stats: dict[str, float]
+
+
+class FantasyPlayerDetail(BaseModel):
+    season: int
+    player_id: str
+    rounds: list[FantasyRoundRow]
+    history: list[FantasyHistoryRow]
+    games: list[FantasyGameRow]
+    next_game: FantasyEstimateRow | None
+
+
+class FantasyRound(BaseModel):
+    season: int
+    round: int
+    games: list[FantasyEstimateRow]

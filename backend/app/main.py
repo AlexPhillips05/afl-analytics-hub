@@ -12,13 +12,16 @@ from fastapi.responses import JSONResponse
 from app import queries
 from app.brownlow import PlayerGame, sheet_cells
 from app.db import get_conn
+from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
+                         STARTER_LIMITS, points_per_round, vorp)
+from app.queries import FANTASY_ESTIMATE_STATS
 from app.metrics import match_bits, summarise, tip_correct
 from app.ratings import RatingRow, build_history
 from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlayer, BrownlowGames, BrownlowHistory,
                          BrownlowPlayer, BrownlowPoint, BrownlowRace, BrownlowSeason, BrownlowSheet,
                          BrownlowSheetPlayer, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam,
                          RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
-                         TeamRating)
+                         TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason)
 
 app = FastAPI(title="AFL Analytics Hub API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["GET"])  # Next.js dev
@@ -285,3 +288,103 @@ def brownlow_games(season: int, round: int, per_game: int = Query(5, ge=1), play
         BrownlowGame(fixture_id=fid, start_time=start, home_team=home, away_team=away, home_score=hs, away_score=aws,
                      home_win_prob=prob, players=by_game.get(fid, []))
         for fid, start, home, away, hs, aws, prob in games])
+
+
+FANTASY_SORTS = ("avg", "total", "vorp")
+
+
+def _fantasy_season(conn, season: int) -> tuple[str, list[int]]:
+    for s, source, rounds in queries.fantasy_seasons(conn):
+        if s == season:
+            return source, list(rounds)
+    raise HTTPException(status_code=404, detail=f"No fantasy projections for {season}")
+
+
+@app.get("/api/fantasy/seasons", response_model=list[FantasySeason])
+def fantasy_seasons(conn=Depends(get_conn)):
+    return [{"season": s, "source": src, "rounds": list(r)} for s, src, r in queries.fantasy_seasons(conn)]
+
+
+@app.get("/api/fantasy/players", response_model=FantasyBoard)
+def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
+                    league_size: int = DEFAULT_LEAGUE_SIZE,
+                    def_: int = Query(DEFAULT_STARTERS["DEF"], alias="def", ge=STARTER_LIMITS["DEF"][0],
+                                      le=STARTER_LIMITS["DEF"][1]),
+                    mid: int = Query(DEFAULT_STARTERS["MID"], ge=STARTER_LIMITS["MID"][0], le=STARTER_LIMITS["MID"][1]),
+                    ruc: int = Query(DEFAULT_STARTERS["RUC"], ge=STARTER_LIMITS["RUC"][0], le=STARTER_LIMITS["RUC"][1]),
+                    fwd: int = Query(DEFAULT_STARTERS["FWD"], ge=STARTER_LIMITS["FWD"][0], le=STARTER_LIMITS["FWD"][1]),
+                    bench: int = Query(DEFAULT_BENCH, ge=BENCH_LIMITS[0], le=BENCH_LIMITS[1]),
+                    position: str | None = None, conn=Depends(get_conn)):
+    if league_size not in LEAGUE_SIZES:
+        raise HTTPException(status_code=422, detail=f"league_size must be one of {list(LEAGUE_SIZES)}")
+    if sort not in FANTASY_SORTS:
+        raise HTTPException(status_code=422, detail=f"sort must be one of {list(FANTASY_SORTS)}")
+    if position is not None:
+        position = position.upper()
+        if position not in POSITIONS:
+            raise HTTPException(status_code=422, detail=f"position must be one of {list(POSITIONS)}")
+    source, rounds = _fantasy_season(conn, season)
+    round_ = rounds[-1] if round is None else round
+    if round_ not in rounds:
+        raise HTTPException(status_code=404, detail=f"No {season} projection after round {round_}")
+    rows = queries.fantasy_board(conn, season, source, round_)
+    starters = {"DEF": def_, "MID": mid, "RUC": ruc, "FWD": fwd}
+    players = []
+    for r in rows:
+        (pid, name, team, positions, fallback, games, avg, exp_games, rest_avg, season_avg, total, ap10, ap90,
+         tp10, tp90, chance, remaining, af_avg, af_status) = r
+        players.append({"player_id": pid, "name": name, "team": team, "positions": list(positions),
+                        "position_fallback": fallback, "games_so_far": games, "avg_so_far": avg,
+                        "expected_games_remaining": exp_games, "expected_rest_avg": rest_avg,
+                        "expected_season_avg": season_avg, "expected_season_total": total,
+                        "season_avg_p10": ap10, "season_avg_p90": ap90, "season_total_p10": tp10,
+                        "season_total_p90": tp90, "chance_next": chance, "af_proj_avg": af_avg,
+                        "af_status": af_status,
+                        "ppr": points_per_round(rest_avg, exp_games, remaining, season_avg)})
+    values = vorp([(p["player_id"], p["ppr"], p["positions"]) for p in players], league_size, starters, bench)
+    for p in players:
+        p["vorp"], p["vorp_position"] = values[p["player_id"]]
+    key = {"avg": lambda p: -(p["expected_season_avg"] or 0.0), "total": lambda p: -p["expected_season_total"],
+           "vorp": lambda p: -p["vorp"]}[sort]
+    players.sort(key=key)
+    if position:
+        players = [p for p in players if position in p["positions"]]
+    for rank, p in enumerate(players, start=1):
+        p["rank"] = rank
+    remaining = rows[0][16] if rows else 0
+    return {"season": season, "round": round_, "source": source, "remaining_rounds": remaining,
+            "settings": {"league_size": league_size, "def": def_, "mid": mid, "ruc": ruc, "fwd": fwd,
+                         "bench": bench, "sort": sort}, "players": players}
+
+
+def _estimate(row, with_player: bool) -> dict:
+    stats_at = 10 if with_player else 6
+    base = dict(zip(("fixture_id", "player_id", "name", "status", "position", "expected_tog", "expected_score", "p10",
+                     "p50", "p90"), row[:10])) if with_player else dict(zip(
+        ("fixture_id", "status", "expected_score", "p10", "p50", "p90"), row[:6]))
+    base["stats"] = dict(zip(FANTASY_ESTIMATE_STATS, row[stats_at:stats_at + len(FANTASY_ESTIMATE_STATS)]))
+    return base
+
+
+@app.get("/api/fantasy/player", response_model=FantasyPlayerDetail)
+def fantasy_player(season: int, player_id: str, conn=Depends(get_conn)):
+    source, _ = _fantasy_season(conn, season)
+    rounds = [{"round": r, "bye": fixture is None, "fixture_id": fixture, "opponent": opp, "chance_of_playing": ch,
+               "expected_score": exp, "score_sd": sd}
+              for r, fixture, opp, ch, exp, sd in queries.fantasy_player_rounds(conn, season, player_id)]
+    history = [dict(zip(("after_round", "expected_season_avg", "season_avg_p10", "season_avg_p90",
+                         "expected_games_remaining"), h))
+               for h in queries.fantasy_player_history(conn, season, source, player_id)]
+    if not history:
+        raise HTTPException(status_code=404, detail=f"No {season} projection for {player_id}")
+    games = [dict(zip(("round", "date", "fantasy_points", "time_on_ground"), g))
+             for g in queries.fantasy_player_games(conn, season, player_id)]
+    nxt = queries.fantasy_next_estimate(conn, season, player_id)
+    return {"season": season, "player_id": player_id, "rounds": rounds, "history": history, "games": games,
+            "next_game": _estimate(nxt, with_player=False) if nxt else None}
+
+
+@app.get("/api/fantasy/round", response_model=FantasyRound)
+def fantasy_round(season: int, round: int, conn=Depends(get_conn)):
+    rows = queries.fantasy_round_estimates(conn, season, round)
+    return {"season": season, "round": round, "games": [_estimate(r, with_player=True) for r in rows]}
