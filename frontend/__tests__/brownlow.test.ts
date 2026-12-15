@@ -62,6 +62,10 @@ describe("sheetHref", () => {
       .toBe("/brownlow?season=2026&round=12&games=9#game-abc");
     expect(sheetHref({ season: 2026, round: 12, games: 12 })).toBe("/brownlow?season=2026&round=12&games=12");
   });
+  test("carries the picked player after the games round", () => {
+    expect(sheetHref({ season: 2026, round: 12, games: 9, player: "CD_I1", fixtureId: "abc", sort: { key: "win", dir: "asc" } }))
+      .toBe("/brownlow?season=2026&round=12&games=9&player=CD_I1&sort=win&dir=asc#game-abc");
+  });
 });
 
 describe("sheetHref with a sort", () => {

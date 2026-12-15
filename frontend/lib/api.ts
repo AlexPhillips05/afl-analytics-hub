@@ -201,7 +201,7 @@ export type GamePlayerVotes = {
   p1: number;
   expected_votes: number;
   actual_votes: number | null;
-  outside_top: boolean; // polled votes but not in the game's top players by expected votes
+  outside_top: boolean; // polled votes (or the picked player) but not in the game's top players by expected votes
 };
 export type BrownlowGame = {
   fixture_id: string;
@@ -218,5 +218,5 @@ export type BrownlowGames = { season: number; round: number; source: Source; cou
 export const getBrownlowSeasons = () => get<BrownlowSeason[]>("/api/brownlow/seasons");
 export const getBrownlowSheet = (p: { season?: number; round?: number; limit?: number }) =>
   get<BrownlowSheet>("/api/brownlow/sheet", p);
-export const getBrownlowGames = (p: { season?: number; round?: number }) =>
+export const getBrownlowGames = (p: { season?: number; round?: number; player?: string }) =>
   get<BrownlowGames>("/api/brownlow/games", p);

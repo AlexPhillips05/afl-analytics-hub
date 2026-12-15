@@ -181,6 +181,23 @@ def test_games_uncounted_has_no_extras(sheet_client, test_url):
         ("Isaac Heeney", False), ("Errol Mills", False)]
 
 
+def test_games_add_the_picked_player_outside_the_top(sheet_client, test_url):
+    # A sheet cell's player always appears in his game: Mills (2nd by expected votes) follows a top-1, flagged.
+    _run(test_url, "UPDATE player_matches SET brownlow_votes = NULL")
+    first = _games(sheet_client, round=1, per_game=1, player="d").json()["games"][0]
+    assert [(p["name"], p["outside_top"]) for p in first["players"]] == [("Isaac Heeney", False), ("Errol Mills", True)]
+    # Only in his own game; a player already in the top (or not playing that round) adds nobody.
+    games = _games(sheet_client, round=1, per_game=1, player="a").json()["games"]
+    assert [[p["name"] for p in g["players"]] for g in games] == [["Isaac Heeney"], ["Liam Duggan"]]
+    games = _games(sheet_client, round=1, per_game=1, player="e").json()["games"]
+    assert [[p["name"] for p in g["players"]] for g in games] == [["Isaac Heeney"], ["Liam Duggan"]]
+
+
+def test_games_picked_player_who_polled_is_listed_once(sheet_client):
+    first = _games(sheet_client, round=1, per_game=1, player="b").json()["games"][0]
+    assert [p["name"] for p in first["players"]] == ["Isaac Heeney", "Tom Stewart", "Errol Mills"]
+
+
 def test_games_default_per_game_and_uncounted(sheet_client, test_url):
     _run(test_url, "UPDATE player_matches SET brownlow_votes = NULL")
     body = _games(sheet_client, round=1).json()

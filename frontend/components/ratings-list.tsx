@@ -100,7 +100,16 @@ export function RatingsList({ teams, selected, colours, scale, pointsPerElo, onT
                   <span className="hidden 2xl:inline">{club.name}</span>
                   <span className="sr-only 2xl:hidden"> ({club.name})</span>
                 </span>
-                <span className="cond w-16 text-right text-lg leading-none">{formatRating(t.rating, scale, pointsPerElo)}</span>
+                <span className="cond w-16 text-right text-lg leading-none">
+                  {rank.get(t.team) === 1 ? (
+                    // The top-rated club's rating: the model's verdict, on fluoro (as the Brownlow leader's win chance).
+                    <span data-top-rating="" className="marker-edge bg-marker px-1 text-marker-ink">
+                      {formatRating(t.rating, scale, pointsPerElo)}
+                    </span>
+                  ) : (
+                    formatRating(t.rating, scale, pointsPerElo)
+                  )}
+                </span>
                 <Change label="Last 3 games" width="w-14" text={formatChange(recentChange(t), scale, pointsPerElo)} />
                 <Change label="This season" width="w-16" text={formatChange(seasonChange(t), scale, pointsPerElo)} />
                 <span

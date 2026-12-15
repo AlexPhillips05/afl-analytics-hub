@@ -62,11 +62,20 @@ describe("CountSheet", () => {
     expect(screen.queryByRole("img", { name: /Brownlow Medal/ })).toBeNull();
   });
 
+  test("vote cells fill in a diagonal: delayed by column and by the row's place on screen", () => {
+    render(<CountSheet sheet={sheet(true)} projectedRounds={[1, 2]} />);
+    const fill = (name: string, round: number) => cellOf(name, round).querySelector<HTMLElement>(".vote-fill")!;
+    expect(fill("Nick Daicos", 1).style.getPropertyValue("--col")).toBe("0");
+    expect(fill("Nick Daicos", 1).style.getPropertyValue("--row")).toBe("0");
+    expect(fill("Max Gawn", 2).style.getPropertyValue("--col")).toBe("1");
+    expect(fill("Max Gawn", 2).style.getPropertyValue("--row")).toBe("2");
+  });
+
   test("each status gets its treatment and accessible text", () => {
     render(<CountSheet sheet={sheet(true)} projectedRounds={[1, 2]} />);
 
     const solid = screen.getByRole("link", { name: "Round 1: 2.9 expected votes, 3 actual" });
-    expect(solid).toHaveAttribute("href", "/brownlow?season=2026&round=2&games=1#game-F1");
+    expect(solid).toHaveAttribute("href", "/brownlow?season=2026&round=2&games=1&player=a#game-F1");
     expect(cellOf("Nick Daicos", 1).dataset.step).toBe("4");
     expect(cellOf("Nick Daicos", 1).querySelectorAll("[data-pip]")).toHaveLength(3);
     expect(cellOf("Nick Daicos", 2)).toHaveTextContent("Round 2: did not play");
@@ -79,7 +88,7 @@ describe("CountSheet", () => {
 
     // A small estimate still links; a lighter step and no pips for 0 actual votes.
     const faint = screen.getByRole("link", { name: "Round 1: 0.3 expected votes, 0 actual" });
-    expect(faint).toHaveAttribute("href", "/brownlow?season=2026&round=2&games=1#game-F1");
+    expect(faint).toHaveAttribute("href", "/brownlow?season=2026&round=2&games=1&player=c#game-F1");
     expect(cellOf("Max Gawn", 1).dataset.step).toBe("1");
     expect(cellOf("Max Gawn", 1).querySelectorAll("[data-pip]")).toHaveLength(0);
     expect(cellOf("Max Gawn", 2).dataset.step).toBe("3");
@@ -195,7 +204,7 @@ describe("CountSheet", () => {
     }
     // Cell links and round buttons keep the sort.
     expect(screen.getByRole("link", { name: "Round 1: 2.9 expected votes, 3 actual" }))
-      .toHaveAttribute("href", "/brownlow?season=2026&round=2&games=1&sort=top3&dir=desc#game-F1");
+      .toHaveAttribute("href", "/brownlow?season=2026&round=2&games=1&player=a&sort=top3&dir=desc#game-F1");
     expect(screen.getByRole("link", { name: "After round 1" }))
       .toHaveAttribute("href", "/brownlow?season=2026&round=1&sort=top3&dir=desc");
   });

@@ -68,13 +68,13 @@ export default async function LadderPage({ searchParams }: { searchParams: Searc
               <>
                 Projected from {run.simulations.toLocaleString("en-AU")}{" "}
                 simulations of the remaining games, using
-                each game&apos;s tip. Updated <LocalDate iso={run.generated_at} />.{" "}
-                {ladder.status === "pre-season" ? "No games played yet, so clubs are in projected order. " : null}
-                {ladder.status !== "final" ? "Chances allow for the model misjudging a club, most of all early in the season (see " : null}
+                each game&apos;s tip (see{" "}
                 <Link href="/about/ladder" className="font-semibold text-ink underline">
                   How the ladder is projected
                 </Link>
-                {ladder.status !== "final" ? ")." : null}
+                ).
+                <br />
+                Updated <LocalDate iso={run.generated_at} />.
               </>
             ) : (
               `Top ${ladder.finals_spots} play finals. Home-and-away games only.`

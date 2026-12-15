@@ -48,6 +48,8 @@ export default async function BrownlowPage({ searchParams }: { searchParams: Sea
 
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const sort = parseSheetSort(one(params.sort), one(params.dir));
+  // The player of the sheet cell that linked to the games list: listed and highlighted in his game.
+  const player = one(params.player) || undefined;
 
   let seasons: BrownlowSeason[];
   let sheet: BrownlowSheet | null = null;
@@ -66,7 +68,7 @@ export default async function BrownlowPage({ searchParams }: { searchParams: Sea
         // The games list shows the round picked from a sheet cell, else the sheet's own round. A round with no
         // games list just leaves the list out.
         try {
-          games = await getBrownlowGames({ season, round: gamesRound ?? sheet.round });
+          games = await getBrownlowGames({ season, round: gamesRound ?? sheet.round, player });
         } catch (error) {
           if (!(error instanceof ApiError && error.status === 404)) throw error;
         }
@@ -159,8 +161,9 @@ export default async function BrownlowPage({ searchParams }: { searchParams: Sea
       {/* The key comes first, so the marks are explained before the sheet is read. */}
       <SheetKey counted={sheet.counted} />
       {/* Keyed by season and round so the vote cells fill in again when the round changes. */}
-      <CountSheet key={`${sheet.season}-${sheet.round}`} sheet={sheet} projectedRounds={stored} sort={sort} games={gamesRound} />
-      {games ? <BrownlowGames data={games} asOf={sheet.round} /> : null}
+      <CountSheet key={`${sheet.season}-${sheet.round}`} sheet={sheet} projectedRounds={stored} sort={sort} games={gamesRound}
+        player={player} />
+      {games ? <BrownlowGames data={games} asOf={sheet.round} picked={player} /> : null}
     </Page>
   );
 }

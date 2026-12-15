@@ -15,10 +15,9 @@ import { team as clubFor } from "@/lib/teams";
 export type Hover = { team: string; slot: number | null } | null;
 
 // top 8: the top tick label centres on the list's column headings beside the chart.
-// The average line's fluoro chips: a 1px ink edge in light mode, none in dark mode (--marker-edge-bar), where a dark
-// edge on the charcoal ground only reads as a smudge. (The hovered point and its chip keep the ink edge in both modes.)
-const FLUORO_CHIP = "bg-marker text-marker-ink shadow-[inset_0_0_0_1px_var(--marker-edge-bar)]";
-const AVERAGE_CHIP = `pointer-events-none absolute px-1 text-xs leading-4 font-semibold ${FLUORO_CHIP}`;
+// The average line's labels: ink, in the axis labels' size but semibold, so the line reads as the scale's zero without
+// fluoro (the list's top rating is the chart's one fluoro mark, besides the hovered point).
+const AVERAGE_LABEL = "pointer-events-none absolute text-xs leading-4 font-semibold text-ink";
 
 export const PAD = { left: 44, right: 72, top: 8, bottom: 28 };
 
@@ -198,13 +197,13 @@ export function RatingsChart({ history, selected, colours, scale, hover, onHover
         </svg>
       ) : null}
       {width > 0 && height > 0 ? (
-        // The average line's labels on fluoro chips (the model's zero point, always on show).
+        // The average line's labels in ink (the scale's zero point, always on show).
         <>
-          <span data-average="" aria-hidden="true" className={AVERAGE_CHIP}
+          <span data-average="" aria-hidden="true" className={AVERAGE_LABEL}
                 style={{ left: plot.left - 6, top: y(AVERAGE_ELO), transform: "translate(-100%, -50%)" }}>
             {scale === "points" && ppe !== null ? "0" : `${AVERAGE_ELO}`}
           </span>
-          <span data-average="" aria-hidden="true" className={AVERAGE_CHIP}
+          <span data-average="" aria-hidden="true" className={AVERAGE_LABEL}
                 style={{ left: plot.right + 6, top: y(AVERAGE_ELO), transform: "translateY(-50%)" }}>
             Average
           </span>

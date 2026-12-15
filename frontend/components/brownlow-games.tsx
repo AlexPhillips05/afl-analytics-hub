@@ -36,32 +36,43 @@ const COL = {
 
 const one = (n: number) => n.toFixed(1);
 
+/** The picked player's row (from a sheet cell): an 8% ink tint, as the sheet's winner row, edged by a 3px ink bar;
+ * it reaches 8px either side so the row's content stays in line with the others. Never fluoro. */
+const PICKED_ROW = "-mx-2 px-2 bg-[color-mix(in_srgb,var(--ink)_8%,var(--ground))] shadow-[inset_3px_0_0_var(--ink)]";
+
 /** Each player's chip wears the colour his club wears in this game's band (the away club's clash colour when the two
  * primaries clash), so a chip always matches its field. */
-function Players({ game, counted, colours }: {
-  game: BrownlowGame; counted: boolean; colours: { home: string; away: string };
+function Players({ game, counted, colours, picked }: {
+  game: BrownlowGame; counted: boolean; colours: { home: string; away: string }; picked?: string;
 }) {
-  // The top players by expected votes, then (after a dashed rule) any others who polled, in the order given.
-  const players = [...game.players.filter((p) => !p.outside_top).sort((a, b) => b.expected_votes - a.expected_votes),
-    ...game.players.filter((p) => p.outside_top)];
-  const firstExtra = players.find((p) => p.outside_top);
+  // The top players by expected votes; then (each group after a dashed rule) any others who polled, in the order
+  // given, and the picked player when he is outside the top and did not poll.
+  const top = game.players.filter((p) => !p.outside_top).sort((a, b) => b.expected_votes - a.expected_votes);
+  const polled = game.players.filter((p) => p.outside_top && counted && (p.actual_votes ?? 0) > 0);
+  const rest = game.players.filter((p) => p.outside_top && !polled.includes(p));
+  const players = [...top, ...polled, ...rest];
+  const groupLabel = new Map<GamePlayerVotes, string>();
+  if (polled.length > 0) groupLabel.set(polled[0], "Also polled");
+  if (rest.length > 0) groupLabel.set(rest[0], `Outside the top ${top.length}`);
   // The model's call for the 3 votes: the player with the best chance of them (not always the top expected).
-  const lead = players.reduce<GamePlayerVotes | null>(
-    (best, p) => (p.outside_top || (best !== null && p.p3 <= best.p3) ? best : p), null);
+  const lead = top.reduce<GamePlayerVotes | null>((best, p) => (best !== null && p.p3 <= best.p3 ? best : p), null);
   return (
     <ol className="flex flex-col">
       {players.map((p) => {
         const club = team(p.team);
-        const top = p === lead;
+        const isLead = p === lead;
+        const label = groupLabel.get(p);
+        const isPicked = p.player_id === picked;
         return (
           <li
             key={p.player_id}
+            aria-current={isPicked ? "true" : undefined}
             className={`flex items-center gap-2 border-t py-1.5 text-sm leading-5 first:border-t-0 ${
-              p === firstExtra ? "flex-wrap border-dashed border-rule-strong" : ""
-            }`}
+              label ? "flex-wrap border-dashed border-rule-strong" : ""
+            } ${isPicked ? PICKED_ROW : ""}`}
           >
-            {p === firstExtra ? (
-              <span className="basis-full text-xs leading-4 font-semibold text-muted">Also polled</span>
+            {label ? (
+              <span className="basis-full text-xs leading-4 font-semibold text-muted">{label}</span>
             ) : null}
             <ClubChip club={club} colour={p.team === game.home_team ? colours.home : colours.away} />
             <span className="ml-1 min-w-0 grow font-semibold">
@@ -75,7 +86,7 @@ function Players({ game, counted, colours }: {
             <span className={COL.expected}>
               <span
                 className={`cond inline-flex h-6 w-11 items-center justify-center text-base leading-none ${
-                  top ? "marker-edge bg-marker text-marker-ink" : ""
+                  isLead ? "marker-edge bg-marker text-marker-ink" : ""
                 }`}
               >
                 <span className="sr-only">Expected votes </span>
@@ -136,7 +147,9 @@ function TipOutcome({ game, home, away, prob }: { game: BrownlowGame; home: Team
   );
 }
 
-function GameBlock({ game, counted, row }: { game: BrownlowGame; counted: boolean; row: number }) {
+function GameBlock({ game, counted, row, picked }: {
+  game: BrownlowGame; counted: boolean; row: number; picked?: string;
+}) {
   const home = team(game.home_team);
   const away = team(game.away_team);
   const colours = fieldColours(home, away);
@@ -171,7 +184,7 @@ function GameBlock({ game, counted, row }: { game: BrownlowGame; counted: boolea
         </p>
       )}
       {game.players.length > 0 ? (
-        <Players game={game} counted={counted} colours={colours} />
+        <Players game={game} counted={counted} colours={colours} picked={picked} />
       ) : (
         <p className="text-sm leading-6 text-muted">Votes estimated once the coaches votes are in</p>
       )}
@@ -194,8 +207,9 @@ function ColumnHeads({ counted, className = "" }: { counted: boolean; className?
   );
 }
 
-/** The chosen round's games with each one's five likeliest vote-getters; sheet cells link here by game id. */
-export function BrownlowGames({ data, asOf }: { data: Games; asOf: number }) {
+/** The chosen round's games with each one's five likeliest vote-getters; sheet cells link here by game id, and the
+ * cell's player (`picked`) is highlighted in his game. */
+export function BrownlowGames({ data, asOf, picked }: { data: Games; asOf: number; picked?: string }) {
   return (
     <section id="games" aria-labelledby="games-heading" className="flex scroll-mt-6 flex-col gap-3">
       <div className="flex flex-col gap-1">
@@ -213,7 +227,7 @@ export function BrownlowGames({ data, asOf }: { data: Games; asOf: number }) {
           <ColumnHeads counted={data.counted} />
           {data.games.length > 1 ? <ColumnHeads counted={data.counted} className="hidden lg:flex" /> : null}
           {data.games.map((g, i) => (
-            <GameBlock key={g.fixture_id} game={g} counted={data.counted} row={i} />
+            <GameBlock key={g.fixture_id} game={g} counted={data.counted} row={i} picked={picked} />
           ))}
         </div>
       )}

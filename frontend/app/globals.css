@@ -246,8 +246,9 @@
   }
 }
 
-/* Brownlow count sheet: on a round change the vote cells fill left to right, one column after another (18ms apart,
-   520ms each: the pace of the seams and ladder strips), so the season's votes draw up to the AFTER rule. The sheet remounts (keyed by season and round) to replay it. */
+/* Brownlow count sheet: on a round change the vote cells fill left to right, each 18ms after the cell to its left and
+   the cell above (520ms each: the pace of the seams and ladder strips), so the season's votes sweep in on a diagonal
+   from the top left, as the ladder's finish strips do. The sheet remounts (keyed by season and round) to replay it. */
 @keyframes vote-fill {
   from {
     clip-path: inset(0 100% 0 0);
@@ -255,10 +256,41 @@
 }
 .vote-fill {
   animation: vote-fill 520ms var(--ease-out-quart) both;
-  animation-delay: calc(var(--col, 0) * 18ms);
+  animation-delay: calc((var(--col, 0) + var(--row, 0)) * 18ms);
 }
 @media (prefers-reduced-motion: reduce) {
   .vote-fill {
+    animation: none;
+  }
+}
+
+/* Brownlow range bars: each bar draws out from zero votes as the sheet's cells fill. The 10-90% band wipes in left to
+   right while the fluoro expected block slides from 0 to its place, and the actual tick follows 120ms behind it, so
+   the outcome lands last. Rows start 18ms apart (the cells' diagonal); 520ms ease-out-quart, the seams' pace. */
+@keyframes range-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes range-slide {
+  from {
+    transform: translateX(0);
+  }
+}
+.range-wipe {
+  animation: range-wipe 520ms var(--ease-out-quart) both;
+  animation-delay: calc(var(--row, 0) * 18ms);
+}
+.range-slide {
+  animation: range-slide 520ms var(--ease-out-quart) both;
+  animation-delay: calc(var(--row, 0) * 18ms);
+}
+.range-slide[data-mark="actual"] {
+  animation-delay: calc(var(--row, 0) * 18ms + 120ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .range-wipe,
+  .range-slide {
     animation: none;
   }
 }

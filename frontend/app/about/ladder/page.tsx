@@ -24,6 +24,10 @@ export default function AboutLadderPage() {
           a full ladder; across all 10,000, the page shows how often each club finished in each place.
         </p>
         <p>
+          The table itself follows the real ladder: points, then percentage. Before the first game every club is
+          level, so until then clubs are listed in projected order, by expected points and then expected percentage.
+        </p>
+        <p>
           A rating is only the model&apos;s best guess, and early in a season it can be well off. So each run also
           allows for the model having misjudged each club: before the run starts, every club&apos;s strength is
           nudged up or down by a random amount and stays that way for the whole run. Some runs give a top club a
