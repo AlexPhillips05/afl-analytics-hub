@@ -251,6 +251,7 @@ model Fixture {
   match         Match?       @relation(fields: [matchId], references: [id], onDelete: SetNull)
   predictions   Prediction[]
   brownlowEstimates BrownlowEstimate[]
+  fantasyEstimates  FantasyEstimate[]
 
   @@index([season, roundNumber])
   @@map("fixtures")
@@ -418,6 +419,7 @@ model Player {
   matches   PlayerMatch[]
   estimates BrownlowEstimate[]
   brownlowProjections BrownlowProjection[]
+  fantasyEstimates FantasyEstimate[]
 
   @@map("players")
 }
@@ -512,4 +514,57 @@ model BrownlowProjection {
 
   @@id([season, round, source, playerId])
   @@map("brownlow_projections")
+}
+
+// ---------- AFL Fantasy (data_pipeline/fetch_lineups.R, project_fantasy.py, seed_fantasy_backtest.py) ----------
+
+// Team sheets of the next round from the AFL API (fitzRoy fetch_lineup), fully replaced each fetch; no FKs.
+// team_status as returned: "FINAL_TEAM" once the final 23 + 3 emergencies are named (Friday); any other value is
+// the extended squad (Thursday).
+model RawAflLineup {
+  id          Int      @id @default(autoincrement())
+  providerId  String   @map("provider_id") // AFL API match id = fixtures.id
+  season      Int
+  roundNumber Int      @map("round_number") // AFL API numbering (Opening Round = 0)
+  team        String // AFL API name (fixture/names.py maps it)
+  playerId    String   @map("player_id")
+  givenName   String   @map("given_name")
+  surname     String
+  position    String? // named position: BPL ... RK, INT, EMERG
+  teamStatus  String?  @map("team_status")
+  fetchedAt   DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@map("raw_afl_lineups")
+}
+
+// One row per player per fixture per source ("live" / "backtest"): the projected AFL Fantasy score if they play.
+// Keyed by fixture (never deleted), not match. A live row is rewritten until its fixture starts, then never changed.
+model FantasyEstimate {
+  fixtureId     String   @map("fixture_id")
+  playerId      String   @map("player_id")
+  source        String // "live" or "backtest"
+  status        String // expected | selected | bench | emergency
+  position      String? // named (or last named) position
+  expectedTog   Float    @map("expected_tog")
+  kicks         Float
+  handballs     Float
+  marks         Float
+  tackles       Float
+  freesFor      Float    @map("frees_for")
+  freesAgainst  Float    @map("frees_against")
+  hitouts       Float
+  goals         Float
+  behinds       Float
+  expectedScore Float    @map("expected_score")
+  p10           Float
+  p50           Float
+  p90           Float
+  modelVersion  String   @map("model_version")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6) // set by db/fantasy.py on rewrite
+  fixture       Fixture  @relation(fields: [fixtureId], references: [id])
+  player        Player   @relation(fields: [playerId], references: [id])
+
+  @@id([fixtureId, playerId, source])
+  @@map("fantasy_estimates")
 }
