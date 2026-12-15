@@ -8,7 +8,7 @@ from fantasy.features import FeatureSettings, build_features
 from fantasy.rates import fit_rate
 from fantasy.scoring import STATS, WEIGHTS
 from fantasy.simulate import fit_sim_params
-from fantasy.tog import fit_tog
+from fantasy.tog import fit_tog, residual_keys, with_residuals
 
 FIRST_SEASON = 2012
 DEV_LAST = 2021
@@ -91,16 +91,48 @@ def select_settings(games: pd.DataFrame, grid=SETTINGS_GRID,
     return best[0], best[1], table
 
 
+# Seasons (the last ones of a training range) whose out-of-fold predictions fit the range spread and TOG pools.
+OOF_SEASONS = 6
+
+
+def oof_sim_inputs(features: pd.DataFrame, index: pd.Index, tog_kind: str, rate_kinds: dict[str, str],
+                   n_seasons: int = OOF_SEASONS):
+    """Walk-forward over the last n_seasons of features.loc[index]: (counts, mu, lines, TOG residuals, residual
+    keys) where mu and the TOG predictions come from models fitted on earlier seasons only."""
+    rows = features.loc[index]
+    seasons = sorted(rows["season"].unique())[-n_seasons:]
+    parts = []
+    for season in seasons:
+        train, val = rows[rows["season"] < season], rows[rows["season"] == season]
+        if train.empty or val.empty:
+            continue
+        tog = fit_tog(tog_kind, train)
+        rates = np.column_stack([fit_rate(s, rate_kinds[s], train).predict_rate(val) for s in STATS])
+        parts.append((val[list(STATS)].to_numpy(float), rates * val["exposure"].to_numpy(float)[:, None],
+                      val["line"].to_numpy(), val["time_on_ground"].to_numpy(float) - tog.predict(val),
+                      residual_keys(val).to_numpy()))
+    if not parts:
+        raise ValueError("No season has earlier training seasons for out-of-fold inputs")
+    return tuple(np.concatenate([p[i] for p in parts]) for i in range(5))
+
+
 def fit_components(features: pd.DataFrame, index: pd.Index, tog_kind: str, rate_kinds: dict[str, str],
-                   direct_kind: str):
-    """(TogModel, {stat: RateModel}, DirectModel, SimParams, debut mean) fitted on features.loc[index]."""
+                   direct_kind: str, oof: bool = True):
+    """(TogModel, {stat: RateModel}, DirectModel, SimParams, debut mean) fitted on features.loc[index]. With oof (the
+    default) the range spread and TOG residual pools come from out-of-fold predictions (oof_sim_inputs)."""
     train = features.loc[index]
     tog = fit_tog(tog_kind, train)
     rates = {s: fit_rate(s, rate_kinds[s], train) for s in STATS}
     direct = fit_direct(direct_kind, train)
-    mu = (np.column_stack([rates[s].predict_rate(train) for s in STATS])
-          * train["exposure"].to_numpy(float)[:, None])
-    sim = fit_sim_params(train[list(STATS)].to_numpy(float), mu, train["line"].to_numpy())
+    if oof:
+        counts, mu, lines, resid, keys = oof_sim_inputs(features, index, tog_kind, rate_kinds)
+        tog = with_residuals(tog, resid, keys)
+    else:
+        counts = train[list(STATS)].to_numpy(float)
+        mu = (np.column_stack([rates[s].predict_rate(train) for s in STATS])
+              * train["exposure"].to_numpy(float)[:, None])
+        lines = train["line"].to_numpy()
+    sim = fit_sim_params(counts, mu, lines)
     return tog, rates, direct, sim, debut_mean(train)
 
 

@@ -23,6 +23,9 @@ model Team {
   eloSeasonRatings EloSeasonRating[]
   playerMatches PlayerMatch[]
   brownlowProjections BrownlowProjection[]
+  clubLists                ClubList[]
+  fantasySeasonProjections FantasySeasonProjection[]
+  fantasyRoundProjections  FantasyRoundProjection[]
 
   @@map("teams")
 }
@@ -416,10 +419,18 @@ model Player {
   id        String             @id // AFL API id, e.g. "CD_I1000953"
   givenName String             @map("given_name")
   surname   String
+  dateOfBirth DateTime? @map("date_of_birth") @db.Date
+  draftYear   Int?      @map("draft_year")
+  debutYear   Int?      @map("debut_year")
   matches   PlayerMatch[]
   estimates BrownlowEstimate[]
   brownlowProjections BrownlowProjection[]
   fantasyEstimates FantasyEstimate[]
+  clubLists                ClubList[]
+  fantasyPositions         FantasyPosition[]
+  fantasyBenchmarks        FantasyBenchmark[]
+  fantasySeasonProjections FantasySeasonProjection[]
+  fantasyRoundProjections  FantasyRoundProjection[]
 
   @@map("players")
 }
@@ -567,4 +578,139 @@ model FantasyEstimate {
 
   @@id([fixtureId, playerId, source])
   @@map("fantasy_estimates")
+}
+
+// ---------- AFL Fantasy season projection (spec 2) ----------
+
+// Club lists from the AFL API (fitzRoy fetch_player_details), one row per player per club per season. The fetched
+// seasons' rows are replaced (fetch_squads.R: the latest season each run; --all: 2012 on); no FKs.
+model RawAflSquad {
+  id           Int       @id @default(autoincrement())
+  providerId   String    @map("provider_id") // AFL API player id, e.g. "CD_I1000953"
+  team         String // the fitzRoy team argument, e.g. "Western Bulldogs"
+  season       Int
+  givenName    String    @map("given_name")
+  surname      String
+  dateOfBirth  DateTime? @map("date_of_birth") @db.Date
+  draftYear    Int?      @map("draft_year")
+  debutYear    Int?      @map("debut_year")
+  aflPosition  String?   @map("afl_position") // e.g. KEY_FORWARD, MIDFIELDER
+  jumperNumber Int?      @map("jumper_number")
+  fetchedAt    DateTime  @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@index([season])
+  @@map("raw_afl_squads")
+}
+
+// The AFL Fantasy player file (fantasy.afl.com.au/data/afl/players.json), fully replaced each fetch; no FKs.
+model RawAflFantasyPlayer {
+  id          Int      @id @default(autoincrement())
+  fantasyId   Int      @map("fantasy_id") // AFL API numeric id: our player id is "CD_I" + fantasy_id
+  givenName   String   @map("given_name")
+  surname     String
+  squad       String? // club name from squads.json
+  positions   String? // codes in the file's order, e.g. "MID,FWD"
+  status      String? // playing, not-playing, injured, medical_sub, ...
+  cost        Int?
+  projAvg     Float?   @map("proj_avg")
+  adp         Float?
+  ownedBy     Float?   @map("owned_by")
+  gamesPlayed Int?     @map("games_played")
+  avgPoints   Float?   @map("avg_points")
+  fetchedAt   DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@map("raw_afl_fantasy_players")
+}
+
+// Who is on each club's list each season (load_fantasy_lists.py; replaced per season).
+model ClubList {
+  season   Int
+  teamId   Int    @map("team_id")
+  playerId String @map("player_id")
+  team     Team   @relation(fields: [teamId], references: [id])
+  player   Player @relation(fields: [playerId], references: [id])
+
+  @@id([season, teamId, playerId])
+  @@index([season, playerId])
+  @@map("club_lists")
+}
+
+// AFL Fantasy positions (1-3 of DEF/MID/RUC/FWD), a row only when a player's positions change; from_round = the
+// next round to be played when loaded. fallback = our line, not AFL Fantasy's.
+model FantasyPosition {
+  season    Int
+  fromRound Int      @map("from_round")
+  playerId  String   @map("player_id")
+  positions String[]
+  fallback  Boolean
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  player    Player   @relation(fields: [playerId], references: [id])
+
+  @@id([season, fromRound, playerId])
+  @@map("fantasy_positions")
+}
+
+// AFL Fantasy's own projection and status per player, one snapshot per season x next round.
+model FantasyBenchmark {
+  season    Int
+  round     Int
+  playerId  String   @map("player_id")
+  projAvg   Float?   @map("proj_avg")
+  status    String?
+  cost      Int?
+  adp       Float?
+  ownedBy   Float?   @map("owned_by")
+  fetchedAt DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+  player    Player   @relation(fields: [playerId], references: [id])
+
+  @@id([season, round, playerId])
+  @@map("fantasy_benchmarks")
+}
+
+// Season projection per player after each round (-1 = pre-season). Home-and-away games only.
+model FantasySeasonProjection {
+  season                 Int
+  afterRound             Int      @map("after_round")
+  source                 String // "live" or "backtest"
+  playerId               String   @map("player_id")
+  teamId                 Int      @map("team_id")
+  gamesSoFar             Int      @map("games_so_far")
+  avgSoFar               Float?   @map("avg_so_far")
+  expectedGamesRemaining Float    @map("expected_games_remaining")
+  expectedRestAvg        Float?   @map("expected_rest_avg")
+  expectedSeasonAvg      Float?   @map("expected_season_avg")
+  expectedSeasonTotal    Float    @map("expected_season_total")
+  seasonAvgP10           Float?   @map("season_avg_p10")
+  seasonAvgP90           Float?   @map("season_avg_p90")
+  seasonTotalP10         Float    @map("season_total_p10")
+  seasonTotalP90         Float    @map("season_total_p90")
+  chanceNext             Float?   @map("chance_next")
+  remainingRounds        Int      @map("remaining_rounds")
+  simulations            Int
+  modelVersion           String   @map("model_version")
+  generatedAt            DateTime @default(now()) @map("generated_at") @db.Timestamptz(6)
+  player                 Player   @relation(fields: [playerId], references: [id])
+  team                   Team     @relation(fields: [teamId], references: [id])
+
+  @@id([season, afterRound, source, playerId])
+  @@map("fantasy_season_projections")
+}
+
+// Live per-round projections for the rest of the season (replaced each run). A bye has no fixture.
+model FantasyRoundProjection {
+  season          Int
+  round           Int
+  playerId        String   @map("player_id")
+  teamId          Int      @map("team_id")
+  fixtureId       String?  @map("fixture_id")
+  opponentId      Int?     @map("opponent_id")
+  chanceOfPlaying Float    @map("chance_of_playing")
+  expectedScore   Float?   @map("expected_score") // if he plays
+  scoreSd         Float?   @map("score_sd")
+  generatedAt     DateTime @default(now()) @map("generated_at") @db.Timestamptz(6)
+  player          Player   @relation(fields: [playerId], references: [id])
+  team            Team     @relation(fields: [teamId], references: [id])
+
+  @@id([season, round, playerId])
+  @@map("fantasy_round_projections")
 }

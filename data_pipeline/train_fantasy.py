@@ -38,8 +38,9 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 MODEL_PATH = DATA_DIR / "fantasy_model.joblib"
 HOLDOUT_MODEL_PATH = DATA_DIR / "fantasy_holdout_model.joblib"
 REPORT_PATH = DATA_DIR / "fantasy_report.json"
-# Times the 2022-2026 holdout has been scored. A second look must be recorded here, with the reason in the spec.
-HOLDOUT_LOOKS = 1
+# Times the 2022-2026 holdout has been scored. Look 2 (2026-12-15): ranges refitted out-of-fold (spec 2); point
+# predictions unchanged.
+HOLDOUT_LOOKS = 2
 HOLDOUT_DRAWS = 1000
 
 
@@ -133,7 +134,9 @@ def main() -> int:
     save(final, MODEL_PATH)
 
     report = {
-        "trained": today, "holdout_looks": HOLDOUT_LOOKS, "validation_seasons": list(VALIDATION_SEASONS),
+        "trained": today, "holdout_looks": HOLDOUT_LOOKS,
+        "look_note": "look 2: ranges (sigma, correlations, TOG pools) fitted out-of-fold",
+        "validation_seasons": list(VALIDATION_SEASONS),
         "settings": vars(settings), "settings_table": settings_table,
         "tog": {"cv_mae": tog_mae, "kind": tog_kind},
         "rates": {"cv_deviance": rate_dev, "kinds": rate_kinds},

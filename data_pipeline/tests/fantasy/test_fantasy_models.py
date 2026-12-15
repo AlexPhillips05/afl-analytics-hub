@@ -45,3 +45,12 @@ def test_direct_model_learns_from_form(kind):
     rows["fantasy_points"] = rows["fp_base"] + RNG.normal(0, 5, N)
     pred = fit_direct(kind, rows).predict(rows)
     assert np.corrcoef(pred, rows["fantasy_points"])[0, 1] > 0.95
+
+
+def test_with_residuals_replaces_the_pools():
+    from fantasy.tog import with_residuals
+    rows = _zeros(TOG_COLUMNS)
+    rows["tog_ewm"] = RNG.uniform(50, 95, N)
+    rows["time_on_ground"] = rows["tog_ewm"] + RNG.normal(0, 3, N)
+    model = with_residuals(fit_tog("ridge", rows), np.full(10, 7.0), np.array(["bench|2"] * 10))
+    assert set(model.residuals) == {"bench|2"} and (model.residual_pool("bench|2") == 7.0).all()

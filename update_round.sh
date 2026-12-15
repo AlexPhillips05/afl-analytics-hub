@@ -15,7 +15,9 @@
 # 2022-2026 backtest), tune_elo.py (re-tune Elo constants), train_brownlow.py and seed_brownlow_backtest.py (retrain
 # the Brownlow model and rebuild its backtest; then replay_brownlow.py to rebuild the projection backtest; do this
 # once a season, after the count), train_fantasy.py and seed_fantasy_backtest.py (retrain the fantasy model and
-# rebuild its backtest; once a season), update_lineups.sh (team sheets: Thursday and Friday).
+# rebuild its backtest; once a season), replay_fantasy_season.py (--fit, then the replay:
+# refit the season projection once a season, after train_fantasy.py), fetch_squads.R --all (list history, once),
+# update_lineups.sh (team sheets: Thursday and Friday).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,6 +41,10 @@ STEPS=(
   "Estimate Brownlow votes|python data_pipeline/estimate_brownlow.py"
   "Project Brownlow count|python data_pipeline/project_brownlow.py"
   "Project fantasy (pre-lineups)|python data_pipeline/project_fantasy.py"
+  "Fetch club lists (AFL API)|Rscript data_pipeline/fetch_squads.R"
+  "Fetch AFL Fantasy players|Rscript data_pipeline/fetch_fantasy_players.R"
+  "Load lists, positions and benchmarks|python data_pipeline/load_fantasy_lists.py"
+  "Project fantasy season|python data_pipeline/project_fantasy_season.py"
 )
 
 if $DRY_RUN; then

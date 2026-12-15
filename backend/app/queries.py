@@ -396,3 +396,103 @@ def brownlow_game_players(conn, season: int, round_: int, source: str, per_game:
         ORDER BY r.fixture_id, (r.place > %(n)s),
                  CASE WHEN r.place > %(n)s THEN r.brownlow_votes END DESC NULLS LAST, r.place
     """, {"s": season, "r": round_, "src": source, "n": per_game, "counted": counted, "p": player})
+
+
+def fantasy_seasons(conn) -> list[tuple]:
+    """(season, source, [after rounds]) — live when a season has live rows, else backtest; newest first."""
+    return _all(conn, """
+        WITH s AS (
+            SELECT season, source, array_agg(DISTINCT after_round ORDER BY after_round) AS rounds
+            FROM fantasy_season_projections GROUP BY season, source
+        )
+        SELECT season, source, rounds FROM s
+        WHERE source = 'live' OR NOT EXISTS (SELECT 1 FROM s l WHERE l.season = s.season AND l.source = 'live')
+        ORDER BY season DESC
+    """, {})
+
+
+def fantasy_board(conn, season: int, source: str, after_round: int) -> list[tuple]:
+    """Season projection rows with the positions and benchmark in force for the next round."""
+    return _all(conn, """
+        WITH pos AS (
+            SELECT DISTINCT ON (player_id) player_id, positions, fallback FROM fantasy_positions
+            WHERE season = %(s)s
+            ORDER BY player_id,
+                     CASE WHEN from_round <= %(next)s THEN from_round ELSE -1000 - from_round END DESC
+        ), bench AS (
+            SELECT DISTINCT ON (player_id) player_id, proj_avg, status FROM fantasy_benchmarks
+            WHERE season = %(s)s
+            ORDER BY player_id, CASE WHEN round <= %(next)s THEN round ELSE -1000 - round END DESC
+        )
+        SELECT f.player_id, p.given_name || ' ' || p.surname, t.name, coalesce(pos.positions, '{}'),
+               coalesce(pos.fallback, true), f.games_so_far, f.avg_so_far, f.expected_games_remaining,
+               f.expected_rest_avg, f.expected_season_avg, f.expected_season_total, f.season_avg_p10,
+               f.season_avg_p90, f.season_total_p10, f.season_total_p90, f.chance_next, f.remaining_rounds,
+               bench.proj_avg, bench.status
+        FROM fantasy_season_projections f
+        JOIN players p ON p.id = f.player_id
+        JOIN teams t ON t.id = f.team_id
+        LEFT JOIN pos ON pos.player_id = f.player_id
+        LEFT JOIN bench ON bench.player_id = f.player_id
+        WHERE f.season = %(s)s AND f.source = %(src)s AND f.after_round = %(r)s
+        ORDER BY f.expected_season_avg DESC NULLS LAST, p.surname
+    """, {"s": season, "src": source, "r": after_round, "next": after_round + 1})
+
+
+def fantasy_player_rounds(conn, season: int, player_id: str) -> list[tuple]:
+    return _all(conn, """
+        SELECT r.round, r.fixture_id, o.name, r.chance_of_playing, r.expected_score, r.score_sd
+        FROM fantasy_round_projections r LEFT JOIN teams o ON o.id = r.opponent_id
+        WHERE r.season = %(s)s AND r.player_id = %(p)s ORDER BY r.round
+    """, {"s": season, "p": player_id})
+
+
+def fantasy_player_history(conn, season: int, source: str, player_id: str) -> list[tuple]:
+    return _all(conn, """
+        SELECT after_round, expected_season_avg, season_avg_p10, season_avg_p90, expected_games_remaining
+        FROM fantasy_season_projections
+        WHERE season = %(s)s AND source = %(src)s AND player_id = %(p)s ORDER BY after_round
+    """, {"s": season, "src": source, "p": player_id})
+
+
+def fantasy_player_games(conn, season: int, player_id: str) -> list[tuple]:
+    return _all(conn, """
+        SELECT m.round_number, m.date, pm.fantasy_points, pm.time_on_ground
+        FROM player_matches pm JOIN matches m ON m.id = pm.match_id
+        WHERE m.season = %(s)s AND NOT m.is_final AND pm.player_id = %(p)s ORDER BY m.date
+    """, {"s": season, "p": player_id})
+
+
+FANTASY_ESTIMATE_STATS = ("kicks", "handballs", "marks", "tackles", "frees_for", "frees_against", "hitouts", "goals",
+                          "behinds")
+
+
+def fantasy_round_estimates(conn, season: int, round_: int) -> list[tuple]:
+    """Spec 1 next-game projections of a round's fixtures (live rows, else backtest), by expected score."""
+    stats = ", ".join(f"e.{s}" for s in FANTASY_ESTIMATE_STATS)
+    return _all(conn, f"""
+        WITH src AS (
+            SELECT CASE WHEN EXISTS (
+                SELECT 1 FROM fantasy_estimates e JOIN fixtures f ON f.id = e.fixture_id
+                WHERE f.season = %(s)s AND f.round_number = %(r)s AND e.source = 'live') THEN 'live' ELSE 'backtest' END
+        )
+        SELECT e.fixture_id, e.player_id, p.given_name || ' ' || p.surname, e.status, e.position, e.expected_tog,
+               e.expected_score, e.p10, e.p50, e.p90, {stats}
+        FROM fantasy_estimates e
+        JOIN fixtures f ON f.id = e.fixture_id
+        JOIN players p ON p.id = e.player_id
+        WHERE f.season = %(s)s AND f.round_number = %(r)s AND e.source = (SELECT * FROM src)
+        ORDER BY e.expected_score DESC, p.surname
+    """, {"s": season, "r": round_})
+
+
+def fantasy_next_estimate(conn, season: int, player_id: str) -> tuple | None:
+    """The player's live spec 1 estimate for his next fixture still to be played (or None)."""
+    rows = _all(conn, f"""
+        SELECT e.fixture_id, e.status, e.expected_score, e.p10, e.p50, e.p90,
+               {", ".join(f"e.{s}" for s in FANTASY_ESTIMATE_STATS)}
+        FROM fantasy_estimates e JOIN fixtures f ON f.id = e.fixture_id
+        WHERE f.season = %(s)s AND e.player_id = %(p)s AND e.source = 'live' AND f.match_id IS NULL
+        ORDER BY f.start_time LIMIT 1
+    """, {"s": season, "p": player_id})
+    return rows[0] if rows else None
