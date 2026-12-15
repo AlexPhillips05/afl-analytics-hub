@@ -49,16 +49,25 @@ class TogModel:
         return np.concatenate(same or list(self.residuals.values()))
 
 
+def residual_pools(resid: np.ndarray, keys: np.ndarray, seed: int = 0) -> dict[str, np.ndarray]:
+    """Residuals per status|era key, at most RESIDUALS_KEPT each (seeded sample)."""
+    rng = np.random.default_rng(seed)
+    pools = {}
+    for key in np.unique(keys):
+        r = resid[keys == key]
+        pools[str(key)] = rng.choice(r, RESIDUALS_KEPT, replace=False) if len(r) > RESIDUALS_KEPT else r
+    return pools
+
+
+def with_residuals(model: TogModel, resid, keys, seed: int = 0) -> TogModel:
+    """The same TOG model with its residual pools rebuilt from other (e.g. out-of-fold) residuals."""
+    return TogModel(model.kind, model.estimator, residual_pools(np.asarray(resid, float), np.asarray(keys), seed))
+
+
 def fit_tog(kind: str, rows: pd.DataFrame, seed: int = 0) -> TogModel:
     X = matrix(rows, TOG_COLUMNS)
     y = rows["time_on_ground"].to_numpy(float)
     estimator = make_tog_estimator(kind)
     estimator.fit(X, y)
     resid = y - np.clip(estimator.predict(X), 1.0, 100.0)
-    keys = residual_keys(rows).to_numpy()
-    rng = np.random.default_rng(seed)
-    pools = {}
-    for key in np.unique(keys):
-        r = resid[keys == key]
-        pools[str(key)] = rng.choice(r, RESIDUALS_KEPT, replace=False) if len(r) > RESIDUALS_KEPT else r
-    return TogModel(kind, estimator, pools)
+    return TogModel(kind, estimator, residual_pools(resid, residual_keys(rows).to_numpy(), seed))

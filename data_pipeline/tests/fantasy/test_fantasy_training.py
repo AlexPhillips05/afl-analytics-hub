@@ -39,3 +39,22 @@ def test_choose_needs_both_gates():
         "direct"
     assert choose(cv, {"per_stat": True, "direct": False}, {"per_stat": 17.6, "direct": 17.1, "baseline": 17.5}) == \
         "baseline"
+
+
+def test_oof_sim_inputs_only_use_earlier_seasons():
+    from fantasy.training import oof_sim_inputs
+    f = build_features(synthetic_games(seasons=SEASONS))
+    index = f.index[trainable(f)]
+    counts, mu, lines, resid, keys = oof_sim_inputs(f, index, "ridge", {s: "glm" for s in STATS}, n_seasons=2)
+    expected_rows = int((trainable(f) & f["season"].isin([2015, 2016])).sum())
+    assert counts.shape == (expected_rows, 9) and mu.shape == counts.shape
+    assert len(lines) == len(resid) == len(keys) == expected_rows and (mu > 0).all()
+
+
+def test_fit_components_uses_out_of_fold_pools_by_default():
+    f = build_features(synthetic_games(seasons=SEASONS))
+    index = f.index[trainable(f)]
+    kinds = {s: "glm" for s in STATS}
+    in_sample = fit_components(f, index, "ridge", kinds, "ridge", oof=False)
+    out_fold = fit_components(f, index, "ridge", kinds, "ridge")
+    assert not np.array_equal(in_sample[0].residual_pool("field|0"), out_fold[0].residual_pool("field|0"))
