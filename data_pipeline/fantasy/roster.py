@@ -1,0 +1,78 @@
+"""Who is projected for an upcoming fixture, with what status and position. Pure.
+
+No team sheet yet: everyone who played for the club in any of its last RECENT_GAMES games this season (a club with no
+game yet this season: its last RECENT_GAMES of the previous season), at their last named position, status
+"expected". A team sheet (extended squad, Thursday): only the named players, at their named positions, "expected".
+The final team (team_status FINAL_TEAM, Friday): named on-field = "selected", INT = "bench", EMERG = "emergency".
+"""
+import numpy as np
+import pandas as pd
+
+from fantasy.load import BENCH, EMERGENCY, UPCOMING_COLUMNS
+from fixture.names import map_team
+
+EXPECTED, SELECTED, BENCH_STATUS, EMERGENCY_STATUS = "expected", "selected", "bench", "emergency"
+FINAL_TEAM = "FINAL_TEAM"
+RECENT_GAMES = 3
+FIXTURE_COLUMNS = ("fixture_id", "season", "round_number", "is_final", "date", "home_team", "away_team",
+                   "home_win_prob")
+LINEUP_COLUMNS = ("fixture_id", "team", "player_id", "position", "team_status")
+
+
+def status_from_position(position, final: bool) -> str:
+    if not final:
+        return EXPECTED
+    if position in EMERGENCY:
+        return EMERGENCY_STATUS
+    if position in BENCH:
+        return BENCH_STATUS
+    return SELECTED
+
+
+def recent_players(played: pd.DataFrame, team: str, season: int, before: pd.Timestamp) -> list[str]:
+    """Players in any of the team's last RECENT_GAMES played games of `season` before `before` (or of the previous
+    season when it has none yet)."""
+    mine = played[(played["team"] == team) & (played["date"] < before)]
+    pool = mine[mine["season"] == season]
+    if pool.empty:
+        pool = mine[mine["season"] == season - 1]
+    keys = pool.drop_duplicates("game_key").sort_values("date", kind="stable")["game_key"].tail(RECENT_GAMES)
+    return sorted(pool.loc[pool["game_key"].isin(keys), "player_id"].unique())
+
+
+def lineup_frame(raw: pd.DataFrame, known_fixture_ids: set[str], open_fixture_ids: set[str]) -> pd.DataFrame:
+    """raw_afl_lineups rows -> LINEUP_COLUMNS (AFL Tables team names) for the fixtures still to start."""
+    unknown = sorted(set(raw["provider_id"]) - set(known_fixture_ids))
+    if unknown:
+        raise ValueError(f"Lineups for fixtures not in the fixtures table: {unknown} (run load_fixture.py)")
+    rows = raw[raw["provider_id"].isin(open_fixture_ids)]
+    out = pd.DataFrame({"fixture_id": rows["provider_id"], "team": rows["team"].map(map_team),
+                         "player_id": rows["player_id"], "position": rows["position"],
+                         "team_status": rows["team_status"]})
+    return out.drop_duplicates(["fixture_id", "player_id"], keep="last").reset_index(drop=True)
+
+
+def build_roster(history: pd.DataFrame, fixtures: pd.DataFrame, lineups: pd.DataFrame) -> pd.DataFrame:
+    """One row per projected player per fixture side: UPCOMING_COLUMNS + status."""
+    played = history[history["played"].astype(bool)]
+    last_position = played.sort_values("date", kind="stable").groupby("player_id")["position"].last().to_dict()
+    sheets = {key: sheet for key, sheet in lineups.groupby(["fixture_id", "team"])} if len(lineups) else {}
+    rows = []
+    for fx in fixtures.itertuples(index=False):
+        day = pd.Timestamp(fx.date)
+        for team, opponent, is_home in ((fx.home_team, fx.away_team, True), (fx.away_team, fx.home_team, False)):
+            p = fx.home_win_prob
+            win = (p if is_home else 1 - p) if pd.notna(p) else np.nan
+            base = dict(game_key=fx.fixture_id, season=int(fx.season), round_number=fx.round_number,
+                        is_final=bool(fx.is_final), date=day, team=team, opponent=opponent, is_home=is_home,
+                        team_win_prob=win)
+            sheet = sheets.get((fx.fixture_id, team))
+            if sheet is None:
+                for pid in recent_players(played, team, int(fx.season), day):
+                    rows.append({**base, "player_id": pid, "position": last_position.get(pid), "status": EXPECTED})
+            else:
+                final = bool((sheet["team_status"] == FINAL_TEAM).all())
+                for r in sheet.itertuples(index=False):
+                    rows.append({**base, "player_id": r.player_id, "position": r.position,
+                                 "status": status_from_position(r.position, final)})
+    return pd.DataFrame(rows, columns=[*UPCOMING_COLUMNS, "status"])
