@@ -14,7 +14,8 @@
 # Not included (run by hand when needed): train_layer2.py (retrain the margin model), seed_backtest.py (rebuild the
 # 2022-2026 backtest), tune_elo.py (re-tune Elo constants), train_brownlow.py and seed_brownlow_backtest.py (retrain
 # the Brownlow model and rebuild its backtest; then replay_brownlow.py to rebuild the projection backtest; do this
-# once a season, after the count).
+# once a season, after the count), train_fantasy.py and seed_fantasy_backtest.py (retrain the fantasy model and
+# rebuild its backtest; once a season), update_lineups.sh (team sheets: Thursday and Friday).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,6 +38,7 @@ STEPS=(
   "Load player match stats and votes|python data_pipeline/load_player_matches.py"
   "Estimate Brownlow votes|python data_pipeline/estimate_brownlow.py"
   "Project Brownlow count|python data_pipeline/project_brownlow.py"
+  "Project fantasy (pre-lineups)|python data_pipeline/project_fantasy.py"
 )
 
 if $DRY_RUN; then
