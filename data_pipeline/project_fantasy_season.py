@@ -1,0 +1,70 @@
+"""Live fantasy season projection for the latest fixtured season (source "live"): after the last completed round
+(-1 pre-season). Replaces that round's season rows and every live round row of the season; prints the top 10.
+
+Usage (from the repo root, data_pipeline venv active; run by update_round.sh after load_fantasy_lists.py):
+    python data_pipeline/project_fantasy_season.py
+"""
+import sys
+from contextlib import closing
+from datetime import datetime, timezone
+
+import pandas as pd
+
+from db.connection import connect
+from db.fantasy_lists import (latest_fixtured_season, read_benchmark_averages, read_club_lists, read_dates_of_birth,
+                              read_injured, read_latest_position_map, read_player_names, read_team_ids)
+from db.fantasy_projections import (last_completed_round, read_remaining_schedule, replace_round_projections,
+                                    replace_season_projections)
+from db.player_matches import read_player_matches
+from fantasy.artifact import load as load_model
+from fantasy.load import games_frame
+from fantasy_projection.calibration import LIVE_PATH, load
+from fantasy_projection.season import projection_inputs, round_rows, summarise
+from train_fantasy import MODEL_PATH
+
+SIMULATIONS = 2000
+
+
+def main() -> int:
+    try:
+        model, cal = load_model(MODEL_PATH), load(LIVE_PATH)
+    except FileNotFoundError as e:
+        print(e, file=sys.stderr)
+        return 1
+    with closing(connect()) as conn:
+        season = latest_fixtured_season(conn)
+        lists = read_club_lists(conn)
+        if lists[lists["season"] == season].empty:
+            print(f"No {season} club lists: run fetch_squads.R and load_fantasy_lists.py.", file=sys.stderr)
+            return 1
+        games = games_frame(read_player_matches(conn), {})
+        after_round = last_completed_round(conn, season)
+        schedule = read_remaining_schedule(conn, season)
+        inputs = projection_inputs(model, cal.availability, games, lists, read_dates_of_birth(conn), season,
+                                   after_round, pd.Timestamp(datetime.now(timezone.utc).date()), schedule,
+                                   read_latest_position_map(conn, season), read_injured(conn, season))
+        rows = summarise(inputs, cal.sigma, cal.age_curve, SIMULATIONS)
+        team_ids = read_team_ids(conn)
+        version = f"{model.version}|{cal.fitted_on}"
+        written = replace_season_projections(conn, season, after_round, "live", rows, team_ids, SIMULATIONS, version)
+        rounds = replace_round_projections(conn, season, round_rows(inputs, cal.age_curve), team_ids)
+        benchmark = read_benchmark_averages(conn, season)
+        names = read_player_names(conn)
+    label = "pre-season" if after_round < 0 else f"after round {after_round}"
+    print(f"{season} {label}: {written} players, {rounds} round rows, {inputs.remaining_rounds} rounds to play")
+    top = rows.sort_values("expected_season_avg", ascending=False).head(10)
+    for rank, r in enumerate(top.itertuples(index=False), start=1):
+        print(f"  {rank:>2}. {names.get(r.player_id, r.player_id):<22} {r.team:<16} avg {r.expected_season_avg:5.1f} "
+              f"({r.season_avg_p10:.0f}-{r.season_avg_p90:.0f}), games {r.expected_games_remaining:4.1f}")
+    both = rows.assign(af=rows["player_id"].map(benchmark)).dropna(subset=["af", "expected_season_avg"])
+    if len(both) >= 20:
+        corr = both["expected_season_avg"].corr(both["af"])
+        gap = (both["expected_season_avg"] - both["af"]).abs().mean()
+        print(f"AFL Fantasy benchmark: {len(both)} players, correlation {corr:.3f}, mean |difference| {gap:.1f}")
+    else:
+        print("AFL Fantasy benchmark: not available for this season yet")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
