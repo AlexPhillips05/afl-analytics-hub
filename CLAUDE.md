@@ -16,7 +16,7 @@ This file provides full project context for Claude Code. Read this before making
 5. Live and historical fantasy scores
 6. Potentially more features down the line
 
-### Current Status (updated 2026-12-12)
+### Current Status (updated 2026-12-15)
 - Project scaffold complete. `frontend/` is still the default create-next-app page; `backend/` serves predictions (FastAPI)
 - R exploration script written and tested (`data_pipeline/exploreFitzRoy.R`). It writes `sample_*.csv` files (gitignored)
 - Elo engine: design spec and 6-task implementation plan written (see `docs/superpowers/`)
@@ -128,6 +128,13 @@ This file provides full project context for Claude Code. Read this before making
     fix (7 material) -> fixes -> 2 regressions fixed -> ship. `npm run test:e2e` refuses to start while `./dev.sh`'s
     `next dev` runs in `frontend/` (stop it first, or reuse the server)
 
+- Fantasy model (`fantasy-model`, spec 1 of 3): lineups (`fetch_lineups.R` -> `raw_afl_lineups`) and a per-game
+  AFL Fantasy projection (`fantasy/`): expected TOG × nine per-stat Poisson rates, simulated 10/50/90% range;
+  gate vs EWMA-8 baseline (≥ 2 SE). Holdout 2022–2026 (looked at once): per-stat mode chosen, MAE 16.49 vs baseline
+  17.34 (CV 16.88 vs 17.37, diff −0.50, SE 0.025), rank corr 0.64, 10–90% coverage 76% (target ~80%: intervals a little narrow); holdout bias +1.49 (+2.57 in
+  2026, an era the 2012–2021 holdout model never saw). `fantasy_estimates` (live rows
+  locked at first bounce; 49,160 backtest rows 2022–2026). Spec `docs/superpowers/specs/2026-12-15-fantasy-model-design.md`.
+  Spec 2 (season projection) and 3 (`/fantasy` page) not started
 ---
 
 ## Tech Stack
@@ -201,11 +208,16 @@ afl-analytics-hub/
 │   ├── seed_backtest.py        # honest 2022–2026 backtest tips (Stage A Elo + 2010–2021 margin model)
 │   ├── run_elo_history.py      # Runs EloEngine over all results, prints sanity-check report
 │   ├── tune_elo.py             # Two-stage constant tuning (Stage A holdout gate, Stage B refit)
+│   ├── fetch_lineups.R         # R: next round's team sheets (AFL API) -> raw_afl_lineups (fully replaced)
+│   ├── train_fantasy.py        # Fantasy model: CV + single holdout + final refit -> data/fantasy_*.joblib, fantasy_report.json
+│   ├── seed_fantasy_backtest.py # honest 2022–2026 fantasy backtest rows -> fantasy_estimates
+│   ├── project_fantasy.py      # live fantasy projections for the next round (locked at first bounce) -> fantasy_estimates
 │   ├── project_ladder.py       # ladder projection for the latest fixtured season -> ladder_projections
 │   ├── calibrate_ladder.py     # ladder strength-offset fit: backtest 2010–2026 -> data/ladder_calibration.json
 │   ├── data/                   # Local outputs (gitignored): tuned_config.json, layer2_model.joblib, ladder_calibration.json,
 │   │                           # brownlow_model.joblib, brownlow_holdout_model.joblib, brownlow_report.json,
-│   │                           # brownlow_projection_report.json
+│   │                           # brownlow_projection_report.json, fantasy_model.joblib, fantasy_holdout_model.joblib,
+│   │                           # fantasy_report.json
 │   ├── pyproject.toml          # pytest config (pythonpath=".", testpaths="tests")
 │   ├── requirements.R          # R package dependencies installer script
 │   ├── requirements.txt        # Python data processing & modeling dependencies (incl. pytest)
@@ -225,12 +237,14 @@ afl-analytics-hub/
 │   │   └── tuned.py            # TUNED_CONFIG (Tier-1 values) + provenance
 │   ├── db/                     # psycopg2 access: connection, reference sync, matches, team stats, Elo runs,
 │   │                           # ratings.py (rating scale, season ratings), player_matches.py, brownlow.py,
-│   │                           # brownlow_projections.py
+│   │                           # brownlow_projections.py, fantasy.py
 │   ├── features/               # Layer 2 features (pure): rest.py, form.py, build.py (build_features)
 │   ├── layer2/                 # margin models: splits, calibration, estimators, evaluate, artifact
 │   ├── fixture/                # AFL API name mapping (names.py) and cleaning (clean.py)
 │   ├── brownlow/               # Brownlow vote model: names/load (linking), features, scaling/plackett_luce/ordinal,
 │   │                           # evaluate/training/artifact, estimates
+│   ├── fantasy/                # Fantasy projection (pure): scoring, load, features, tog, rates, direct, simulate,
+│   │                           # evaluate, artifact, training, roster, estimates
 │   ├── brownlow_projection/    # count projection: form.py, simulate.py, season.py, eligibility.py (INELIGIBLE),
 │   │                           # calibration.py (SETTINGS), debias.py, replay.py, run.py
 │   ├── predictions/            # prediction rows from Elo + margin model (build.py); rating_scale.py (points per Elo)
@@ -314,9 +328,10 @@ npm run lint && npm run typecheck
 
 ### Running the data pipeline
 After a round: `./update_round.sh` runs the after-results steps below in order (fetch results, player stats and fixture;
-load; Elo history; tips + ladder; Brownlow steps; ends with "Project Brownlow count") and stops at the first failure (`--dry-run` lists them). `./dev.sh` starts PostgreSQL,
+load; Elo history; tips + ladder; Brownlow steps; then "Project fantasy (pre-lineups)" last) and stops at the first failure (`--dry-run` lists them). `./dev.sh` starts PostgreSQL,
 the API and the website for local development; `./stop.sh` stops any API or website left running (ports 8000, 3000,
 3200).
+`./update_lineups.sh` (fetch lineups + project fantasy) runs after Thursday's extended squads and Friday's final teams.
 ```bash
 cd ~/PersonalProjects/afl-analytics-hub/database && npm run migrate:deploy   # apply schema migrations
 cd ~/PersonalProjects/afl-analytics-hub
@@ -342,6 +357,10 @@ python data_pipeline/seed_brownlow_backtest.py # by hand: 2022–2026 Brownlow b
 python data_pipeline/replay_brownlow.py --fit  # by hand: fit projection form settings (~20 min)
 python data_pipeline/replay_brownlow.py --fit-sigma # by hand: fit the strength-offset sigma (~13 min)
 python data_pipeline/replay_brownlow.py        # by hand: 2022–2026 projection replay + report (~12 min)
+Rscript data_pipeline/fetch_lineups.R          # next round's team sheets -> raw_afl_lineups (Thu 4:20pm / Fri AWST)
+python data_pipeline/project_fantasy.py        # live fantasy projections for the next round (locked at first bounce)
+python data_pipeline/train_fantasy.py          # by hand, once a season: fantasy CV + holdout + final model (~11 min)
+python data_pipeline/seed_fantasy_backtest.py  # by hand: 2022–2026 fantasy backtest rows
 python data_pipeline/project_ladder.py         # optional: ladder only (predict_round.py already runs it)
 python data_pipeline/calibrate_ladder.py       # optional: re-fit the ladder's strength spread (several minutes)
 python data_pipeline/tune_elo.py               # optional: re-run tuning (~1 min)
@@ -390,6 +409,8 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `players` | `load_player_matches.py` | AFL API players; upserted, never deleted (estimates reference them) |
 | `player_matches` | `load_player_matches.py` | One row per player per played match (2012+) with coaches and Brownlow votes; rebuilt each load; cascades from `matches` |
 | `brownlow_projections` | `project_brownlow.py`, `replay_brownlow.py` | One row per season x round x source x player (contenders with p_win > 0 plus the top 30): votes so far, expected total, 10th/90th pct, p_win (null if ineligible), p_top3; live re-run replaces that round only, replay replaces all backtest rows |
+| `raw_afl_lineups` | `fetch_lineups.R` | Next round's team sheets (AFL API); fully replaced each fetch; no FKs |
+| `fantasy_estimates` | `project_fantasy.py`, `seed_fantasy_backtest.py` | One per player per fixture per source (`live` / `backtest`); live rows rewritten until first bounce, then locked; keyed by fixture |
 | `brownlow_estimates` | `estimate_brownlow.py`, `seed_brownlow_backtest.py` | One per player per home-and-away game per source (`live` / `backtest`): p3/p2/p1, expected votes; keyed by fixture (not match) so rebuilding matches keeps locked live rows; a live row is written once and never changed |
 
 R and Python never create or alter tables. R must never use `dbWriteTable(overwrite = TRUE)`.
@@ -457,7 +478,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── frontend-polish-2                ✅ merged (ladder Points/Elo switch, ink focus ring, About sub-pages)
 ├── brownlow-votes                   ✅ merged (Brownlow vote model: player data, per-game vote estimates)
 ├── brownlow-projection              ✅ merged (Brownlow projection: count simulation, replay, API)
-├── frontend-brownlow                ← CURRENT: /brownlow count sheet, /about/brownlow, sheet and games API routes
+├── frontend-brownlow                ✅ merged (/brownlow count sheet, /about/brownlow, sheet and games API routes)
+├── fantasy-model                    ← CURRENT: lineups, per-game AFL Fantasy projection (spec 1 of 3)
 └── ...
 ```
 
@@ -691,6 +713,7 @@ since `TUNED_CONFIG` itself was refitted on 2022–2026.
 - Note: umpire biases are significant (2026 was the first season umpires saw stats)
 
 ### AFL Fantasy / SuperCoach Projections
+- Spec 1 built (`fantasy-model`: lineups + per-game fantasy projection, backtest); specs 2 (season projection) and 3 (`/fantasy` page) next
 - Estimate per-player statistical output per game
 - Apply Fantasy/SuperCoach scoring formula to projected stats
 - Requires: player-level historical stats, opposition matchup data, team game plan model
