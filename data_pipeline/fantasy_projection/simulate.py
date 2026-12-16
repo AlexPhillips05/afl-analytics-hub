@@ -1,14 +1,45 @@
 """Season simulation: each remaining game is played with its chance; a played game's score ~ Normal(expected x m, sd),
-m = exp(eps - sigma^2 / 2) one mean-one strength multiplier per player per simulated season. Pure, vectorised."""
+m = exp(eps - sigma^2 / 2) one mean-one strength multiplier per player per simulated season. Availability offset
+(spec 4): with tau > 0, one u ~ N(0, tau^2) per player per simulated season shifts every remaining game's chance on the
+logit scale (sigmoid(logit p + b + u)), b chosen per game so its chance averaged over u is still p. Expected games are
+unchanged; a simulated season tends to be "plays nearly everything" or "misses a run", as real seasons are. Pure,
+vectorised."""
 import warnings
 
 import numpy as np
 
 CHUNK = 200
+_NODES, _WEIGHTS = np.polynomial.hermite.hermgauss(16)
+
+
+def _sigmoid(x):
+    return 1.0 / (1.0 + np.exp(-x))
+
+
+def mean_preserving_shift(p, tau: float, steps: int = 8) -> np.ndarray:
+    """b with E_u[sigmoid(logit p + b + u)] = p for u ~ N(0, tau^2) (Gauss-Hermite, Newton steps); 0 where p is 0 or 1
+    (or tau is 0)."""
+    p = np.asarray(p, float)
+    b = np.zeros_like(p)
+    inner = (p > 0) & (p < 1)
+    if tau <= 0 or not inner.any():
+        return b
+    q = p[inner]
+    logit = np.log(q / (1 - q))
+    u = np.sqrt(2.0) * tau * _NODES                     # nodes for N(0, tau^2)
+    w = _WEIGHTS / np.sqrt(np.pi)
+    shift = np.zeros_like(q)
+    for _ in range(steps):
+        s = _sigmoid(logit[:, None] + shift[:, None] + u[None, :])
+        mean = s @ w
+        slope = (s * (1 - s)) @ w
+        shift -= (mean - q) / np.maximum(slope, 1e-9)
+    b[inner] = shift
+    return b
 
 
 def simulate_season(points_so_far, games_so_far, expected, sd, chance, sigma: float, n_sims: int = 2000,
-                    seed: int = 0) -> dict[str, np.ndarray]:
+                    seed: int = 0, tau: float = 0.0) -> dict[str, np.ndarray]:
     """expected / sd / chance: (players, slots), NaN expected (chance 0) where a player has no game in a slot.
     Returns per player: exp_games (remaining), rest_avg (if he plays; NaN with no chance), season_avg (mean over
     simulations of season points / season games), total (expected season points), and 10th/90th percentiles."""
@@ -23,11 +54,20 @@ def simulate_season(points_so_far, games_so_far, expected, sd, chance, sigma: fl
     for key in ("season_avg", "avg_p10", "avg_p90", "total_p10", "total_p90"):
         out[key] = np.full(len(exp), np.nan)
     rng = np.random.default_rng(seed)
+    shift = mean_preserving_shift(chance, tau) if tau > 0 else None
     for start in range(0, len(exp), CHUNK):
         sl = slice(start, start + CHUNK)
         m = len(exp[sl])
         mult = np.exp(rng.normal(0.0, sigma, (n_sims, m)) - sigma ** 2 / 2)
-        plays = rng.random((n_sims, m, exp.shape[1])) < chance[sl][None]
+        if tau > 0:
+            c = chance[sl]
+            inner = (c > 0) & (c < 1)
+            base = np.where(inner, np.log(np.clip(c, 1e-12, 1) / np.clip(1 - c, 1e-12, 1)) + shift[sl], 0.0)
+            u = rng.normal(0.0, tau, (n_sims, m))[..., None]
+            p = np.where(inner[None], _sigmoid(base[None] + u), c[None])
+            plays = rng.random((n_sims, m, exp.shape[1])) < p
+        else:
+            plays = rng.random((n_sims, m, exp.shape[1])) < chance[sl][None]
         scores = rng.normal(exp[sl][None] * mult[..., None], sd[sl][None])
         pts = np.where(plays, scores, 0.0).sum(axis=2) + pts0[sl][None]
         games = plays.sum(axis=2) + g0[sl][None]

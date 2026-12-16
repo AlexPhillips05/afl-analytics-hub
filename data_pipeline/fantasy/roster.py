@@ -1,8 +1,9 @@
 """Who is projected for an upcoming fixture, with what status and position. Pure.
 
-No team sheet yet: everyone who played for the club in any of its last RECENT_GAMES games this season (a club with no
-game yet this season: its last RECENT_GAMES of the previous season), at their last named position, status
-"expected". A team sheet (extended squad, Thursday): only the named players, at their named positions, "expected".
+No team sheet yet: the club's expected players (`expected`: from its current list, the players most likely to play, at
+their last on-field position; see fantasy_projection/expected.py), status "expected". Without them (no list for the
+club): everyone who played for the club in any of its last RECENT_GAMES games this season (a club with no game yet this
+season: its last RECENT_GAMES of the previous season), at their last named position. A team sheet (extended squad, Thursday): only the named players, at their named positions, "expected".
 The final team (team_status FINAL_TEAM, Friday): named on-field = "selected", INT = "bench", EMERG = "emergency".
 """
 import numpy as np
@@ -52,8 +53,10 @@ def lineup_frame(raw: pd.DataFrame, known_fixture_ids: set[str], open_fixture_id
     return out.drop_duplicates(["fixture_id", "player_id"], keep="last").reset_index(drop=True)
 
 
-def build_roster(history: pd.DataFrame, fixtures: pd.DataFrame, lineups: pd.DataFrame) -> pd.DataFrame:
-    """One row per projected player per fixture side: UPCOMING_COLUMNS + status."""
+def build_roster(history: pd.DataFrame, fixtures: pd.DataFrame, lineups: pd.DataFrame,
+                 expected: dict[str, list[tuple[str, str]]] | None = None) -> pd.DataFrame:
+    """One row per projected player per fixture side: UPCOMING_COLUMNS + status. `expected`: each club's
+    (player_id, position) before its team sheet; a club missing from it falls back to its recent players."""
     played = history[history["played"].astype(bool)]
     last_position = played.sort_values("date", kind="stable").groupby("player_id")["position"].last().to_dict()
     sheets = {key: sheet for key, sheet in lineups.groupby(["fixture_id", "team"])} if len(lineups) else {}
@@ -67,7 +70,10 @@ def build_roster(history: pd.DataFrame, fixtures: pd.DataFrame, lineups: pd.Data
                         is_final=bool(fx.is_final), date=day, team=team, opponent=opponent, is_home=is_home,
                         team_win_prob=win)
             sheet = sheets.get((fx.fixture_id, team))
-            if sheet is None:
+            if sheet is None and expected is not None and expected.get(team):
+                for pid, position in expected[team]:
+                    rows.append({**base, "player_id": pid, "position": position, "status": EXPECTED})
+            elif sheet is None:
                 for pid in recent_players(played, team, int(fx.season), day):
                     rows.append({**base, "player_id": pid, "position": last_position.get(pid), "status": EXPECTED})
             else:

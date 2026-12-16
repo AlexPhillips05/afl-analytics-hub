@@ -13,7 +13,8 @@ from fantasy.simulate import fit_sim_params
 from fantasy.tog import fit_tog
 from fantasy_projection.aging import IDENTITY, AgeCurve
 from fantasy_projection.availability import fit_availability
-from fantasy_projection.season import SEASON_ROW_COLUMNS, _last_positions, projection_inputs, round_rows, summarise
+from fantasy_projection.season import SEASON_ROW_COLUMNS, last_positions, projection_inputs, round_rows, summarise
+from tests.fantasy_projection.helpers_injury import injured_out
 from tests.fantasy.helpers import synthetic_games
 
 
@@ -41,9 +42,9 @@ def world():
                              "home_win_prob": [0.6, 0.5, 0.4]})
     as_of = pd.Timestamp("2025-04-06")
     inputs = projection_inputs(model, availability, played, lists, dob, 2025, 5, as_of,
-                               schedule, positions={"NEW": ["RUC"]}, injured={"A2"})
+                               schedule, positions={"NEW": ["RUC"]}, injuries=injured_out("A2"))
     full = projection_inputs(model, availability, games, lists, dob, 2025, 5, as_of,
-                             schedule, positions={"NEW": ["RUC"]}, injured={"A2"})
+                             schedule, positions={"NEW": ["RUC"]}, injuries=injured_out("A2"))
     inputs.full = full
     return inputs
 
@@ -74,7 +75,7 @@ def test_last_position_skips_bench():
     h = pd.DataFrame({"player_id": ["P"] * 3 + ["Q"] * 2, "played": True,
                       "date": pd.to_datetime(["2025-03-01", "2025-03-08", "2025-03-15", "2025-03-01", "2025-03-08"]),
                       "position": ["C", "RK", "INT", "INT", None]})
-    assert _last_positions(h) == {"P": "RK"}    # Q never named on field: left to the fantasy-position fallback
+    assert last_positions(h) == {"P": "RK"}    # Q never named on field: left to the fantasy-position fallback
 
 
 def test_no_leakage_from_games_after_as_of(world):

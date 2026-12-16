@@ -15,6 +15,7 @@ AGE_FIT = tuple(range(2015, 2019))
 AGE_GATE = tuple(range(2019, 2022))
 REPLAY_SEASONS = tuple(range(2022, 2027))
 SIGMA_GRID = (0.0, 0.04, 0.08, 0.12, 0.16, 0.20)
+TAU_GRID = (0.0, 0.5, 1.0, 1.5, 2.0, 2.5)
 TARGET_COVERAGE = 0.8
 MIN_REST_GAMES = 3        # rest-of-season average scored for players with at least this many remaining games
 MIN_SEASON_GAMES = 10     # season-average coverage and rank for players with at least this many games
@@ -99,9 +100,10 @@ def metrics(rows: pd.DataFrame) -> dict[str, dict]:
     return out
 
 
-def choose_sigma(records: list[tuple], age_curve, grid=SIGMA_GRID, seed: int = 0) -> tuple[float, dict]:
+def choose_sigma(records: list[tuple], age_curve, grid=SIGMA_GRID, seed: int = 0, tau: float = 0.0
+                 ) -> tuple[float, dict]:
     """records: (SeasonInputs, actuals frame) per as-of point. The sigma whose pooled 10-90% coverage of the actual
-    season average (players with >= MIN_SEASON_GAMES) is closest to TARGET_COVERAGE."""
+    season average (players with >= MIN_SEASON_GAMES) is closest to TARGET_COVERAGE (with availability offset tau)."""
     coverage = {}
     for sigma in grid:
         hit = n = 0
@@ -109,7 +111,7 @@ def choose_sigma(records: list[tuple], age_curve, grid=SIGMA_GRID, seed: int = 0
             p = inputs.players
             mult = age_curve.multiplier(p["age"].fillna(25.0).to_numpy())[:, None]
             sim = simulate_season(p["points_so_far"].to_numpy(), p["games_so_far"].to_numpy(),
-                                  inputs.expected * mult, inputs.sd * mult, inputs.chance, sigma, 500, seed)
+                                  inputs.expected * mult, inputs.sd * mult, inputs.chance, sigma, 500, seed, tau)
             a = p[["player_id"]].merge(act, on="player_id", how="left")
             ok = (a["season_games"] >= MIN_SEASON_GAMES).to_numpy()
             avg = (a["season_points"] / a["season_games"]).to_numpy()
@@ -117,6 +119,29 @@ def choose_sigma(records: list[tuple], age_curve, grid=SIGMA_GRID, seed: int = 0
             n += int(ok.sum())
         coverage[sigma] = hit / n if n else float("nan")
     best = min(coverage, key=lambda s: abs(coverage[s] - TARGET_COVERAGE))
+    return best, coverage
+
+
+def choose_tau(records: list[tuple], age_curve, sigma: float, grid=TAU_GRID, seed: int = 0) -> tuple[float, dict]:
+    """The availability offset tau whose pooled 10-90% coverage of the actual season total (players with a game) is
+    closest to TARGET_COVERAGE; coverage reported for every point and pre-season alone."""
+    coverage = {}
+    for tau in grid:
+        hit = n = pre_hit = pre_n = 0
+        for inputs, act in records:
+            p = inputs.players
+            mult = age_curve.multiplier(p["age"].fillna(25.0).to_numpy())[:, None]
+            sim = simulate_season(p["points_so_far"].to_numpy(), p["games_so_far"].to_numpy(),
+                                  inputs.expected * mult, inputs.sd * mult, inputs.chance, sigma, 500, seed, tau)
+            a = p[["player_id"]].merge(act, on="player_id", how="left")
+            ok = (a["season_games"] >= 1).to_numpy()
+            total = a["season_points"].to_numpy()
+            inside = ((total >= sim["total_p10"]) & (total <= sim["total_p90"]))[ok]
+            hit, n = hit + int(inside.sum()), n + int(ok.sum())
+            if inputs.after_round < 0:
+                pre_hit, pre_n = pre_hit + int(inside.sum()), pre_n + int(ok.sum())
+        coverage[tau] = {"all": hit / n if n else float("nan"), "pre": pre_hit / pre_n if pre_n else float("nan")}
+    best = min(coverage, key=lambda t: abs(coverage[t]["all"] - TARGET_COVERAGE))
     return best, coverage
 
 
