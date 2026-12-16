@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { FantasyPlayerRow } from "@/lib/api";
 import {
   FANTASY_DEFAULTS, STAT_ROWS, boardScale, chanceStep, fantasyHref, formatChance, formatVorp, parseFantasyParams,
-  positionTags, rangeGeometry, sortRows, sortValue, statusLabel, tierBreaks, tierCuts, tierLabel, dropLabel, shortName,
+  positionTags, rangeGeometry, sortRows, sortValue, statusLabel, tierBreaks, tierCuts, shortName,
   workingRows, boardQuery,
   roundLabel,
 } from "@/lib/fantasy";
@@ -52,7 +52,8 @@ describe("parseFantasyParams", () => {
   });
   test("accepts URLSearchParams and array values", () => {
     expect(parseFantasyParams(new URLSearchParams("sort=total")).sort).toBe("total");
-    expect(parseFantasyParams({ sort: ["af", "avg"] }).sort).toBe("af");
+    expect(parseFantasyParams({ sort: ["vorp", "avg"] }).sort).toBe("vorp");
+    expect(parseFantasyParams({ sort: "af" }).sort).toBe("avg");          // retired AF sort
   });
 });
 
@@ -85,14 +86,12 @@ describe("sorting", () => {
   ];
   test("sortValue", () => {
     expect(sortValue(rows[1], "avg")).toBeNull();
-    expect(sortValue(rows[1], "af")).toBe(95);
     expect(sortValue(rows[1], "vorp")).toBe(9);
     expect(sortValue(rows[1], "total")).toBe(1000);
   });
   test("sortRows descending, nulls last, no mutation", () => {
     const ids = (s: Parameters<typeof sortRows>[1]) => sortRows(rows, s).map((r) => r.player_id);
     expect(ids("avg")).toEqual(["c", "a", "b"]);
-    expect(ids("af")).toEqual(["b", "c", "a"]);
     expect(ids("vorp")).toEqual(["b", "a", "c"]);
     expect(ids("total")).toEqual(["c", "a", "b"]);
     expect(rows.map((r) => r.player_id)).toEqual(["a", "b", "c"]);
@@ -118,7 +117,6 @@ describe("tierBreaks", () => {
     expect(tierBreaks(at(1.0), "avg")).toEqual([11]);
     expect(tierBreaks(at(0.9), "avg")).toEqual([]);
     expect(tierBreaks(at(1.0), "vorp")).toEqual([11]);
-    expect(tierBreaks(at(1.0), "af")).toEqual([11]);
     expect(tierBreaks(at(19), "total")).toEqual([]);
     expect(tierBreaks(at(20), "total")).toEqual([11]);
   });
@@ -173,48 +171,19 @@ describe("tierBreaks", () => {
   });
 });
 
-describe("dropLabel", () => {
-  test("one decimal, whole points for totals", () => {
-    expect(dropLabel(1.84, "avg")).toBe("drop 1.8");
-    expect(dropLabel(1234.4, "total")).toBe("drop 1,234");
-  });
-});
-
-describe("tierLabel", () => {
-  test("ranges", () => {
-    expect(tierLabel(2, 101.2, 104.04)).toBe("Tier 2 · 104–101");
-    expect(tierLabel(1, 1500.4, 1830.6)).toBe("Tier 1 · 1831–1500");
-    expect(tierLabel(3, -2.6, 4)).toBe("Tier 3 · 4–−3");
-  });
-  test("one decimal when the whole numbers would match", () => {
-    expect(tierLabel(4, 96.6, 97.4)).toBe("Tier 4 · 97.4–96.6");
-    expect(tierLabel(5, -0.4, 0.3)).toBe("Tier 5 · 0.3–−0.4");
-    expect(tierLabel(6, -0.4, 1.2)).toBe("Tier 6 · 1–0");
-    expect(tierLabel(7, 86.4, 91.6, 1)).toBe("Tier 7 · 91.6–86.4");
-    expect(tierLabel(8, 40.6, 40.6)).toBe("Tier 8 · 40.6");
-  });
-});
 
 describe("boardScale and rangeGeometry", () => {
-  test("rounds outwards to tens", () => {
+  test("20 to 140 whenever every row fits inside it", () => {
     const rows = [
-      row({ season_avg_p10: 63.2, season_avg_p90: 90 }), row({ season_avg_p10: 71, season_avg_p90: 121.5 }),
+      row({ season_avg_p10: 63.2, season_avg_p90: 90 }), row({ season_avg_p10: 21, season_avg_p90: 139.5 }),
     ];
-    expect(boardScale(rows)).toEqual({ min: 60, max: 130 });
+    expect(boardScale(rows)).toEqual({ min: 20, max: 140 });
+    expect(boardScale([])).toEqual({ min: 20, max: 140 });
+    expect(boardScale([row({ season_avg_p10: null, season_avg_p90: null })])).toEqual({ min: 20, max: 140 });
   });
-  test("the low end is the 5th percentile of the 10th percentiles, so a few outliers don't squeeze the bars", () => {
-    // 40 rows with p10 70..109, and two outliers far below: the 5th percentile sits among the main group.
-    const rows = [
-      row({ season_avg_p10: 5, season_avg_p90: 60 }), row({ season_avg_p10: 12, season_avg_p90: 70 }),
-      ...Array.from({ length: 40 }, (_, i) => row({ season_avg_p10: 70 + i, season_avg_p90: 100 + i })),
-    ];
-    expect(boardScale(rows)).toEqual({ min: 70, max: 140 });
-  });
-  test("ignores null ranges and falls back", () => {
-    expect(boardScale([row({ season_avg_p10: null, season_avg_p90: null })])).toEqual({ min: 40, max: 130 });
-    expect(boardScale([])).toEqual({ min: 40, max: 130 });
-    const none = row({ season_avg_p10: null, season_avg_p90: null });
-    expect(boardScale([none, row({ season_avg_p10: 50, season_avg_p90: 60 })])).toEqual({ min: 50, max: 60 });
+  test("widens to tens when a row runs past either end, so no bar is cut off", () => {
+    const rows = [row({ season_avg_p10: 12, season_avg_p90: 60 }), row({ season_avg_p10: 90, season_avg_p90: 141 })];
+    expect(boardScale(rows)).toEqual({ min: 10, max: 150 });
   });
   test("geometry in percent, clamped", () => {
     const scale = { min: 40, max: 140 };
@@ -284,7 +253,7 @@ describe("boardQuery", () => {
       sort: "avg", league_size: 10, def: 2, mid: 3, ruc: 1, fwd: 2, bench: 4,
     });
   });
-  test("AF sort asks for the default order; ALL sends no position", () => {
+  test("a retired AF sort asks for the default order; ALL sends no position", () => {
     const q = boardQuery(parseFantasyParams({ sort: "af", position: "all" }));
     expect(q.sort).toBe("avg");
     expect(q).not.toHaveProperty("position");
@@ -307,7 +276,7 @@ describe("shortName", () => {
   test("the whole name when it fits the phone budget", () => {
     expect(shortName("Max Hall")).toBe("Max Hall");
     expect(shortName("Sam Walsh")).toBe("Sam Walsh");
-    expect(shortName("Zak Butters")).toBe("Zak Butters"); // 11 characters
+    expect(shortName("Zak Butters")).toBe("Z. Butters"); // 11 characters: over the budget of 9
   });
   test("initial + the rest of the name when it doesn't", () => {
     expect(shortName("Jordan Dawson")).toBe("J. Dawson");

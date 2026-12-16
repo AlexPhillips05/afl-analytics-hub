@@ -1,15 +1,16 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { FantasyBoardTable } from "@/components/fantasy-board";
 import { FantasyHistoryChart } from "@/components/fantasy-history-chart";
+import { PanelPlaceholder } from "@/components/fantasy-panel-slot";
 import { FantasyRoundStrip } from "@/components/fantasy-round-strip";
 import { FantasyWorking } from "@/components/fantasy-working";
 import type {
   FantasyBoard, FantasyEstimate, FantasyGameRow, FantasyHistoryRow, FantasyPlayerDetail, FantasyPlayerRow,
   FantasyRoundRow,
 } from "@/lib/api";
-import { historyGeometry, parseFantasyParams, stripCells } from "@/lib/fantasy";
+import { historyGeometry, injuryText, parseFantasyParams, stripCells } from "@/lib/fantasy";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -60,7 +61,7 @@ const detail = (over: Partial<FantasyPlayerDetail> = {}): FantasyPlayerDetail =>
 });
 
 describe("opening a player", () => {
-  test("by URL renders the panel under that player's row, the name link closing it", () => {
+  test("by URL renders the panel under that player's row, its toggle (turned up) closing it", () => {
     const params = parseFantasyParams({ player: "p3", sort: "vorp" });
     render(<FantasyBoardTable board={board([0, 1, 2, 3, 4].map((i) => row(i)))} params={params} detail={detail()} />);
     const rows = screen.getAllByRole("row");
@@ -69,34 +70,38 @@ describe("opening a player", () => {
     expect(document.querySelectorAll("[data-panel]")).toHaveLength(1);
     const link = within(rows[at]).getByRole("link", { name: /Player 3/ });
     expect(link).toHaveAttribute("aria-expanded", "true");
+    expect(link).toHaveAccessibleName("Player 3: hide details");
+    expect(link.querySelector("svg")).toHaveClass("rotate-180");
     expect(link).toHaveAttribute("href", "/fantasy?sort=vorp");
-    // Other names still open their own player, keeping the settings.
+    // Other rows' toggles still open their own player, keeping the settings.
     expect(screen.getByRole("link", { name: /Player 1/ })).toHaveAttribute("href", "/fantasy?sort=vorp&player=p1");
   });
 
-  test("the close control and Escape drop player from the URL and return focus to the row's link", () => {
+  test("the close control and Escape drop player from the URL and return focus to the row's toggle", async () => {
     const params = parseFantasyParams({ player: "p3", sort: "vorp" });
     render(<FantasyBoardTable board={board([0, 1, 2, 3].map((i) => row(i)))} params={params} detail={detail()} />);
     expect(screen.getByRole("link", { name: /Close/ })).toHaveAttribute("href", "/fantasy?sort=vorp");
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(push).toHaveBeenCalledWith("/fantasy?sort=vorp", { scroll: false });
+    // Focus goes back at once and the toggle turns; the URL changes once the panel has collapsed.
     expect(screen.getByRole("link", { name: /Player 3/ })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Player 3: show details" })).toHaveAttribute("aria-expanded", "false");
+    expect(push).not.toHaveBeenCalled();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/fantasy?sort=vorp", { scroll: false }));
   });
 
-  test("before his first game, the season block shows last season's scores (no projection line)", () => {
-    const previous = detail({ season: 2026, history: [], games: [game(1, 98), game(2, 112)] });
+  test("before his first game, the season block is this season's: its rounds ahead, the projection, no scores", () => {
     render(<FantasyBoardTable board={board([row(0), row(3)])} params={parseFantasyParams({ player: "p3" })}
-                              detail={{ ...detail(), previous }} />);
-    expect(screen.getByRole("heading", { level: 3, name: "2026 season" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 3, name: "Season so far" })).toBeNull();
-    expect(screen.getByRole("img", { name: /His 2026 scores by round; 2 games played, averaging 105.0/ }))
+                              detail={detail({ games: [], rounds: [round(1), round(2), round(3)] })} />);
+    expect(screen.getByRole("heading", { level: 3, name: "Season so far" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 3, name: /^\d{4} season$/ })).toBeNull();
+    expect(screen.getByRole("img", { name: /^Projected season average by round.*no games played yet/ }))
       .toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Games in 2026" })).toBeInTheDocument();
-    expect(document.querySelectorAll("[data-history-step]")).toHaveLength(0);
-    expect(screen.queryByText(/Projected season average, 10–90% band/)).toBeNull();
+    expect(document.querySelectorAll("[data-history-step]")).toHaveLength(1);       // the pre-season projection
+    expect(document.querySelectorAll("[data-dot]")).toHaveLength(0);
+    expect(screen.getByText("No games played yet this season.")).toBeInTheDocument();
   });
 
-  test("without last season's games the season block keeps its empty state", () => {
+  test("with no rounds known either, the season block keeps its empty state", () => {
     render(<FantasyBoardTable board={board([row(0), row(3)])} params={parseFantasyParams({ player: "p3" })}
                               detail={detail()} />);
     expect(screen.getByRole("heading", { level: 3, name: "Season so far" })).toBeInTheDocument();
@@ -143,7 +148,7 @@ describe("FantasyWorking", () => {
     const total = document.querySelector("[data-total]")!;
     expect(total.textContent).toBe("109.6");
     expect(Math.abs(sum - 109.6)).toBeLessThan(0.05);
-    expect(screen.getByText(/10–90% range 76 to 137/)).toBeInTheDocument();
+    expect(screen.getByText(/10–90% Outcome Range 76 to 137/)).toBeInTheDocument();
   });
 
   test("the opponent as Western Bulldogs, the status and time on ground", () => {
@@ -155,43 +160,77 @@ describe("FantasyWorking", () => {
     expect(screen.getByText(/Expected time on ground/)).toHaveTextContent("Expected time on ground 85%");
   });
 
+  test("the opponent follows \"vs\" at home and \"@\" away", () => {
+    const { unmount } = render(<FantasyWorking estimate={estimate({ opponent: "Carlton", home: true })}
+                                               backtest={false} />);
+    expect(screen.getByText("vs")).toBeInTheDocument();
+    unmount();
+    render(<FantasyWorking estimate={estimate({ opponent: "Carlton", home: false })} backtest={false} />);
+    expect(screen.getByText("@")).toBeInTheDocument();
+    expect(screen.queryByText("vs")).toBeNull();
+  });
+
+  test("a backtest game adds what he scored, in ink beside the fluoro expected score", () => {
+    render(<FantasyWorking estimate={estimate({ round: 5, actual_score: 131 })} backtest />);
+    expect(screen.getByText("Actual score").nextElementSibling).toHaveTextContent("131");
+    expect(document.querySelector("[data-actual] dd")).not.toHaveClass("bg-marker");
+  });
+
   test("an unnamed team says so; no estimate is a graphite line", () => {
     const { unmount } = render(<FantasyWorking estimate={estimate({ status: "expected", expected_tog: null })}
                                                backtest={false} />);
-    expect(screen.getByText(/team not named yet/)).toBeInTheDocument();
+    expect(screen.getByText("Final team not out yet: projected as if he plays")).toBeInTheDocument();
     unmount();
     const { unmount: gone } = render(<FantasyWorking estimate={null} backtest={false} />);
     expect(screen.getByText("No next-game projection yet")).toBeInTheDocument();
     gone();
     render(<FantasyWorking estimate={null} backtest />);
-    expect(screen.getByText("Next-game projections aren't kept for past seasons")).toBeInTheDocument();
+    expect(screen.getByText("No more games after this round")).toBeInTheDocument();
   });
 });
 
+const HURT = { injury: "Hamstring", estimated_return: "2-3 weeks", updated_date: "2027-03-18", kind: "weeks" } as const;
+
 describe("round strip", () => {
-  test("a cell per remaining round, a bye as B, an injured next game outlined as Inj", () => {
-    const d = detail({ rounds: [round(1, { chance_of_playing: 0 }), round(2, { bye: true, opponent: null,
-      chance_of_playing: 0, expected_score: null }), round(3, { opponent: "Footscray", chance_of_playing: 0.92 })] });
-    render(<FantasyRoundStrip cells={stripCells(d, -1, "injured", "live")} backtest={false} />);
-    expect(screen.getByRole("img", { name: "Round 1 v Carlton: injured, not expected to play" }))
-      .toHaveTextContent("Inj");
+  test("a cell per remaining round, a bye as B, an injured next game outlined with the injury cross", () => {
+    const d = detail({ rounds: [round(1, { chance_of_playing: 0, home: true }), round(2, { bye: true, opponent: null,
+      chance_of_playing: 0, expected_score: null }),
+      round(3, { opponent: "Footscray", chance_of_playing: 0.92, home: false })] });
+    render(<FantasyRoundStrip cells={stripCells(d, -1, HURT, "live")} backtest={false} />);
+    // "vs" at home, "@" away (read as "at").
+    const first = screen.getByRole("img", { name: "Round 1 vs Carlton: injured, not expected to play" });
+    expect(first.querySelector("svg path")).not.toBeNull();
+    expect(first).toHaveTextContent("vs CAR");
     expect(screen.getByRole("img", { name: "Round 2: bye" })).toHaveTextContent("B");
-    const third = screen.getByRole("img", { name: "Round 3 v Western Bulldogs: expected 98, 92% chance" });
-    expect(third).toHaveTextContent("WBD");
+    const third = screen.getByRole("img", { name: "Round 3 at Western Bulldogs: expected 98, 92% chance" });
+    expect(third).toHaveTextContent("@ WBD");
     expect(third).toHaveAttribute("data-step", "4");
   });
 
-  test("rounds already played are left out; a zero chance is only Inj for an injured next game", () => {
-    const d = detail({ rounds: [round(4), round(5, { chance_of_playing: 0 }), round(6, { chance_of_playing: 0 })] });
-    const cells = stripCells(d, 4, null, "live");
-    expect(cells.map((c) => [c.round, c.kind])).toEqual([[5, "projected"], [6, "projected"]]);
-    expect(stripCells(d, 4, "injured", "live").map((c) => c.kind)).toEqual(["injured", "projected"]);
+  test("backtest cells carry home or away from his games", () => {
+    const d = detail({ games: [{ round: 5, date: "2026-04-10", fantasy_points: 90, time_on_ground: 80,
+      opponent: "Carlton", home: false }] });
+    const cells = stripCells(d, 4, null, "backtest");
+    expect(cells[0]).toMatchObject({ kind: "played", home: false, opponent: "Carlton" });
   });
 
-  test("a bye first: Inj marks his next game, the first round that isn't a bye", () => {
+  test("rounds already played are left out; under 5% is Inj only while he is on the injury list", () => {
+    const d = detail({ rounds: [round(4), round(5, { chance_of_playing: 0 }), round(6, { chance_of_playing: 0.03 }),
+      round(7, { chance_of_playing: 0.4 })] });
+    const cells = stripCells(d, 4, null, "live");
+    expect(cells.map((c) => [c.round, c.kind])).toEqual([[5, "projected"], [6, "projected"], [7, "projected"]]);
+    // Every round the list rules him out of, not just the next.
+    expect(stripCells(d, 4, HURT, "live").map((c) => c.kind)).toEqual(["injured", "injured", "projected"]);
+  });
+
+  test("a bye in the middle stays a bye", () => {
     const d = detail({ rounds: [round(5, { bye: true, opponent: null, chance_of_playing: 0, expected_score: null }),
-      round(6, { chance_of_playing: 0 }), round(7, { chance_of_playing: 0 })] });
-    expect(stripCells(d, 4, "injured", "live").map((c) => c.kind)).toEqual(["bye", "injured", "projected"]);
+      round(6, { chance_of_playing: 0 }), round(7, { chance_of_playing: 0.9 })] });
+    expect(stripCells(d, 4, HURT, "live").map((c) => c.kind)).toEqual(["bye", "injured", "projected"]);
+  });
+
+  test("injury text: the entry on one line, its range with an en dash", () => {
+    expect(injuryText(HURT)).toBe("Hamstring · 2–3 weeks (injury list, 18 Mar)");
   });
 
   test("a live season with no rounds left is empty, never what happened", () => {
@@ -220,6 +259,22 @@ describe("history chart", () => {
     expect(screen.getByRole("img", { name: /^Projected season average by round/ })).toBeInTheDocument();
   });
 
+  test("his scores are joined by one ink line through every scored round, in order", () => {
+    render(<FantasyHistoryChart history={d.history} games={[game(3, 130), game(0, 120), game(1, 96)]}
+                                rounds={d.rounds} afterRound={null} />);
+    const line = document.querySelector("[data-score-line]")!;
+    expect(line).toHaveAttribute("stroke", "var(--ink)");
+    expect(line.getAttribute("d")!.match(/[ML]/g)).toEqual(["M", "L", "L"]);
+    const xs = line.getAttribute("d")!.split(/[ML]/).filter(Boolean).map((p) => Number(p.trim().split(" ")[0]));
+    expect([...xs].sort((a, b) => a - b)).toEqual(xs);                       // left to right: round order
+  });
+
+  test("one game: a dot, no line", () => {
+    render(<FantasyHistoryChart history={d.history} games={[game(1, 96)]} rounds={d.rounds} afterRound={null} />);
+    expect(document.querySelectorAll("[data-dot]")).toHaveLength(1);
+    expect(document.querySelector("[data-score-line]")).toBeNull();
+  });
+
   test("geometry: steps start after their round and meet the next, dots at their rounds", () => {
     const g = historyGeometry(d.history, d.games, d.rounds);
     expect([g.lo, g.hi]).toEqual([0, 4]);
@@ -227,5 +282,45 @@ describe("history chart", () => {
     expect(g.dots.map((p) => p.round)).toEqual([0, 1, 3]);
     expect(g.yMin).toBeLessThanOrEqual(85);
     expect(g.yMax).toBeGreaterThanOrEqual(130);
+  });
+});
+
+describe("the panel opens at once, before his details arrive", () => {
+  test("a plain click is handled in place: it navigates without the browser following the link", () => {
+    render(<FantasyBoardTable board={board([0, 1, 2].map((i) => row(i)))} params={parseFantasyParams({})} />);
+    const toggle = screen.getByRole("link", { name: "Player 1: show details" });
+    const followed = fireEvent.click(toggle);
+    expect(followed).toBe(false);                                    // default prevented: the board navigates itself
+    expect(push).toHaveBeenCalledWith("/fantasy?player=p1", { scroll: false });
+  });
+
+  test("the placeholder names the player and says it's loading", () => {
+    render(<PanelPlaceholder name="Player 1" />);
+    expect(screen.getByRole("status")).toHaveTextContent(/Player 1.*loading/);
+  });
+
+  test("the placeholder is built like the panel it stands in for, so it opens to the same size", () => {
+    const shape = { season: 2025, round: 12, backtest: true, gamesSoFar: 11, gamesLeft: 9.4, roundsLeft: 12 };
+    const { container, unmount } = render(<PanelPlaceholder name="Player 1" shape={shape} />);
+    const grids = container.querySelectorAll(".grid-cols-\\[repeat\\(auto-fill\\,minmax\\(2\\.75rem\\,1fr\\)\\)\\]");
+    expect([...grids].map((g) => g.children.length)).toEqual([12, 20]);     // round strip; the season's games
+    expect(container).toHaveTextContent("After Round 12, as it happened");    // block titles as ghost text
+    // A backtest's next game is his first game after the round: the working's ghost, as live.
+    expect(container).not.toHaveTextContent("No more games after this round");
+    unmount();
+    // Live before his first game: this season's rounds ahead and no games yet (as the loaded panel).
+    const live = { season: 2027, round: -1, backtest: false, gamesSoFar: 0, gamesLeft: 20, roundsLeft: 24 };
+    const { container: c2 } = render(<PanelPlaceholder name="Player 1" shape={live} />);
+    const liveGrids = c2.querySelectorAll(".grid-cols-\\[repeat\\(auto-fill\\,minmax\\(2\\.75rem\\,1fr\\)\\)\\]");
+    expect([...liveGrids].map((g) => g.children.length)).toEqual([24]);
+    expect(c2).toHaveTextContent("Season so far");
+    expect(c2).toHaveTextContent("No games played yet this season.");
+  });
+
+  test("a modified click is left to the browser (a new tab), not opened in place", () => {
+    render(<FantasyBoardTable board={board([row(0)])} params={parseFantasyParams({})} />);
+    fireEvent.click(screen.getByRole("link", { name: "Player 0: show details" }), { metaKey: true });
+    expect(push).not.toHaveBeenCalled();
+    expect(document.querySelectorAll("tr[data-panel]")).toHaveLength(0);
   });
 });

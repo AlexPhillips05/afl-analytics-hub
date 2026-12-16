@@ -88,3 +88,11 @@ export const MedalIcon = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="8" cy="10.5" r="2.75" fill="none" stroke="var(--ground)" strokeWidth="1.25" />
   </Icon>
 );
+
+/** A magnifier: a lens and a square-capped handle (search fields). */
+export const SearchIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <circle cx="6.75" cy="6.75" r="4.25" />
+    <path d="M10 10l3.5 3.5" />
+  </Icon>
+);

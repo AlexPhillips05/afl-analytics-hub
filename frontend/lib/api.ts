@@ -252,6 +252,7 @@ export type FantasyPlayerRow = {
   chance_next: number | null;
   af_proj_avg: number | null; // AFL Fantasy's projected average
   af_status: string | null;
+  injury?: InjuryNote | null; // on the AFL.com.au injury list in force for this board
   ppr: number;
   vorp: number;
   vorp_position: string | null;
@@ -275,6 +276,7 @@ export type FantasyRoundRow = {
   chance_of_playing: number;
   expected_score: number | null;
   score_sd: number | null;
+  home?: boolean | null; // his club at home; null for a bye
 };
 
 export type FantasyHistoryRow = {
@@ -291,6 +293,7 @@ export type FantasyGameRow = {
   fantasy_points: number | null;
   time_on_ground: number | null;
   opponent: string | null;
+  home?: boolean | null; // his club at home
 };
 
 export type FantasyEstimate = {
@@ -308,6 +311,17 @@ export type FantasyEstimate = {
   team: string | null;
   start_time: string | null; // ISO 8601, UTC
   opponent: string | null;
+  home?: boolean | null; // next game: his club at home
+  round?: number | null; // backtest next game: its round
+  actual_score?: number | null; // backtest next game: what he scored
+};
+
+/** An AFL.com.au injury list entry, as printed. */
+export type InjuryNote = {
+  injury: string;
+  estimated_return: string;
+  updated_date: string; // "YYYY-MM-DD": the list's "Updated:" date
+  kind: "test" | "tbc" | "weeks" | "season";
 };
 
 export type FantasyPlayerDetail = {
@@ -317,6 +331,7 @@ export type FantasyPlayerDetail = {
   history: FantasyHistoryRow[];
   games: FantasyGameRow[];
   next_game: FantasyEstimate | null;
+  injury?: InjuryNote | null;
 };
 
 export type FantasyFixture = {
@@ -326,6 +341,9 @@ export type FantasyFixture = {
   away: string;
   venue: string | null;
   home_win_prob: number | null;
+  pred_home_margin: number | null; // the same stored tip's predicted home margin
+  home_score: number | null; // once played; null until then
+  away_score: number | null;
 };
 
 export type FantasyRound = { season: number; round: number; fixtures: FantasyFixture[]; games: FantasyEstimate[] };
@@ -337,6 +355,9 @@ export const getFantasyBoard = (p: {
   league_size?: number;
   def?: number; mid?: number; ruc?: number; fwd?: number; bench?: number;
 }) => get<FantasyBoard>("/api/fantasy/players", p);
-export const getFantasyPlayer = (p: { season: number; playerId: string }) =>
-  get<FantasyPlayerDetail>("/api/fantasy/player", { season: p.season, player_id: p.playerId });
+/** `round`: the after-round the page looks from (a backtest season's next game is his first game after it). */
+export const getFantasyPlayer = (p: { season: number; playerId: string; round?: number }) =>
+  get<FantasyPlayerDetail>("/api/fantasy/player", {
+    season: p.season, player_id: p.playerId, ...(p.round === undefined ? {} : { round: p.round }),
+  });
 export const getFantasyRound = (p: { season: number; round: number }) => get<FantasyRound>("/api/fantasy/round", p);

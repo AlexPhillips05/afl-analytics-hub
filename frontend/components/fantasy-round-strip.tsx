@@ -1,4 +1,5 @@
-import { chanceStep, type StripCell, stripCellText } from "@/lib/fantasy";
+import { InjuryCross } from "@/components/fantasy-injury-tag";
+import { chanceStep, type StripCell, stripCellText, venueMark } from "@/lib/fantasy";
 import { team as clubFor } from "@/lib/teams";
 
 // The Brownlow vote cells' fluoro steps, here by chance of playing: solid with the ink edge at 90%+, then lighter
@@ -14,8 +15,19 @@ const FILL: Record<0 | 1 | 2 | 3 | 4, string> = {
 
 const CELL = "flex h-16 flex-col items-center justify-between py-2 leading-none tabular-nums";
 
+/** The opponent's code after "vs" (home) or "@" (away), the mark quieter than the code. */
+function Opponent({ cell }: { cell: StripCell }) {
+  if (!cell.opponent) return <span className="cond text-xs" />;
+  const mark = venueMark(cell.home);
+  return (
+    <span className="cond text-xs whitespace-nowrap">
+      {mark ? <span className="font-sans text-[0.625rem] opacity-70">{mark} </span> : null}
+      {clubFor(cell.opponent).code}
+    </span>
+  );
+}
+
 function Cell({ cell }: { cell: StripCell }) {
-  const code = cell.opponent ? clubFor(cell.opponent).code : null;
   const label = stripCellText(cell, (t) => clubFor(t).name);
   const roundMark = <span className="text-xs text-muted">{cell.round === 0 ? "OR" : `R${cell.round}`}</span>;
   if (cell.kind === "bye") {
@@ -30,8 +42,8 @@ function Cell({ cell }: { cell: StripCell }) {
     return (
       <span role="img" aria-label={label} className={`${CELL} ring-[1.5px] ring-ink ring-inset`}>
         {roundMark}
-        <span className="cond text-xs">{code}</span>
-        <span className="text-xs font-semibold">Inj</span>
+        <Opponent cell={cell} />
+        <InjuryCross className="my-0.5 size-3" />
       </span>
     );
   }
@@ -40,7 +52,7 @@ function Cell({ cell }: { cell: StripCell }) {
     return (
       <span role="img" aria-label={label} className={`${CELL} shadow-[inset_0_0_0_1px_var(--rule)]`}>
         {roundMark}
-        <span className="cond text-xs">{code ?? ""}</span>
+        <Opponent cell={cell} />
         <span className="cond text-base">{cell.score ?? "—"}</span>
       </span>
     );
@@ -49,16 +61,16 @@ function Cell({ cell }: { cell: StripCell }) {
   return (
     <span role="img" aria-label={label} data-step={step} className={`${CELL} ${FILL[step]}`}>
       <span className={`text-xs ${step >= 3 ? "" : "text-muted"}`}>{cell.round === 0 ? "OR" : `R${cell.round}`}</span>
-      <span className="cond text-xs">{code}</span>
+      <Opponent cell={cell} />
       <span className="cond text-base">{cell.expected === null ? "—" : Math.round(cell.expected)}</span>
     </span>
   );
 }
 
 /**
- * The rest of the season, a cell per round: the opponent's code and his expected score if he plays, washed in fluoro
- * by his chance of playing (four steps, as the Brownlow vote cells); a bye a graphite "B", an injured next game an
- * outlined "Inj". Backtest seasons show what happened instead: his score in each round, in ink.
+ * The rest of the season, a cell per round: the opponent's code (after "vs" at home, "@" away) and his expected score if he plays, washed in fluoro
+ * by his chance of playing (four steps, as the Brownlow vote cells); a bye a graphite "B", a round
+ * the injury list rules him out of outlined, with the injury cross. Backtest seasons show what happened instead: his score in each round, in ink.
  */
 export function FantasyRoundStrip({ cells, backtest }: { cells: StripCell[]; backtest: boolean }) {
   if (cells.length === 0) {

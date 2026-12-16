@@ -9,12 +9,12 @@ const H = 100;
 const BAND = "color-mix(in srgb, var(--marker) 45%, transparent)";
 const roundMark = (r: number) => (r === 0 ? "OR" : String(r));
 
-function chartText(history: FantasyHistoryRow[], games: FantasyGameRow[], season?: number): string {
+function chartText(history: FantasyHistoryRow[], games: FantasyGameRow[]): string {
   const known = history.filter((h) => h.expected_season_avg !== null);
   const first = known[0];
   const last = known[known.length - 1];
   const when = (after: number) => (after === -1 ? "before the season" : `after ${roundLabel(after)}`);
-  const parts = [season === undefined ? "Projected season average by round" : `His ${season} scores by round`];
+  const parts = ["Projected season average by round"];
   if (first && last) {
     parts.push(first === last
       ? `: ${first.expected_season_avg!.toFixed(1)} ${when(first.after_round)}`
@@ -30,15 +30,14 @@ function chartText(history: FantasyHistoryRow[], games: FantasyGameRow[], season
 
 /**
  * The season so far and how the projection moved: the projected season average after each round as a fluoro step
- * line (ink-edged, so it holds on the chalk ground) over its 10–90% band, and his actual scores as ink dots. The lines
+ * line (ink-edged, so it holds on the chalk ground) over its 10–90% band, and his actual scores as an ink line with a
+ * dot at each game. The lines
  * are an SVG stretched to the box; dots and labels are HTML placed by percentage, so they keep their size and shape.
  * In a backtest an ink rule marks the round the board is looking from.
  */
-export function FantasyHistoryChart({ history, games, rounds, afterRound, season }: {
+export function FantasyHistoryChart({ history, games, rounds, afterRound }: {
   history: FantasyHistoryRow[]; games: FantasyGameRow[]; rounds: Pick<FantasyRoundRow, "round">[];
   afterRound: number | null;
-  /** An earlier season's scores alone (no projection line): the season they are from. */
-  season?: number;
 }) {
   const g = historyGeometry(history, games, rounds);
   const x0 = g.lo - 0.5;
@@ -48,6 +47,10 @@ export function FantasyHistoryChart({ history, games, rounds, afterRound, season
   const sx = (x: number) => (xPct(x) / 100) * W;
   const sy = (v: number) => (yPct(v) / 100) * H;
   const line = g.steps.map((s, i) => `${i === 0 ? "M" : "L"}${sx(s.x0)} ${sy(s.avg)} H${sx(s.x1)}`).join(" ");
+  // His scores joined in round order (a missed game or a bye is a longer segment, not a break: the dots show which
+  // rounds he played).
+  const scores = [...g.dots].sort((a, b) => a.round - b.round)
+    .map((d, i) => `${i === 0 ? "M" : "L"}${sx(d.round)} ${sy(d.points)}`).join(" ");
   const every = span > 16 ? 4 : span > 8 ? 2 : 1;
   const xTicks: number[] = [];
   for (let r = g.lo; r <= g.hi; r++) if (r === g.lo || r % every === 0) xTicks.push(r);
@@ -55,7 +58,7 @@ export function FantasyHistoryChart({ history, games, rounds, afterRound, season
   return (
     <figure className="flex flex-col gap-1">
       <div className="relative mr-1 mb-5 ml-8 h-44">
-        <div role="img" aria-label={chartText(history, games, season)} className="absolute inset-0">
+        <div role="img" aria-label={chartText(history, games)} className="absolute inset-0">
           <svg aria-hidden="true" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none"
                className="absolute inset-0 size-full overflow-visible">
             {g.ticks.map((t) => (
@@ -74,6 +77,10 @@ export function FantasyHistoryChart({ history, games, rounds, afterRound, season
                   vectorEffect="non-scaling-stroke" />
             <path d={line} fill="none" stroke="var(--marker)" strokeWidth={3} strokeLinecap="square"
                   vectorEffect="non-scaling-stroke" />
+            {g.dots.length > 1 ? (
+              <path data-score-line="" d={scores} fill="none" stroke="var(--ink)" strokeWidth={1.5}
+                    strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            ) : null}
           </svg>
           {g.dots.map((d) => (
             <span key={d.round} data-dot="" aria-hidden="true"
@@ -105,12 +112,15 @@ export function FantasyHistoryChart({ history, games, rounds, afterRound, season
         {g.steps.length > 0 ? (
           <span className="flex items-center gap-1.5">
             <span aria-hidden="true" className="marker-edge h-1.5 w-4 bg-marker" />
-            Projected season average, 10–90% band
+            Projected season average, 10–90% Outcome Range
           </span>
         ) : null}
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="size-2 rounded-full bg-ink" />
-          {season === undefined ? "His score" : `His score in ${season}`}
+          <span aria-hidden="true" className="relative flex h-2 w-4 items-center justify-center">
+            <span className="absolute inset-x-0 h-[1.5px] bg-ink" />
+            <span className="relative size-2 rounded-full bg-ink" />
+          </span>
+          His score
         </span>
       </figcaption>
     </figure>
@@ -121,15 +131,11 @@ export function FantasyHistoryChart({ history, games, rounds, afterRound, season
  * His games so far as small ruled cells that wrap to the block's width (no sideways scroll): round, opponent chip,
  * score in the condensed voice and time on ground, never fluoro (these are what happened).
  */
-export function FantasyGamesTable({ games, season }: {
-  games: FantasyGameRow[];
-  /** An earlier season's games: the season they are from. */
-  season?: number;
-}) {
+export function FantasyGamesTable({ games }: { games: FantasyGameRow[] }) {
   if (games.length === 0) return <p className="text-sm leading-6 text-muted">No games played yet this season.</p>;
   return (
     <div className="flex flex-col gap-2">
-      <ol aria-label={season === undefined ? "Games this season" : `Games in ${season}`}
+      <ol aria-label="Games this season"
           className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1">
         {games.map((g) => {
           const club = g.opponent ? clubFor(g.opponent) : null;

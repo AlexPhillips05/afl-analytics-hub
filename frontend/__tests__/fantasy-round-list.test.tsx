@@ -1,0 +1,82 @@
+import { render, screen, within } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+
+import { FantasyRoundList } from "@/components/fantasy-round-list";
+import type { FantasyEstimate, FantasyFixture, FantasyRound } from "@/lib/api";
+import { fantasyHref, parseFantasyParams, roundList, groupRound } from "@/lib/fantasy";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+beforeEach(() => push.mockClear());
+
+const fixture = (id: string, home: string, away: string): FantasyFixture => ({
+  fixture_id: id, start_time: "2027-03-17T08:30:00Z", home, away, venue: "S.C.G.", home_win_prob: 0.6,
+  pred_home_margin: 9.4, home_score: null, away_score: null,
+});
+const est = (fixture_id: string, team: string, name: string, score: number,
+  over: Partial<FantasyEstimate> = {}): FantasyEstimate => ({
+  fixture_id, player_id: name.toLowerCase().replace(/ /g, "-"), name, status: "selected", position: "C",
+  expected_tog: 80, expected_score: score, p10: score - 25, p50: score, p90: score + 28, stats: {}, team,
+  start_time: null, opponent: null, ...over,
+});
+const data: FantasyRound = {
+  season: 2026, round: 10,
+  fixtures: [fixture("f1", "Sydney", "Geelong"), fixture("f2", "Fremantle", "Footscray")],
+  games: [
+    est("f2", "Fremantle", "Caleb Serong", 101),
+    est("f1", "Geelong", "Max Holmes", 95),
+    est("f1", "Sydney", "Chad Warner", 112, { status: "bench" }),
+    est("f2", "Footscray", "Marcus Bontempelli", 108, { status: "emergency" }),
+  ],
+};
+const positions = new Map([["chad-warner", ["MID"]], ["caleb-serong", ["MID"]], ["max-holmes", ["DEF", "MID"]],
+  ["marcus-bontempelli", ["MID", "FWD"]]]);
+const props = (raw: Record<string, string> = {}) => ({
+  data, roundName: "Round 10", params: parseFantasyParams({ view: "round", ...raw }), season: 2026, panelRound: 9,
+  source: "live" as const, positions,
+});
+const rows = () => screen.getAllByRole("row").filter((r) => r.hasAttribute("data-player"));
+
+test("roundList: every player in the round, highest expected score first, with his game and tag", () => {
+  const list = roundList(groupRound(data));
+  expect(list.map((r) => r.estimate.name)).toEqual(["Chad Warner", "Marcus Bontempelli", "Caleb Serong", "Max Holmes"]);
+  expect(list.map((r) => r.status)).toEqual(["INT", "Emergency", null, null]);
+  expect(list[3]).toMatchObject({ side: "away", fixture: { fixture_id: "f1" } });
+});
+
+test("the layout lives in the URL only in the round view, players by default", () => {
+  expect(parseFantasyParams({}).layout).toBe("players");
+  expect(fantasyHref(parseFantasyParams({ view: "round", layout: "games" }))).toBe("/fantasy?view=round&layout=games");
+  expect(fantasyHref(parseFantasyParams({ view: "round", layout: "games" }), { view: "rankings" })).toBe("/fantasy");
+  expect(parseFantasyParams({ layout: "x" }).layout).toBe("players");
+});
+
+test("one ranked list across the round's games, each row with positions, tag and opponent", () => {
+  render(<FantasyRoundList {...props()} />);
+  expect(screen.getByRole("heading", { name: "Round 10 players" })).toBeInTheDocument();
+  expect(rows().map((r) => r.getAttribute("data-player")))
+    .toEqual(["Chad Warner", "Marcus Bontempelli", "Caleb Serong", "Max Holmes"]);
+  const warner = rows()[0];
+  expect(within(warner).getByText("1")).toBeInTheDocument();
+  // Positions and tag sit in the Pos cell after the player from lg, and after the range below it (one shows).
+  expect(within(warner).getAllByText("MID")).toHaveLength(2);
+  expect(within(warner).getAllByText("INT")).toHaveLength(2);
+  const cells = within(warner).getAllByRole("cell");
+  expect(cells[0]).toHaveClass("lg:table-cell");
+  expect(cells[0]).toHaveTextContent("MID");
+  expect(within(warner).getByText(/^vs Geelong/)).toBeInTheDocument();
+  expect(within(warner).getByRole("img", { name: "Expected 112, 10–90% outcome range 87 to 140" })).toBeInTheDocument();
+  expect(within(rows()[3]).getByText(/^at Sydney/)).toBeInTheDocument();
+});
+
+test("the position filter and search narrow the list, ranks stay overall", () => {
+  render(<FantasyRoundList {...props({ position: "DEF" })} />);
+  expect(rows().map((r) => r.getAttribute("data-player"))).toEqual(["Max Holmes"]);
+  expect(within(rows()[0]).getByText("4")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("1 of 4 players shown");
+});
+
+test("search by name", () => {
+  render(<FantasyRoundList {...props({ q: "bont" })} />);
+  expect(rows().map((r) => r.getAttribute("data-player"))).toEqual(["Marcus Bontempelli"]);
+});
