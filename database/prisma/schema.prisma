@@ -26,6 +26,7 @@ model Team {
   clubLists                ClubList[]
   fantasySeasonProjections FantasySeasonProjection[]
   fantasyRoundProjections  FantasyRoundProjection[]
+  injuryReports            InjuryReport[]
 
   @@map("teams")
 }
@@ -431,6 +432,7 @@ model Player {
   fantasyBenchmarks        FantasyBenchmark[]
   fantasySeasonProjections FantasySeasonProjection[]
   fantasyRoundProjections  FantasyRoundProjection[]
+  injuryReports            InjuryReport[]
 
   @@map("players")
 }
@@ -622,6 +624,25 @@ model RawAflFantasyPlayer {
   @@map("raw_afl_fantasy_players")
 }
 
+// AFL Fantasy's pre-season positions per season as published in the yearly "every player, every position" article
+// (fetch_fantasy_position_lists.R; a season's rows replaced when its article is fetched). Text as printed: matched to
+// players by name and club in load_fantasy_lists.py. No FKs.
+model RawFantasyPositionList {
+  id         Int      @id @default(autoincrement())
+  season     Int
+  playerName String   @map("player_name")
+  club       String // as printed: "COLL", "Coll", "Collingwood", ...
+  positions  String // as printed, e.g. "MID/FWD" or "RUCK"
+  // -1: the pre-season article; otherwise the round an in-season DPP/TPP update followed (it applies from the next)
+  afterRound Int      @default(-1) @map("after_round")
+  oldPositions String? @map("old_positions") // in-season updates: the positions held before, as printed
+  sourceUrl  String   @map("source_url")
+  fetchedAt  DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@index([season, afterRound])
+  @@map("raw_fantasy_position_lists")
+}
+
 // Who is on each club's list each season (load_fantasy_lists.py; replaced per season).
 model ClubList {
   season   Int
@@ -713,4 +734,42 @@ model FantasyRoundProjection {
 
   @@id([season, round, playerId])
   @@map("fantasy_round_projections")
+}
+
+// The AFL.com.au injury list as fetched (fetch_injury_list.R): one row per listed player per snapshot, as printed.
+// A snapshot (its "Updated:" date) is replaced when fetched again. No FKs.
+model RawAflInjuryList {
+  id              Int      @id @default(autoincrement())
+  updatedDate     DateTime @map("updated_date") @db.Date
+  source          String // "live" or "wayback:<timestamp>"
+  tableIndex      Int      @map("table_index")
+  clubHint        String?  @map("club_hint") // alt text, title or logo code near the table, when there is one
+  playerName      String   @map("player_name")
+  injury          String
+  estimatedReturn String   @map("estimated_return")
+  fetchedAt       DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@index([updatedDate])
+  @@map("raw_afl_injury_list")
+}
+
+// Injury list rows matched to players (load_injury_list.py), with the estimated return parsed. A snapshot's rows are
+// replaced when reloaded.
+model InjuryReport {
+  season          Int
+  updatedDate     DateTime @map("updated_date") @db.Date
+  playerId        String   @map("player_id")
+  teamId          Int      @map("team_id")
+  injury          String
+  estimatedReturn String   @map("estimated_return") // as printed
+  kind            String // test, tbc, weeks, season, other
+  weeksLo         Int?     @map("weeks_lo")
+  weeksHi         Int?     @map("weeks_hi")
+  source          String
+  player          Player   @relation(fields: [playerId], references: [id])
+  team            Team     @relation(fields: [teamId], references: [id])
+
+  @@id([updatedDate, playerId])
+  @@index([season, updatedDate])
+  @@map("injury_reports")
 }

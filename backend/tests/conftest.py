@@ -7,7 +7,7 @@ from app.main import app
 
 TABLES = (
     "fantasy_round_projections, fantasy_season_projections, fantasy_benchmarks, fantasy_positions, club_lists, "
-    "raw_afl_fantasy_players, raw_afl_squads, "
+    "raw_afl_fantasy_players, raw_afl_squads, raw_fantasy_position_lists, raw_afl_injury_list, injury_reports, "
     "fantasy_estimates, brownlow_projections, brownlow_estimates, player_matches, players, "
     "ladder_projections, predictions, elo_current, elo_season_ratings, rating_scale, fixtures, raw_afl_fixture, "
     "elo_ratings, elo_runs, team_match_stats, matches, raw_afltables_results, raw_afltables_player_stats, teams, venues"
