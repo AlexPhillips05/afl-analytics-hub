@@ -78,6 +78,15 @@
      At least 7:1 (AAA) on both the ground and the surface in each mode, so the small arrows read clearly. */
   --up: light-dark(#0b5d2b, #5bd283);
   --down: light-dark(#981b10, #ff8a7a);
+
+  /* AFL Fantasy position chips (fantasy board): pastel fills, the same in both modes, with marker-ink type. The
+     mid's pale yellow sits well off the fluoro marker, which stays the model's voice. In light mode an ink edge holds
+     the pale fills against chalk (as pale club fields); on the dark ground they need none. */
+  --pos-def: #f18485;
+  --pos-mid: #ebf0a0;
+  --pos-ruc: #a7a5f5;
+  --pos-fwd: #a2eac2;
+  --pos-edge: light-dark(#141414, transparent);
 }
 
 @theme inline {
@@ -99,6 +108,11 @@
   --color-focus: var(--focus);
   --color-up: var(--up);
   --color-down: var(--down);
+  --color-pos-def: var(--pos-def);
+  --color-pos-mid: var(--pos-mid);
+  --color-pos-ruc: var(--pos-ruc);
+  --color-pos-fwd: var(--pos-fwd);
+  --color-pos-edge: var(--pos-edge);
 
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 
@@ -264,6 +278,14 @@
   }
 }
 
+/* Search fields draw their own clear button (the site's cross): the browser's (a blue, rounded glyph in Chrome and
+   Safari) is hidden. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  appearance: none;
+  display: none;
+}
+
 /* Brownlow range bars: each bar draws out from zero votes as the sheet's cells fill. The 10-90% band wipes in left to
    right while the fluoro expected block slides from 0 to its place, and the actual tick follows 120ms behind it, so
    the outcome lands last. Rows start 18ms apart (the cells' diagonal); 520ms ease-out-quart, the seams' pace. */
@@ -277,12 +299,14 @@
     transform: translateX(0);
   }
 }
+/* --range-ms sets the pace: the Fantasy board's bars are up to 320px wide (the Brownlow bar 96px), so they take 750ms
+   to cover the distance at a similar speed. */
 .range-wipe {
-  animation: range-wipe 520ms var(--ease-out-quart) both;
+  animation: range-wipe var(--range-ms, 520ms) var(--ease-out-quart) both;
   animation-delay: calc(var(--row, 0) * 18ms);
 }
 .range-slide {
-  animation: range-slide 520ms var(--ease-out-quart) both;
+  animation: range-slide var(--range-ms, 520ms) var(--ease-out-quart) both;
   animation-delay: calc(var(--row, 0) * 18ms);
 }
 .range-slide[data-mark="actual"] {

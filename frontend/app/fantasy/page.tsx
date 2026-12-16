@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { FantasyBoardTable, FantasyHeader, FantasyKey, hasAf, linkClass } from "@/components/fantasy-board";
+import {
+  FantasyBoardTable, FantasyHeader, FantasyKey, linkClass, ROUND_GAMES_HOW_TO, ROUND_HOW_TO,
+} from "@/components/fantasy-board";
 import { FantasyRoundGames } from "@/components/fantasy-round-games";
+import { FantasyRoundList } from "@/components/fantasy-round-list";
 import { FantasyRoundPeriod, FantasySettings } from "@/components/fantasy-settings";
 import { Notice } from "@/components/notice";
 import { type PanelDetail } from "@/components/fantasy-player-panel";
@@ -29,20 +32,13 @@ function Page({ children }: { children: React.ReactNode }) {
   );
 }
 
-/**
- * A player's panel details: "missing" when there is no projection for him (404), "error" when they don't load. With
- * no games yet this season, last season's details come too (left out when he has none: a 404 or any failure).
- */
-async function playerDetail(season: number, playerId: string): Promise<PanelDetail> {
-  let detail;
+/** A player's panel details: "missing" when there is no projection for him (404), "error" when they don't load. */
+async function playerDetail(season: number, playerId: string, round: number): Promise<PanelDetail> {
   try {
-    detail = await getFantasyPlayer({ season, playerId });
+    return await getFantasyPlayer({ season, playerId, round });
   } catch (error) {
     return error instanceof ApiError && error.status === 404 ? "missing" : "error";
   }
-  if (detail.games.length > 0) return detail;
-  const previous = await getFantasyPlayer({ season: season - 1, playerId }).catch(() => undefined);
-  return previous ? { ...detail, previous } : detail;
 }
 
 /** The name of a player on the season's whole board (any position), or null. */
@@ -102,7 +98,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Sear
           if (error instanceof ApiError && error.status === 404) return null;
           throw error;
         }),
-        player === undefined ? undefined : playerDetail(season, player),
+        player === undefined ? undefined : playerDetail(season, player, boardRound),
         params.view === "round" ? roundView(info, boardRound, params.game) : null,
       ]);
     }
@@ -141,7 +137,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Sear
     <>
       <FantasyHeader season={board.season} round={board.round} source={board.source} seasons={seasons}
                      params={params} />
-      <FantasySettings params={params} af={hasAf(board)} />
+      <FantasySettings params={params} />
     </>
   );
 
@@ -153,17 +149,25 @@ export default async function FantasyPage({ searchParams }: { searchParams: Sear
   if (params.view === "round" && round !== null) {
     const name = round.rounds.find((r) => r.round_number === round.game)?.round_name ?? roundLabel(round.game);
     const viewParams = { ...params, game: round.game };
+    const roundProps = {
+      params: viewParams, season: board.season, source: board.source, detail,
+      panelRound: projectionBefore(info?.rounds ?? [board.round], round.game),
+      injuries: new Map(board.players.flatMap((p) => (p.injury ? [[p.player_id, p.injury] as const] : []))),
+      positions: new Map(board.players.map((p) => [p.player_id, p.positions])),
+    };
     return (
       <Page>
         <FantasyHeader season={board.season} round={board.round} source={board.source} seasons={seasons}
-                       params={viewParams} subline={`${name} · next-game projections · AFL Fantasy scoring`}
+                       params={viewParams}
+                       subline={params.layout === "games" ? ROUND_GAMES_HOW_TO : ROUND_HOW_TO}
                        period={<FantasyRoundPeriod params={viewParams} seasons={seasons} season={board.season}
                                                    game={round.game} rounds={round.rounds} />} />
         <FantasySettings params={viewParams} />
-        <FantasyRoundGames data={round.data} roundName={name} params={viewParams} season={board.season}
-                           panelRound={projectionBefore(info?.rounds ?? [board.round], round.game)}
-                           source={board.source} detail={detail}
-                           afStatus={new Map(board.players.map((p) => [p.player_id, p.af_status]))} />
+        {params.layout === "games" ? (
+          <FantasyRoundGames data={round.data} roundName={name} {...roundProps} />
+        ) : (
+          <FantasyRoundList data={round.data} roundName={name} {...roundProps} />
+        )}
       </Page>
     );
   }
@@ -192,9 +196,9 @@ export default async function FantasyPage({ searchParams }: { searchParams: Sear
               </Link>
             </p>
           ) : null}
+          {/* The key sits above the board, so its marks are explained before the rows are read. */}
+          <FantasyKey board={board} />
           <FantasyBoardTable board={board} params={params} detail={detail} />
-          {/* The key sits at the board's foot, so the first screen is rows. */}
-          <FantasyKey params={params} board={board} />
         </>
       )}
     </Page>

@@ -27,10 +27,10 @@ test("the position filter and sort update the URL and the first row", async ({ p
   await expect.poll(() => firstRowName(page)).not.toBe(allFirst);
   const rucFirst = await firstRowName(page);
 
-  await page.getByLabel("Sort").selectOption("total");
+  await page.getByRole("combobox", { name: "Sort" }).selectOption("total");
   await expect(page).toHaveURL(/sort=total/);
   await expect(page).toHaveURL(/position=RUC/);
-  await expect(page.locator("thead th[aria-sort]")).toHaveText("Total");
+  await expect(page.locator("thead th[aria-sort]")).toHaveText("Total▼");
   expect(rucFirst).not.toBe("");
 });
 
@@ -58,6 +58,10 @@ test("This round loads at least one fixture block", async ({ page }) => {
   await page.goto("/fantasy?view=round");
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Fantasy");
+  await expect(page.getByRole("heading", { name: / players$/ })).toBeVisible();
+  await expect(page.locator("tbody tr[data-player]").first()).toBeVisible();
+  // By game: one block per fixture.
+  await page.getByRole("link", { name: "By game" }).click();
   await expect(page.locator("article[aria-label*=' v ']").first()).toBeVisible();
 });
 

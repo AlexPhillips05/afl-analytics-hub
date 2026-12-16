@@ -20,7 +20,7 @@ export function RangeBar({ player, max, row = 0 }: {
 }) {
   const g = rangeGeometry(player, max);
   const label =
-    `Expected ${one(player.expected_total)} votes, 10–90% range ${player.low} to ${player.high}` +
+    `Expected ${one(player.expected_total)} votes, 10–90% outcome range ${player.low} to ${player.high}` +
     (player.actual_votes === null ? "" : `, actual ${player.actual_votes}`);
   const layer = "range-slide pointer-events-none absolute inset-0";
   return (

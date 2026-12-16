@@ -1,7 +1,7 @@
 import { GameTime } from "@/components/game-time";
 import type { FantasyEstimate } from "@/lib/api";
 import { isPale, readableTextOn } from "@/lib/color";
-import { statusLabel, workingRows } from "@/lib/fantasy";
+import { statusLabel, venueMark, workingRows } from "@/lib/fantasy";
 import { team as clubFor } from "@/lib/teams";
 
 /** A club's code on a 36x20 chip of its colour (pale colours get the field edge); the name for screen readers. */
@@ -34,9 +34,9 @@ const fixed = (n: number, digits: number) => {
 const hundredths = (n: number) => Math.round(n * 100) / 100;
 const weightText = (w: number) => (w < 0 ? `−${-w}` : String(w));
 
-/** "Selected", or "Expected (team not named yet)" before the teams are out. */
+/** "Selected" and so on once the final team is out; before then, what the projection assumes. */
 function statusText(status: string): string {
-  return status === "expected" ? "Expected (team not named yet)" : statusLabel(status);
+  return status === "expected" ? "Final team not out yet: projected as if he plays" : statusLabel(status);
 }
 
 /**
@@ -49,7 +49,7 @@ export function FantasyWorking({ estimate, backtest }: { estimate: FantasyEstima
   if (estimate === null) {
     return (
       <p className="text-sm leading-6 text-muted">
-        {backtest ? "Next-game projections aren't kept for past seasons" : "No next-game projection yet"}
+        {backtest ? "No more games after this round" : "No next-game projection yet"}
       </p>
     );
   }
@@ -64,7 +64,8 @@ export function FantasyWorking({ estimate, backtest }: { estimate: FantasyEstima
         <p className="flex flex-wrap items-center gap-x-2">
           {estimate.opponent ? (
             <>
-              <span className="text-muted">v</span>
+              {/* "vs" at home, "@" away (plain "vs" when unknown). */}
+              <span className="text-muted">{venueMark(estimate.home) || "vs"}</span>
               <ClubChip team={estimate.opponent} named />
             </>
           ) : <span className="text-muted">Opponent TBC</span>}
@@ -92,14 +93,24 @@ export function FantasyWorking({ estimate, backtest }: { estimate: FantasyEstima
         <div className="col-span-4 mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t
           border-rule-strong pt-2">
           <dt className="font-semibold">Expected score</dt>
-          <dd className="flex items-center gap-3">
-            <span className="text-muted">10–90% range {Math.round(estimate.p10)} to {Math.round(estimate.p90)}</span>
-            <span data-total="" className="cond marker-edge bg-marker px-1.5 py-0.5 text-lg leading-6
-              text-marker-ink">
+          {/* ml-auto: when the row wraps, the range and box keep to the right, so the box lines up with Actual score's. */}
+          <dd className="ml-auto flex items-center gap-3">
+            <span className="text-muted">10–90% Outcome Range {Math.round(estimate.p10)} to {Math.round(estimate.p90)}</span>
+            <span data-total="" className="cond marker-edge min-w-14 bg-marker px-1.5 py-0.5 text-center text-lg
+              leading-6 text-marker-ink">
               {estimate.expected_score.toFixed(1)}
             </span>
           </dd>
         </div>
+        {/* A backtest game: what he scored, in ink (what happened, never fluoro), its box the expected box's width. */}
+        {estimate.actual_score != null ? (
+          <div data-actual="" className="col-span-4 mt-1.5 flex items-center justify-between gap-x-3">
+            <dt className="font-semibold">Actual score</dt>
+            <dd className="cond min-w-14 px-1.5 py-0.5 text-center text-lg leading-6 ring-[1.5px] ring-ink ring-inset">
+              {Math.round(estimate.actual_score)}
+            </dd>
+          </div>
+        ) : null}
       </dl>
     </div>
   );

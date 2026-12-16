@@ -30,7 +30,7 @@ class SeasonInputs:
     rounds: pd.DataFrame         # player_id, team, round_number, game_key, opponent, chance, expected_score, score_sd
 
 
-def _last_positions(history: pd.DataFrame) -> dict[str, str]:
+def last_positions(history: pd.DataFrame) -> dict[str, str]:
     """Each player's last named ON-FIELD position. Bench (INT, SUB), emergency and missing positions are skipped: the
     bench is a week-to-week call, and the TOG history already carries how often he plays limited minutes."""
     played = history[history["played"].astype(bool)].sort_values("date", kind="stable")
@@ -40,13 +40,13 @@ def _last_positions(history: pd.DataFrame) -> dict[str, str]:
 
 def projection_inputs(model, availability: AvailabilityModel, games: pd.DataFrame, lists: pd.DataFrame, dob: dict,
                       season: int, after_round: int, as_of, schedule: pd.DataFrame, positions: dict[str, list[str]],
-                      injured: set[str]) -> SeasonInputs:
+                      injuries=None) -> SeasonInputs:
     """`games`: played player-game rows (any later than as_of are ignored). `schedule`: the season's home-and-away
     games still to play (SCHEDULE_COLUMNS). `positions`: fantasy positions, for players with no games."""
     as_of = pd.Timestamp(as_of)
     history = games[games["played"].astype(bool) & (games["date"] <= as_of)]
     roster = lists[lists["season"] == season].drop_duplicates("player_id", keep="last")[["player_id", "team"]].copy()
-    last = _last_positions(history)
+    last = last_positions(history)
     roster["position"] = [last[p] if pd.notna(last.get(p)) else REPRESENTATIVE_POSITION[(positions.get(p) or ["MID"])[0]]
                           for p in roster["player_id"]]
     states = player_states(history, lists, dob, season, as_of, availability.half_life)
@@ -64,7 +64,7 @@ def projection_inputs(model, availability: AvailabilityModel, games: pd.DataFram
     exp = model.expected(rows)
     rows = rows.assign(expected_score=exp["expected_score"].to_numpy(), score_sd=score_sd(model, rows, exp))
     team_games = schedule_team_games(schedule)
-    ch = chances_for(availability, states, team_games, injured)
+    ch = chances_for(availability, states, team_games, injuries)
     rows = rows.merge(ch[["player_id", "game_key", "chance"]], on=["player_id", "game_key"], how="left")
     rows["chance"] = rows["chance"].fillna(0.0)
     rows = rows.sort_values(["player_id", "date"], kind="stable")
@@ -109,12 +109,12 @@ def _no_games(season: int, after_round: int, players: pd.DataFrame) -> SeasonInp
 
 
 def summarise(inputs: SeasonInputs, sigma: float, age_curve: AgeCurve, n_sims: int = 2000,
-              seed: int = 0) -> pd.DataFrame:
+              seed: int = 0, tau: float = 0.0) -> pd.DataFrame:
     """Season rows (SEASON_ROW_COLUMNS) from the inputs, with the age multiplier applied to expected scores and SDs."""
     p = inputs.players
     mult = age_curve.multiplier(p["age"].fillna(25.0).to_numpy())[:, None]
     sim = simulate_season(p["points_so_far"].to_numpy(), p["games_so_far"].to_numpy(), inputs.expected * mult,
-                          inputs.sd * mult, inputs.chance, sigma, n_sims, seed)
+                          inputs.sd * mult, inputs.chance, sigma, n_sims, seed, tau)
     games = p["games_so_far"].to_numpy()
     out = pd.DataFrame({
         "player_id": p["player_id"], "team": p["team"], "games_so_far": games,

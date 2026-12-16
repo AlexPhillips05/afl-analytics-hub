@@ -17,7 +17,7 @@ test("explains the fantasy model in sections, shows the replay table and links b
     "How it was tested",
     "Where it falls short",
     "Tiers, VORP and league settings",
-    "Positions and the AFL Fantasy benchmark",
+    "Positions",
   ]);
   expect(screen.getByRole("table", { name: /replay by stage of the season/i })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Back to the fantasy rankings" })).toHaveAttribute("href", "/fantasy");

@@ -136,6 +136,16 @@ def latest_positions(conn, season: int) -> dict[str, tuple[list[str], bool]]:
         return {pid: (list(pos), bool(fb)) for pid, pos, fb in cur.fetchall()}
 
 
+def positions_before(conn, season: int, round_: int) -> dict[str, tuple[list[str], bool]]:
+    """Each player's positions in force for `round_` of `season` (the latest row from a round at or before it)."""
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT DISTINCT ON (player_id) player_id, positions, fallback FROM fantasy_positions
+            WHERE season = %s AND from_round <= %s ORDER BY player_id, from_round DESC
+        """, (season, round_))
+        return {pid: (list(pos), bool(fb)) for pid, pos, fb in cur.fetchall()}
+
+
 def read_latest_position_map(conn, season: int) -> dict[str, list[str]]:
     return {pid: pos for pid, (pos, _) in latest_positions(conn, season).items()}
 
@@ -152,6 +162,24 @@ def insert_positions(conn, season: int, from_round: int, rows: pd.DataFrame) -> 
             DO UPDATE SET positions = EXCLUDED.positions, fallback = EXCLUDED.fallback
         """, values)
     return len(values)
+
+
+def replace_season_positions(conn, season: int, from_round: int, rows: pd.DataFrame) -> int:
+    """Replace every position row of `season` with `rows` at `from_round` (a season with no history worth keeping:
+    a past season, or the latest one before it starts)."""
+    with conn, conn.cursor() as cur:
+        cur.execute("DELETE FROM fantasy_positions WHERE season = %s", (season,))
+    return insert_positions(conn, season, from_round, rows)
+
+
+def read_position_lists(conn) -> pd.DataFrame:
+    """raw_fantasy_position_lists rows (season, after_round, player_name, club, old_positions, positions): pre-season
+    articles (after_round -1) and in-season updates, by season, after_round, then as fetched."""
+    with conn.cursor() as cur:
+        cur.execute("""SELECT season, after_round, player_name, club, old_positions, positions
+                       FROM raw_fantasy_position_lists ORDER BY season, after_round, id""")
+        return pd.DataFrame(cur.fetchall(), columns=["season", "after_round", "player_name", "club", "old_positions",
+                                                     "positions"])
 
 
 def replace_benchmarks(conn, season: int, round_: int, rows: pd.DataFrame) -> int:
@@ -178,19 +206,6 @@ def read_dates_of_birth(conn) -> dict:
     with conn.cursor() as cur:
         cur.execute("SELECT id, date_of_birth FROM players WHERE date_of_birth IS NOT NULL")
         return dict(cur.fetchall())
-
-
-def read_injured(conn, season: int) -> set[str]:
-    """Players AFL Fantasy lists as injured in the season's latest benchmark snapshot (none if over 7 days old)."""
-    with conn.cursor() as cur:
-        cur.execute("""
-            SELECT player_id FROM fantasy_benchmarks
-            WHERE season = %(s)s AND status = 'injured'
-              AND round = (SELECT max(round) FROM fantasy_benchmarks WHERE season = %(s)s)
-              AND (SELECT max(fetched_at) FROM fantasy_benchmarks WHERE season = %(s)s)
-                  >= now() - interval '7 days'
-        """, {"s": season})
-        return {r[0] for r in cur.fetchall()}
 
 
 def read_benchmark_averages(conn, season: int) -> dict[str, float]:

@@ -1,6 +1,7 @@
 """Project AFL Fantasy scores (source "live") for the next round's fixtures still to start.
 
-Before team sheets: every player from each club's last 3 games ("expected"). After Thursday's extended squads and
+Before team sheets: each club's 23 listed players most likely to play by the chance-of-playing model ("expected"; a
+club without a list: its players from its last 3 games). After Thursday's extended squads and
 Friday's final teams (fetch_lineups.R): the named players with their named positions and statuses. A player no longer
 named loses their row. Rows are rewritten on every run until their fixture starts, then never changed.
 
@@ -12,6 +13,8 @@ from contextlib import closing
 from datetime import datetime, timezone
 
 from db.connection import connect
+from db.fantasy_lists import read_club_lists, read_dates_of_birth, read_latest_position_map
+from db.injuries import read_injury_reports
 from db.fantasy import (read_fixture_ids, read_next_round_fixtures, read_raw_lineups, read_top_estimates,
                         upsert_players, write_live_estimates)
 from db.player_matches import read_player_matches
@@ -20,6 +23,9 @@ from fantasy.estimates import LIVE, build_estimates
 from fantasy.features import build_features
 from fantasy.load import combine, games_frame, upcoming_frame
 from fantasy.roster import build_roster, lineup_frame
+from fantasy_projection.calibration import LIVE_PATH, load as load_calibration
+from fantasy_projection.expected import expected_players
+from fantasy_projection.injury_effect import injury_input
 from train_fantasy import MODEL_PATH
 
 
@@ -40,7 +46,21 @@ def main() -> int:
         lineups = lineup_frame(raw, read_fixture_ids(conn), open_ids)
         upsert_players(conn, raw[raw["provider_id"].isin(open_ids)])
         history = games_frame(read_player_matches(conn), {})
-        roster = build_roster(history, fixtures, lineups)
+        season = int(fixtures["season"].iloc[0])
+        teams = sorted(set(fixtures["home_team"]) | set(fixtures["away_team"]))
+        expected = None
+        try:
+            cal = load_calibration(LIVE_PATH)
+        except FileNotFoundError:
+            print("No season projection fit (replay_fantasy_season.py --fit): projecting each club's recent players "
+                  "until team sheets are out.", file=sys.stderr)
+        else:
+            injuries = injury_input(read_injury_reports(conn, season), now.date(), season,
+                                    getattr(cal, "injury_table", None))
+            expected = expected_players(history, read_club_lists(conn), read_dates_of_birth(conn), season,
+                                        now.date(), teams, cal.availability, injuries,
+                                        read_latest_position_map(conn, season))
+        roster = build_roster(history, fixtures, lineups, expected)
         f = build_features(combine(history, upcoming_frame(roster)), model.settings)
         rows = f[~f["played"].astype(bool)]
         if rows.empty:
@@ -56,7 +76,7 @@ def main() -> int:
     first = fixtures.iloc[0]
     print(f"{first['season']} round {first['round_number']}: {len(fixtures)} fixtures, {written} rows written, "
           f"{deleted} removed ({model.version}); team sheets for {len(named)} clubs"
-          + ("" if named else " (none yet: projecting each club's recent players)"))
+          + ("" if named else " (none yet: projecting each club's listed players most likely to play)"))
     for rank, (given, surname, status, score, p10, p90) in enumerate(top, start=1):
         print(f"  {rank:>2}. {given} {surname:<20} {score:5.1f} ({p10:.0f}-{p90:.0f}) {status}")
     return 0

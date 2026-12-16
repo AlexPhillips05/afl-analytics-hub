@@ -8,7 +8,7 @@ const player = { low: 10, high: 30, expected_total: 20, actual_votes: 25 as numb
 describe("RangeBar", () => {
   test("labels the range, expected and actual", () => {
     render(<RangeBar player={player} max={40} />);
-    expect(screen.getByRole("img")).toHaveAccessibleName("Expected 20.0 votes, 10–90% range 10 to 30, actual 25");
+    expect(screen.getByRole("img")).toHaveAccessibleName("Expected 20.0 votes, 10–90% outcome range 10 to 30, actual 25");
   });
 
   test("the marks slide in from zero to their place on the scale, and the band wipes in", () => {

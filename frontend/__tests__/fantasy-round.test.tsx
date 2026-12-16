@@ -12,7 +12,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 beforeEach(() => push.mockClear());
 
 const fixture = (id: string, home: string, away: string, over: Partial<FantasyFixture> = {}): FantasyFixture => ({
-  fixture_id: id, start_time: "2027-03-17T08:30:00Z", home, away, venue: "S.C.G.", home_win_prob: 0.6, ...over,
+  fixture_id: id, start_time: "2027-03-17T08:30:00Z", home, away, venue: "S.C.G.", home_win_prob: 0.6, pred_home_margin: 9.4,
+  home_score: null, away_score: null, ...over,
 });
 
 const est = (fixture_id: string, team: string, name: string, score: number,
@@ -63,9 +64,9 @@ describe("lib: round view helpers", () => {
     expect(groups[0].notNamed).toBe(false);
   });
 
-  test("status tags: Bench and Emergency; Expected only for the one club not yet named", () => {
+  test("status tags: INT and Emergency; Expected only for the one club not yet named", () => {
     expect(statusTag("selected", false, false)).toBeNull();
-    expect(statusTag("bench", false, false)).toBe("Bench");
+    expect(statusTag("bench", false, false)).toBe("INT");
     expect(statusTag("emergency", false, false)).toBe("Emergency");
     expect(statusTag("expected", true, false)).toBe("Expected");
     expect(statusTag("expected", true, true)).toBeNull();
@@ -110,15 +111,63 @@ describe("FantasyRoundGames", () => {
     expect(names).toEqual(["chad-warner", "errol-gulden", "max-holmes"]);
   });
 
-  test("status and position tags; Footscray is the Western Bulldogs", () => {
-    render(<FantasyRoundGames data={twoGames} params={params} season={2026} panelRound={9} source="backtest" />);
-    expect(screen.getByText("Bench")).toBeInTheDocument();
+  test("status tags and AFL Fantasy positions (not the team sheet's); Footscray is the Western Bulldogs", () => {
+    const positions = new Map([["chad-warner", ["MID"]], ["max-holmes", ["DEF", "MID"]]]);
+    render(<FantasyRoundGames data={twoGames} params={params} season={2026} panelRound={9} source="backtest"
+                              positions={positions} />);
+    expect(screen.getByText("INT")).toBeInTheDocument();
+    expect(screen.queryByText("Bench")).toBeNull();
     expect(screen.getByText("Emergency")).toBeInTheDocument();
     expect(screen.queryByText("Selected")).toBeNull();
-    expect(screen.getByText("INT")).toBeInTheDocument();
+    expect(screen.queryByText("C")).toBeNull();
+    const warner = screen.getByText("Chad Warner").closest("li")!;
+    expect(within(warner).getByText("MID")).toHaveClass("bg-pos-mid");
+    const holmes = screen.getByText("Max Holmes").closest("li")!;
+    expect(within(holmes).getAllByText(/^(DEF|MID)$/).map((t) => t.textContent)).toEqual(["DEF", "MID"]);
     expect(screen.getByRole("article", { name: "Fremantle v Western Bulldogs" })).toBeInTheDocument();
     expect(screen.getAllByText("WBD").length).toBeGreaterThan(0);
     expect(screen.queryByText(/Footscray/)).toBeNull();
+  });
+
+  test("each game's tip sits beside its club fields: tipped club, chance and margin", () => {
+    render(<FantasyRoundGames data={twoGames} params={params} season={2026} panelRound={9} source="backtest" />);
+    const game = screen.getByRole("article", { name: "Sydney Swans v Geelong Cats" });
+    expect(within(game).getByText("Tip: Sydney Swans, 60% chance.")).toBeInTheDocument();
+    expect(within(game).getByText("By 9 pts")).toBeInTheDocument();
+  });
+
+  test("a played game: the result on the time line and the tip's outcome on its marker", () => {
+    const data = round([est("f1", "Sydney", "A", 90), est("f2", "Fremantle", "B", 80), est("f3", "Adelaide", "C", 70)], [
+      fixture("f1", "Sydney", "Geelong", { home_score: 92, away_score: 80 }),
+      fixture("f2", "Fremantle", "Footscray", { home_score: 60, away_score: 95, start_time: "2027-03-18T09:10:00Z" }),
+      fixture("f3", "Adelaide", "Carlton", { home_score: 70, away_score: 70, start_time: "2027-03-19T09:10:00Z" }),
+    ]);
+    render(<FantasyRoundGames data={data} params={params} season={2026} panelRound={9} source="backtest" />);
+    const won = screen.getByRole("article", { name: "Sydney Swans v Geelong Cats" });
+    expect(within(won).getByText("SYD won 92–80")).toBeInTheDocument();
+    expect(within(won).getByText(/^Correct tip: Sydney Swans/)).toBeInTheDocument();
+    expect(won.querySelector("[data-outcome]")).toHaveClass("bg-marker");
+    const lost = screen.getByRole("article", { name: /^Fremantle v/ });
+    expect(within(lost).getByText("WBD won 95–60")).toBeInTheDocument();
+    expect(within(lost).getByText(/^Wrong tip: Fremantle/)).toBeInTheDocument();
+    expect(lost.querySelector("[data-outcome]")).not.toHaveClass("bg-marker");
+    const drawn = screen.getByRole("article", { name: /^Adelaide Crows v/ });
+    expect(within(drawn).getByText("Drawn 70–70")).toBeInTheDocument();
+    expect(within(drawn).getByText(/^Draw, counted as correct/)).toBeInTheDocument();
+  });
+
+  test("an unplayed game has no result and a plain tip", () => {
+    render(<FantasyRoundGames data={twoGames} params={params} season={2027} panelRound={-1} source="live" />);
+    expect(document.querySelectorAll("[data-result]")).toHaveLength(0);
+    expect(document.querySelectorAll("[data-outcome='pending']")).toHaveLength(2);
+  });
+
+  test("an away tip and a game without a margin", () => {
+    const data = round([est("f1", "Sydney", "A", 90)],
+      [fixture("f1", "Sydney", "Geelong", { home_win_prob: 0.3, pred_home_margin: null })]);
+    render(<FantasyRoundGames data={data} params={params} season={2026} panelRound={9} source="backtest" />);
+    expect(screen.getByText("Tip: Geelong Cats, 70% chance.")).toBeInTheDocument();
+    expect(screen.queryByText(/^By /)).toBeNull();
   });
 
   test("the not-named line replaces the status tags before team sheets", () => {
@@ -127,7 +176,7 @@ describe("FantasyRoundGames", () => {
       [fixture("f1", "Sydney", "Geelong")],
     );
     render(<FantasyRoundGames data={data} params={params} season={2027} panelRound={-1} source="live" />);
-    expect(screen.getByText("Teams not named yet: projecting each club's recent players")).toBeInTheDocument();
+    expect(screen.getByText("Teams not named yet: projecting each club's listed players most likely to play")).toBeInTheDocument();
     expect(screen.queryByText("Expected")).toBeNull();
   });
 
@@ -184,6 +233,21 @@ describe("FantasyRoundGames", () => {
     expect(within(panel).queryByText(/aren't kept for past seasons/)).toBeNull();
     expect(panel.querySelector("[data-total]")).toHaveTextContent("104.0");
     expect(within(panel).getByText("Geelong Cats")).toBeInTheDocument(); // the opponent, from the fixture
+  });
+
+  test("injuries: the injury cross on his row and the list's entry under his name in the panel", () => {
+    const hurt = { injury: "Hamstring", estimated_return: "2-3 weeks", updated_date: "2026-05-20", kind: "weeks" } as const;
+    const open = parseFantasyParams({ view: "round", game: "10", player: "errol-gulden" });
+    const detail = { season: 2026, player_id: "errol-gulden", rounds: [], history: [], games: [], next_game: null,
+      injury: hurt };
+    render(<FantasyRoundGames data={twoGames} params={open} season={2026} panelRound={9} source="backtest"
+                              detail={detail} injuries={new Map([["errol-gulden", hurt]])} />);
+    const row = screen.getAllByRole("listitem").find((li) => li.getAttribute("data-player") === "Errol Gulden")!;
+    expect(within(row).getByTitle("Hamstring · 2–3 weeks (injury list, 20 May)")).toHaveTextContent("Injured:");
+    const panel = screen.getByRole("region", { name: /Errol Gulden/ });
+    expect(panel.querySelector("[data-injury-line]")).toHaveTextContent("Hamstring · 2–3 weeks (injury list, 20 May)");
+    expect(screen.getAllByTitle(/injury list/)).toHaveLength(1); // only Gulden is listed
+    expect(screen.getByText(/hover for details/)).toBeInTheDocument(); // the key line above the games
   });
 
   test("empty state when the round has no estimates", () => {

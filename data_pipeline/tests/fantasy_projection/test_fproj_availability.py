@@ -7,6 +7,7 @@ import pytest
 from fantasy_projection.availability import (chances_for, club_games, fit_availability, player_states,
                                              training_frame)
 from tests.fantasy.helpers import synthetic_games
+from tests.fantasy_projection.helpers_injury import injured_out
 
 SEASONS = (2021, 2022, 2023, 2024)
 
@@ -37,13 +38,27 @@ def test_training_frame_targets_and_horizons():
     assert len(club_games(games)) == 2 * len(SEASONS) * 10     # one row per club per game
 
 
-def test_model_learns_and_injured_rule():
+def test_model_learns_and_the_injury_list_sets_covered_games():
     games, lists, dob = _world()
     model, report = fit_availability(games, lists, dob, fit_seasons=[2022, 2023], val_seasons=[2024])
     assert model.half_life in (4.0, 8.0, 16.0) and "val_log_loss" in report
     as_of = games.loc[(games["season"] == 2024) & (games["round_number"] == 6), "date"].max()
     st = player_states(games, lists, dob, 2024, as_of, model.half_life)
     team_games = pd.DataFrame({"team": ["A", "A"], "game_key": ["n1", "n2"], "h": [1, 2]})
-    ch = chances_for(model, st[st["team"] == "A"], team_games, injured={"A2"}).set_index(["player_id", "h"])
+    ch = chances_for(model, st[st["team"] == "A"], team_games, injured_out("A2", season=2024)).set_index(
+        ["player_id", "h"])
     assert ch.loc[("A4", 1), "chance"] < ch.loc[("A1", 1), "chance"]
-    assert ch.loc[("A2", 1), "chance"] == 0.0 and ch.loc[("A2", 2), "chance"] > 0
+    # Out 1 week: the next game from the table (nil), the one after from its "just after" bucket.
+    assert ch.loc[("A2", 1), "chance"] == 0.0 and ch.loc[("A2", 2), "chance"] == 0.6
+    assert ch.loc[("A2", 1), "injury_bucket"] == "weeks:out" and ch.loc[("A1", 1), "injury_bucket"] is None
+
+
+def test_final_point_is_after_the_last_round_once_every_game_is_played():
+    from fantasy_projection.availability import as_of_points, final_point
+    cg = club_games(synthetic_games())
+    season = int(cg["season"].max())
+    after_round, as_of = final_point(cg, season)
+    s = cg[cg["season"] == season]
+    assert after_round == int(s["round_number"].max()) and as_of == s["date"].max()
+    # The replay's as-of points stop before the last round; the final point follows it.
+    assert max(r for r, _ in as_of_points(cg, season)) < after_round

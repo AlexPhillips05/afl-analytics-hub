@@ -1,0 +1,22 @@
+import { fireEvent, render } from "@testing-library/react";
+import { expect, test } from "vitest";
+
+import { TopScrollbar } from "@/components/top-scrollbar";
+
+test("the top bar mirrors the box's sideways scroll, and is hidden while the box fits", () => {
+  const { container } = render(
+    <TopScrollbar className="box"><table><tbody><tr><td>wide</td></tr></tbody></table></TopScrollbar>,
+  );
+  const bar = container.querySelector<HTMLElement>("[data-top-scrollbar]")!;
+  const box = container.querySelector<HTMLElement>(".box")!;
+  expect(bar).toHaveAttribute("aria-hidden", "true");
+  expect(bar).toHaveClass("hidden");                    // jsdom lays nothing out: the box fits
+  box.scrollLeft = 120;
+  fireEvent.scroll(box);
+  expect(bar.scrollLeft).toBe(120);
+  bar.scrollLeft = 40;
+  fireEvent.scroll(bar);
+  // The box's echo of its own scroll is ignored once; a later scroll from the bar is followed.
+  fireEvent.scroll(bar);
+  expect(box.scrollLeft).toBe(40);
+});

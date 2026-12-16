@@ -1,16 +1,21 @@
 // Display helpers and URL settings for the AFL Fantasy board. Pure: no React, no fetching.
 import type {
   FantasyEstimate, FantasyFixture, FantasyGameRow, FantasyHistoryRow, FantasyPlayerDetail, FantasyPlayerRow,
-  FantasyRound, FantasyRoundRow, Source,
+  FantasyRound, FantasyRoundRow, InjuryNote, Source,
 } from "@/lib/api";
 import { chance } from "@/lib/ladder";
 
-export const SORTS = ["avg", "total", "vorp", "af"] as const;
+export const SORTS = ["avg", "total", "vorp", "games", "next"] as const;
 export type FantasySort = (typeof SORTS)[number];
+/** The sorts the board splits into tiers (value drops a draft cares about); games and next-game chance aren't tiered. */
+export const TIERED_SORTS: readonly FantasySort[] = ["avg", "total", "vorp"];
 export const POSITIONS = ["ALL", "DEF", "MID", "RUC", "FWD"] as const;
 export type FantasyPosition = (typeof POSITIONS)[number];
 export const VIEWS = ["rankings", "round"] as const;
 export type FantasyView = (typeof VIEWS)[number];
+/** This round's two layouts: every player in one ranked list (the default), or game by game. */
+export const ROUND_LAYOUTS = ["players", "games"] as const;
+export type RoundLayout = (typeof ROUND_LAYOUTS)[number];
 
 export type FantasyParams = {
   season?: number;
@@ -18,6 +23,8 @@ export type FantasyParams = {
   /** This round view's game round (the board's `round` is the projection it follows). */
   game?: number;
   view: FantasyView;
+  /** This round's layout. */
+  layout: RoundLayout;
   position: FantasyPosition;
   sort: FantasySort;
   leagueSize: number;
@@ -28,10 +35,25 @@ export type FantasyParams = {
   bench: number;
   player?: string;
   all: boolean;
+  /** Rankings search: only players whose name contains it (case and accents ignored). */
+  q?: string;
 };
+
+/** The longest search kept from the URL. */
+export const SEARCH_MAX = 40;
+
+const fold = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/** Whether a player's name matches a search: every word of it appears in his name ("nick dai" finds Nick Daicos). */
+export function matchesSearch(name: string, search: string | undefined): boolean {
+  const words = fold(search ?? "").split(/\s+/).filter(Boolean);
+  const folded = fold(name);
+  return words.every((w) => folded.includes(w));
+}
 
 export const FANTASY_DEFAULTS = {
   leagueSize: 10, def: 2, mid: 3, ruc: 1, fwd: 2, bench: 4, sort: "avg", position: "ALL", view: "rankings",
+  layout: "players",
 } as const;
 
 /** Inclusive limits of each league setting; the league size also steps by 2. */
@@ -74,11 +96,13 @@ export function parseFantasyParams(params: RawParams): FantasyParams {
   const sort = raw(params, "sort");
   const position = raw(params, "position")?.toUpperCase();
   const view = raw(params, "view");
+  const layout = raw(params, "layout");
   return {
     season: whole(raw(params, "season")),
     round: roundParam(raw(params, "round")),
     game: whole(raw(params, "game")),
     view: VIEWS.find((v) => v === view) ?? FANTASY_DEFAULTS.view,
+    layout: ROUND_LAYOUTS.find((l) => l === layout) ?? FANTASY_DEFAULTS.layout,
     position: POSITIONS.find((p) => p === position) ?? FANTASY_DEFAULTS.position,
     sort: SORTS.find((s) => s === sort) ?? FANTASY_DEFAULTS.sort,
     leagueSize: setting(params, "league_size", "leagueSize"),
@@ -89,6 +113,7 @@ export function parseFantasyParams(params: RawParams): FantasyParams {
     bench: setting(params, "bench", "bench"),
     player: raw(params, "player") || undefined,
     all: raw(params, "all") === "1",
+    q: raw(params, "q")?.trim().slice(0, SEARCH_MAX) || undefined,
   };
 }
 
@@ -102,6 +127,7 @@ export function fantasyHref(settings: FantasyParams, overrides: Partial<FantasyP
   if (s.round !== undefined && !roundGame) query.set("round", String(s.round));
   if (s.view !== FANTASY_DEFAULTS.view) query.set("view", s.view);
   if (roundGame) query.set("game", String(s.game));
+  if (s.view === "round" && s.layout !== FANTASY_DEFAULTS.layout) query.set("layout", s.layout);
   if (s.sort !== FANTASY_DEFAULTS.sort) query.set("sort", s.sort);
   if (s.position !== FANTASY_DEFAULTS.position) query.set("position", s.position);
   if (s.leagueSize !== FANTASY_DEFAULTS.leagueSize) query.set("league_size", String(s.leagueSize));
@@ -110,6 +136,7 @@ export function fantasyHref(settings: FantasyParams, overrides: Partial<FantasyP
   }
   if (s.player) query.set("player", s.player);
   if (s.all) query.set("all", "1");
+  if (s.q) query.set("q", s.q);
   const text = query.toString();
   return text ? `/fantasy?${text}` : "/fantasy";
 }
@@ -120,7 +147,8 @@ export function sortValue(row: FantasyPlayerRow, sort: FantasySort): number | nu
     case "avg": return row.expected_season_avg;
     case "total": return row.expected_season_total;
     case "vorp": return row.vorp;
-    case "af": return row.af_proj_avg;
+    case "games": return row.expected_games_remaining;
+    case "next": return row.chance_next;
   }
 }
 
@@ -169,6 +197,7 @@ function shown(value: number, sort: FantasySort): number {
  * gaps), never between values equal as printed; that cut is soft unless its gap reaches the minimum.
  */
 export function tierCuts(values: number[], sort: FantasySort): TierCut[] {
+  if (!TIERED_SORTS.includes(sort)) return [];
   const minGap = sort === "total" ? 20 : 1.0;
   const bigGap = sort === "total" ? 60 : 3.0;
   const gaps = values.slice(0, -1).map((v, i) => v - values[i + 1]);
@@ -204,29 +233,7 @@ export function tierBreaks(values: number[], sort: FantasySort): number[] {
 }
 
 /** "drop 1.8" (whole points for totals). */
-export function dropLabel(drop: number, sort: FantasySort): string {
-  return `drop ${sort === "total" ? Math.round(drop).toLocaleString("en-AU") : drop.toFixed(1)}`;
-}
-
-function bound(x: number, digits: number): string {
-  const text = x.toFixed(digits);
-  if (Number(text) === 0) return (0).toFixed(digits); // no "−0"
-  return text.startsWith("-") ? `−${text.slice(1)}` : text;
-}
-
-/**
- * "Tier 2 · 104–101": the tier's range on the sort metric, highest first, in whole numbers; one decimal when both
- * ends would round to the same whole number, or when `digits` asks for it (a neighbouring tier would print the same
- * whole number at the boundary).
- */
-export function tierLabel(tier: number, lo: number, hi: number, digits?: 0 | 1): string {
-  digits ??= Math.round(hi) === Math.round(lo) ? 1 : 0;
-  const [top, bottom] = [bound(hi, digits), bound(lo, digits)];
-  // A tier of one player (or of equal values) prints its one value.
-  return top === bottom ? `Tier ${tier} · ${top}` : `Tier ${tier} · ${top}–${bottom}`;
-}
-
-export type BoardSort = Exclude<FantasySort, "af">;
+export type BoardSort = "avg" | "total" | "vorp";
 export type BoardPosition = Exclude<FantasyPosition, "ALL">;
 export type BoardQuery = {
   sort: BoardSort; position?: BoardPosition; league_size: number;
@@ -234,13 +241,13 @@ export type BoardQuery = {
 };
 
 /**
- * The page settings as `/api/fantasy/players` params. The API has no AF-projection order (the page sorts those rows
- * itself, so it asks for the default order) and no "ALL" position (the whole pool is no position).
+ * The page settings as `/api/fantasy/players` params. The API orders by average, total and VORP only (the page sorts
+ * games and next-game chance itself, so it asks for the default order) and has no "ALL" position.
  */
 export function boardQuery(settings: FantasyParams): BoardQuery {
   const { leagueSize, def, mid, ruc, fwd, bench } = settings;
   const query: BoardQuery = {
-    sort: settings.sort === "af" ? "avg" : settings.sort, league_size: leagueSize, def, mid, ruc, fwd, bench,
+    sort: settings.sort === "games" || settings.sort === "next" ? "avg" : settings.sort, league_size: leagueSize, def, mid, ruc, fwd, bench,
   };
   if (settings.position !== "ALL") query.position = settings.position;
   return query;
@@ -255,23 +262,21 @@ export function roundLabel(round: number): string {
 
 export type Scale = { min: number; max: number };
 
+/** The board's range-bar scale unless a row on show runs past it. */
+export const BOARD_SCALE: Scale = { min: 20, max: 140 };
+
 /**
- * The shared range-bar scale for the rows on show: the 5th percentile of their 10th percentiles rounded down and the
- * largest 90th rounded up, to tens. The low end ignores the few longest tails (they run off the bar's open left end), so
- * the board's real spread gets the width.
+ * The shared range-bar scale for the rows on show: 20 to 140, widened to tens only when a row's 10th percentile falls
+ * below 20 or its 90th passes 140, so no bar is ever cut off (and the scale stays put as "Show all" adds rows).
  */
 export function boardScale(rows: Pick<FantasyPlayerRow, "season_avg_p10" | "season_avg_p90">[]): Scale {
-  const lows: number[] = [];
-  let hi = -Infinity;
+  let { min, max } = BOARD_SCALE;
   for (const r of rows) {
     if (r.season_avg_p10 === null || r.season_avg_p90 === null) continue;
-    lows.push(r.season_avg_p10);
-    hi = Math.max(hi, r.season_avg_p90);
+    min = Math.min(min, Math.floor(r.season_avg_p10 / 10) * 10);
+    max = Math.max(max, Math.ceil(r.season_avg_p90 / 10) * 10);
   }
-  if (lows.length === 0) return { min: 40, max: 130 };
-  lows.sort((a, b) => a - b);
-  const lo = lows[Math.floor(0.05 * (lows.length - 1))];
-  return { min: Math.floor(lo / 10) * 10, max: Math.ceil(hi / 10) * 10 };
+  return { min, max };
 }
 
 /**
@@ -307,7 +312,8 @@ export function formatChance(p: number | null): string {
 }
 
 /** How many characters of a name fit the pinned name column on phones. */
-export const PHONE_NAME_BUDGET = 12;
+// Characters of whole name that fit the phone's pinned column beside the details toggle at 14px.
+export const PHONE_NAME_BUDGET = 9;
 
 /**
  * A player's name for the phone's pinned column: the whole name when it fits the budget, else his first initial and
@@ -372,28 +378,28 @@ export type StripCell = {
   round: number;
   kind: "projected" | "bye" | "injured" | "played" | "none";
   opponent: string | null; // AFL Tables name
+  home: boolean | null; // his club at home ("vs"), away ("@"); null when unknown
   expected: number | null; // the model's expected score if he plays
   chance: number; // chance of playing
   score: number | null; // actual score (backtest seasons)
 };
 
 /**
- * The rounds after `boardRound`, one cell each. Live: the stored round projections (a bye; his next game outlined as
- * injured when his chance is nil and AFL Fantasy lists him injured). Backtest seasons store none, so the rest of the
+ * The rounds after `boardRound`, one cell each. Live: the stored round projections (a bye; a round outlined as injured
+ * when he is on the injury list and the projection gives him under 5% for it). Backtest seasons store none, so the rest of the
  * season is what happened: his score in each round he played, "none" for a round without one.
  */
 export function stripCells(
-  detail: Pick<FantasyPlayerDetail, "rounds" | "games">, boardRound: number, afStatus: string | null,
+  detail: Pick<FantasyPlayerDetail, "rounds" | "games">, boardRound: number, injury: InjuryNote | null | undefined,
   source: Source,
 ): StripCell[] {
   if (source === "live") {
     const ahead = detail.rounds.filter((r) => r.round > boardRound);
-    const next = ahead.find((r) => !r.bye);
     return ahead.map((r: FantasyRoundRow) => {
-      const base = { round: r.round, opponent: r.opponent, expected: r.expected_score, chance: r.chance_of_playing,
-        score: null };
+      const base = { round: r.round, opponent: r.opponent, home: r.home ?? null, expected: r.expected_score,
+        chance: r.chance_of_playing, score: null };
       if (r.bye) return { ...base, kind: "bye" };
-      const injured = r === next && r.chance_of_playing < 0.005 && afStatus === "injured";
+      const injured = injury != null && r.chance_of_playing < 0.05;
       return { ...base, kind: injured ? "injured" : "projected" };
     });
   }
@@ -405,16 +411,31 @@ export function stripCells(
   for (let r = boardRound + 1; r <= last; r++) {
     const g = byRound.get(r);
     const score = g?.fantasy_points ?? null;
-    cells.push({ round: r, kind: score === null ? "none" : "played", opponent: g?.opponent ?? null, expected: null,
+    cells.push({ round: r, kind: score === null ? "none" : "played", opponent: g?.opponent ?? null, home: g?.home ?? null,
+      expected: null,
       chance: score === null ? 0 : 1, score });
   }
   return cells;
 }
 
-/** "Round 5 v Carlton: expected 98, 92% chance": what a strip cell says to a screen reader. */
+/** "vs" when his club is at home, "@" away, "" when unknown (as This round's Opp column). */
+export function venueMark(home: boolean | null | undefined): string {
+  return home === true ? "vs" : home === false ? "@" : "";
+}
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Hamstring · 2–3 weeks (injury list, 18 Mar)": an injury list entry as one line (ranges with an en dash). */
+export function injuryText(note: InjuryNote): string {
+  const [, month, day] = note.updated_date.split("-").map(Number);
+  const ret = note.estimated_return.replace(/(\d)\s*-\s*(\d)/g, "$1–$2");
+  return `${note.injury} · ${ret} (injury list, ${day} ${SHORT_MONTHS[month - 1]})`;
+}
+
+/** "Round 5 vs Carlton: expected 98, 92% chance" ("at Carlton" away): what a strip cell says to a screen reader. */
 export function stripCellText(cell: StripCell, clubName: (aflTablesName: string) => string): string {
   const name = roundLabel(cell.round);
-  const v = cell.opponent ? ` v ${clubName(cell.opponent)}` : "";
+  const v = cell.opponent ? ` ${cell.home === false ? "at" : "vs"} ${clubName(cell.opponent)}` : "";
   switch (cell.kind) {
     case "bye": return `${name}: bye`;
     case "injured": return `${name}${v}: injured, not expected to play`;
@@ -498,17 +519,40 @@ export type RoundGroup = {
 const unnamed = (rows: FantasyEstimate[]) => rows.length > 0 && rows.every((g) => g.status === "expected");
 
 /**
- * A row's status tag: Bench and Emergency always (Selected is the norm, so untagged); Expected only when his club's
- * team isn't named while the other club's is (when neither is, the game says so once).
+ * A row's status tag: INT (the team sheet's own word for the interchange bench) and Emergency always (Selected is the
+ * norm, so untagged); Expected only when his club's team isn't named while the other club's is (when neither is, the
+ * game says so once).
  */
 export function statusTag(status: string, clubNotNamed: boolean, otherNotNamed: boolean): string | null {
-  if (status === "bench" || status === "emergency") return statusLabel(status);
+  if (status === "bench") return "INT";
+  if (status === "emergency") return statusLabel(status);
   if (status === "expected" && clubNotNamed && !otherNotNamed) return statusLabel(status);
   return null;
 }
 
 const byScore = (a: FantasyEstimate, b: FantasyEstimate) =>
   b.expected_score - a.expected_score || (a.name ?? "").localeCompare(b.name ?? "");
+
+export type RoundListRow = {
+  estimate: FantasyEstimate; fixture: FantasyFixture; side: "home" | "away"; status: string | null;
+};
+
+/**
+ * Every player in the round as one list, highest expected score first (then by name), each with his game and status
+ * tag (as the games view tags him).
+ */
+export function roundList(groups: RoundGroup[]): RoundListRow[] {
+  const rows: RoundListRow[] = [];
+  for (const g of groups) {
+    for (const side of ["home", "away"] as const) {
+      const [mine, other] = side === "home" ? [g.homeNotNamed, g.awayNotNamed] : [g.awayNotNamed, g.homeNotNamed];
+      for (const estimate of g[side]) {
+        rows.push({ estimate, fixture: g.fixture, side, status: statusTag(estimate.status, mine, other) });
+      }
+    }
+  }
+  return rows.sort((a, b) => byScore(a.estimate, b.estimate));
+}
 
 /** Each fixture (in the API's start-time order) with its estimates split by club, highest expected score first. */
 export function groupRound(data: Pick<FantasyRound, "fixtures" | "games">): RoundGroup[] {

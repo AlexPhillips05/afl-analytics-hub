@@ -41,10 +41,13 @@ def _fantasy_positions(fantasy: pd.DataFrame) -> dict[str, list[str]]:
     return {f"CD_I{int(fid)}": parse_positions(pos) for fid, pos in zip(fantasy["fantasy_id"], fantasy["positions"])}
 
 
-def current_positions(season_list: pd.DataFrame, fantasy: pd.DataFrame,
-                      last_on_field: dict[str, str]) -> pd.DataFrame:
-    """(player_id, positions, fallback) for every listed player: AFL Fantasy's 1-3 positions, else a fallback."""
-    listed = _fantasy_positions(fantasy) if len(fantasy) else {}
+def current_positions(season_list: pd.DataFrame, fantasy: pd.DataFrame, last_on_field: dict[str, str],
+                      article: dict[str, list[str]] | None = None) -> pd.DataFrame:
+    """(player_id, positions, fallback) for every listed player: AFL Fantasy's 1-3 positions, else a fallback.
+
+    `article`: the season's pre-season positions (position_lists.match_position_list); the AFL Fantasy file, when
+    given, overrides them (it carries mid-season changes). Pass an empty file when it is still last season's game."""
+    listed = {**(article or {}), **(_fantasy_positions(fantasy) if len(fantasy) else {})}
     rows = []
     for r in season_list.drop_duplicates("player_id").itertuples(index=False):
         positions = listed.get(r.player_id) or []

@@ -19,6 +19,8 @@ class Calibration:
     age_curve: AgeCurve
     fitted_on: str
     report: dict = field(default_factory=dict)
+    tau: float = 0.0          # availability offset (spec 4); pickles from before it have none (getattr default 0)
+    injury_table: object = None   # injury_effect.InjuryTable (spec 4); None: the injury list isn't used
 
 
 def save(cal: Calibration, path: Path) -> None:

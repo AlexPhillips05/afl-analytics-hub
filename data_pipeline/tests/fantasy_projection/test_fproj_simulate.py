@@ -24,3 +24,26 @@ def test_chance_spread_and_reproducibility():
     assert a["season_avg"] == pytest.approx(80, rel=0.02)
     for k in a:
         np.testing.assert_array_equal(a[k], b[k])
+
+
+def test_mean_preserving_shift_keeps_each_chance_on_average():
+    from fantasy_projection.simulate import _sigmoid, mean_preserving_shift
+    p = np.array([0.0, 0.05, 0.5, 0.92, 1.0])
+    b = mean_preserving_shift(p, 1.5)
+    assert b[0] == 0 and b[-1] == 0
+    u = np.random.default_rng(1).normal(0, 1.5, 400_000)
+    inner = p[1:-1]
+    mean = _sigmoid(np.log(inner / (1 - inner))[:, None] + b[1:-1, None] + u[None]).mean(axis=1)
+    np.testing.assert_allclose(mean, inner, atol=0.003)
+
+
+def test_availability_offset_widens_games_played_but_keeps_its_mean():
+    chance = np.full((1, 20), 0.85)
+    args = (np.array([0.0]), np.array([0]), np.full((1, 20), 90.0), np.full((1, 20), 1e-6), chance)
+    flat = simulate_season(*args, sigma=0.0, n_sims=4000, seed=3)
+    lumpy = simulate_season(*args, sigma=0.0, n_sims=4000, seed=3, tau=1.5)
+    assert flat["exp_games"][0] == lumpy["exp_games"][0] == 17.0
+    assert abs(lumpy["total"][0] - flat["total"][0]) < 1e-6        # the expected total doesn't depend on tau
+    flat_width = flat["total_p90"][0] - flat["total_p10"][0]
+    lumpy_width = lumpy["total_p90"][0] - lumpy["total_p10"][0]
+    assert lumpy_width > 1.5 * flat_width

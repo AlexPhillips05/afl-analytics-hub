@@ -10,12 +10,13 @@ export const metadata: Metadata = {
     "was tested.",
 };
 
-// Backtest replay of 2022 to 2026, by stage of the season (fantasy projection report). Naive figures in brackets.
+// Backtest replay of 2022 to 2026 (look 2, with the injury list and the games-played nudge), by stage of the season
+// (fantasy projection report). Naive figures in brackets.
 const REPLAY = [
-  { stage: "Pre-season", avg: "10.9 (11.0)", games: "5.4 (5.1)", cover: "74%", rank: "0.76" },
-  { stage: "Rounds 0 to 6", avg: "10.1 (10.5)", games: "4.0 (4.0)", cover: "76%", rank: "0.84" },
-  { stage: "Rounds 7 to 15", avg: "9.6 (10.0)", games: "2.5 (2.3)", cover: "77%", rank: "0.94" },
-  { stage: "Round 16 on", avg: "10.0 (10.4)", games: "0.9 (0.9)", cover: "78%", rank: "0.99" },
+  { stage: "Pre-season", avg: "10.9 (11.0)", games: "5.1 (5.1)", cover: "77%", total: "79%", rank: "0.76" },
+  { stage: "Rounds 0 to 6", avg: "10.1 (10.5)", games: "3.9 (4.0)", cover: "77%", total: "79%", rank: "0.84" },
+  { stage: "Rounds 7 to 15", avg: "9.6 (10.0)", games: "2.4 (2.3)", cover: "76%", total: "79%", rank: "0.94" },
+  { stage: "Round 16 on", avg: "9.9 (10.4)", games: "0.8 (0.9)", cover: "77%", total: "82%", rank: "0.99" },
 ];
 
 const head = "pb-2 pr-4 text-right text-xs font-semibold tracking-wide text-muted uppercase";
@@ -39,8 +40,9 @@ export default function AboutFantasyPage() {
         <p>
           Both parts lean on recent form (a short and a long memory), his role and position as named in the team
           sheet, how many frees and tackles the opponent usually concedes, his club&apos;s chance of winning, and
-          whether he plays at home. Before team sheets are out, the model projects every player who played for the
-          club in its last three games.
+          whether he plays at home. Before team sheets are out, it projects the 23 players on each club&apos;s current
+          list most likely to play (so a player traded in, or back from injury, can appear), and the team sheets
+          take over once they are named.
         </p>
         <p>
           A score is never exact, so each projection comes with a range. The model plays the game out thousands of
@@ -54,14 +56,23 @@ export default function AboutFantasyPage() {
           The season projection adds up every game still to come. For each, it takes the player&apos;s expected score
           (the next-game model above) and his chance of playing. That chance comes from how many of his club&apos;s
           recent games he has missed, the share of games he has played this season and last, his age and how many
-          games he has played, and how far ahead the game is. If AFL Fantasy lists a player as injured, his next
-          game is set to no chance of playing.
+          games he has played, and how far ahead the game is. Before the season starts it reads those differently: a
+          player who missed the last few games of last season has usually recovered over the summer, so that matters
+          far less than it would mid-season.
+        </p>
+        <p>
+          It also uses the AFL&apos;s weekly injury list. A listed player&apos;s estimated return (&quot;Test&quot;,
+          &quot;1–2 weeks&quot;, &quot;Season&quot; and so on) sets his chance for the games it covers, from how often
+          players with that estimate actually played in past seasons; after that, the model takes over again. A list
+          more than 10 days old is ignored.
         </p>
         <p>
           The projection then plays out the rest of the season 2,000 times. In each run a player plays or misses each
           game by his chance, and scores around his expected score. Each run also gives every player one random
           nudge, up or down, that lasts the whole simulated season, standing for the model having misjudged him all
-          year. Without it the ranges came out far too narrow.
+          year. Without it the ranges came out far too narrow. A second nudge does the same for how often he plays:
+          real seasons tend to be &quot;plays nearly every game&quot; or &quot;misses a run with injury&quot;, not a
+          game missed here and there, and games played drawn one at a time came out far too predictable.
         </p>
         <p>
           An age curve adjusts expected scores slightly, by about 0 to 6%. It matters most before the season starts,
@@ -99,6 +110,7 @@ export default function AboutFantasyPage() {
                 <th scope="col" className={head}>Average, points off</th>
                 <th scope="col" className={head}>Games left, off by</th>
                 <th scope="col" className={head}>Average in range</th>
+                <th scope="col" className={head}>Total in range</th>
                 <th scope="col" className={head}>Rank match</th>
               </tr>
             </thead>
@@ -109,6 +121,7 @@ export default function AboutFantasyPage() {
                   <td className={cell}>{r.avg}</td>
                   <td className={cell}>{r.games}</td>
                   <td className={cell}>{r.cover}</td>
+                  <td className={cell}>{r.total}</td>
                   <td className={cell}>{r.rank}</td>
                 </tr>
               ))}
@@ -117,8 +130,8 @@ export default function AboutFantasyPage() {
         </div>
         <p className="text-sm text-muted">
           Average: the average points the projected season average was off by (lower is better). Games left: the
-          number of games off by. Average in range: how often a player&apos;s real season average fell inside the
-          10th to 90th percentile range (aim: 80%). Rank match: how closely the projected order of players with 10 or
+          number of games off by. Average and total in range: how often a player&apos;s real season average (or
+          total) fell inside the 10th to 90th percentile range (aim: 80%). Rank match: how closely the projected order of players with 10 or
           more games matched the real order (1 is identical).
         </p>
         <p>
@@ -129,15 +142,16 @@ export default function AboutFantasyPage() {
 
       <Section id="weak-spots" title="Where it falls short">
         <p>
-          How many games a player will play is no better than the simple projection: it ties it late in the season and
-          is a little worse earlier (5.4 games off against 5.1 before the season starts). Injuries and selection are
-          hard to see from results alone.
+          How many games a player will play is only about as good as the simple projection: a little better overall
+          (2.42 games off against 2.43) and early and late in the season, level before the season (5.15 against
+          5.13) and a little worse mid-season (2.39 against 2.30). Injuries and selection are hard to see from results alone;
+          the injury list helps most once a player is on it.
         </p>
         <p>
-          Ranges for a whole season&apos;s total are too narrow. The total range held the real total 38% of the time
-          before the season, 48% by mid-season and 72% late, far short of 80%, because the uncertainty about games
-          played isn&apos;t fully captured. Treat a total&apos;s range as a minimum. Season average ranges are closer
-          (74 to 78%), and next-game ranges are a little narrow too (76%).
+          Season-total ranges were far too narrow before the games-played nudge (38% of real totals inside before the
+          season); they now hold 79 to 82%. Season average ranges sit a little under target (76 to 77%), and
+          next-game ranges are a little narrow too (76%). This replay is the second look at 2022 to 2026, after
+          those fixes; the first is in the project&apos;s records.
         </p>
         <p>
           In 2025 the projected average was worse than the simple projection (10.5 against 10.3 points off). The
@@ -153,10 +167,9 @@ export default function AboutFantasyPage() {
             twice the typical gap among the players around him, and at least a point (20 for season totals). A
             normal tier has at least 8 players. An exceptionally big gap, at least three times the typical one and at
             least 3 points (60 for season totals), breaks a tier early, once it has at least 3 players. That gives a
-            lone leader, or the drop after the rucks, a break of its own. Each tier&apos;s heading gives the drop
-            that started it. A tier never runs past 25 players: at 25 it is cut at the biggest gap among its last 10,
-            never between two players who show the same number. If that gap is under the minimum, there is no real
-            drop there, so the cut is drawn as a thin line marked &quot;no clear drop&quot;.
+            lone leader, or the drop after the rucks, a break of its own. A tier never runs past 25 players: at 25
+            it is cut at the biggest gap among its last 10, never between two players who show the same number, even
+            if that gap is smaller than the minimum.
           </Term>
           <Term term="VORP">
             Value over replacement: how many points per round a player scores above the best player who would be
@@ -174,17 +187,14 @@ export default function AboutFantasyPage() {
         </dl>
       </Section>
 
-      <Section id="positions" title="Positions and the AFL Fantasy benchmark">
+      <Section id="positions" title="Positions">
         <p>
-          Positions are AFL Fantasy&apos;s own, so a player can have two (MID and FWD, say). Where AFL Fantasy
-          doesn&apos;t list a player, for example a new draftee, the model uses the line he was last named in on a
-          team sheet, and the rankings mark him with a small &quot;line&quot; tag so you know.
-        </p>
-        <p>
-          AFL Fantasy publishes its own projected average for each player before the season. When it has published
-          them, the rankings show them beside ours (AF), so you can see where the two disagree; until then the column
-          is left out. It isn&apos;t an input to our projections, and it isn&apos;t scored
-          against ours yet: that comparison starts once the 2027 season is under way.
+          Positions are AFL Fantasy&apos;s own, so a player can have two or three (MID and FWD, say). Each season
+          starts from the positions AFL Fantasy publishes before it in its every-player, every-position list. During
+          the season AFL Fantasy adds positions three times, usually after rounds 5, 11 and 17, and each update
+          applies from the next round, so a past season ranks players at the positions coaches could pick them in at
+          that point. Where AFL Fantasy doesn&apos;t list a player, for example a new draftee, the model uses the line
+          he was last named in on a team sheet, and the rankings mark him with a small &quot;Lineup&quot; tag.
         </p>
       </Section>
 

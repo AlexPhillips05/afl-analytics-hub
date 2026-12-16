@@ -69,6 +69,8 @@ def test_player_and_round(fantasy_client):
     body = fantasy_client.get("/api/fantasy/player?season=2027&player_id=p1").json()
     assert [r["round"] for r in body["rounds"]] == [2, 3] and body["rounds"][0]["bye"] is True
     assert [h["after_round"] for h in body["history"]] == [-1, 1] and body["games"][0]["fantasy_points"] == 120
+    # Home or away: none for a bye; round 3's opponent (club 2) is F27-2's home club, so he is away; game 1 at home.
+    assert [r["home"] for r in body["rounds"]] == [None, False] and body["games"][0]["home"] is True
     rnd = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()
     assert rnd["games"][0]["player_id"] == "p2" and rnd["games"][0]["p90"] == 128
 
@@ -132,7 +134,7 @@ def test_round_fixtures_and_estimate_team(fantasy_client):
     rnd = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()
     assert [f["fixture_id"] for f in rnd["fixtures"]] == ["F27-1b"]
     fx = rnd["fixtures"][0]
-    assert (fx["home"], fx["away"], fx["home_win_prob"]) == ("West Coast", "Geelong", 0.55)
+    assert (fx["home"], fx["away"], fx["home_win_prob"], fx["pred_home_margin"]) == ("West Coast", "Geelong", 0.55, 2)
     assert fx["start_time"].startswith("2027-03-18T09:10") and fx["venue"] == "Perth Stadium"
     assert rnd["games"][0]["team"] == "Geelong"
 
@@ -155,8 +157,11 @@ def test_round_team_falls_back_to_player_matches(fantasy_client, test_url):
           model_version) VALUES
           ('F27-1a', 'p1', 'live', 'selected', 'MID', 85, 5, 6, 3, 3, 1, 1, 0, 0.5, 0.4, 50.0, 40, 50, 60, 'v');
     """)
-    games = {g["player_id"]: g for g in fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()["games"]}
+    rnd = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()
+    games = {g["player_id"]: g for g in rnd["games"]}
     assert games["p1"]["team"] == "Sydney" and games["p2"]["team"] == "Geelong"
+    scores = {f["fixture_id"]: (f["home_score"], f["away_score"]) for f in rnd["fixtures"]}
+    assert scores == {"F27-1a": (70, 70), "F27-1b": (None, None)}       # played (a draw); not yet played
 
 
 def test_round_player_on_two_lists_appears_once_with_fixture_club(fantasy_client, test_url):
@@ -185,6 +190,7 @@ def test_player_opponents_and_next_game(fantasy_client, test_url):
     assert body["games"][0]["opponent"] == "Footscray"
     nxt = body["next_game"]
     assert nxt["opponent"] == "West Coast" and nxt["start_time"].startswith("2027-04-01T09:00")
+    assert nxt["home"] is False                                  # F27-3: West Coast (3) at home to his club (1)
     assert nxt["expected_tog"] == 85 and nxt["expected_score"] == 110.0 and nxt["p90"] == 140
 
 
@@ -198,3 +204,61 @@ def test_next_game_opponent_uses_fixture_club_when_listed_twice(fantasy_client, 
     """)
     nxt = fantasy_client.get("/api/fantasy/player?season=2027&player_id=p1").json()["next_game"]
     assert nxt["fixture_id"] == "F27-2" and nxt["opponent"] == "West Coast"   # listed at Sydney and Geelong
+
+
+def test_backtest_next_game_is_his_first_game_after_the_round(fantasy_client, test_url):
+    conn = psycopg2.connect(test_url)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("""
+                INSERT INTO fantasy_season_projections (season, after_round, source, player_id, team_id, games_so_far,
+                  avg_so_far, expected_games_remaining, expected_rest_avg, expected_season_avg, expected_season_total,
+                  season_avg_p10, season_avg_p90, season_total_p10, season_total_p90, chance_next, remaining_rounds,
+                  simulations, model_version) VALUES
+                  (2026, 1, 'backtest', 'p1', 1, 1, 100, 21, 104, 104, 2280, 90, 118, 1800, 2700, 0.95, 23, 2000, 'v');
+                INSERT INTO fantasy_estimates (fixture_id, player_id, source, status, position, expected_tog, kicks,
+                  handballs, marks, tackles, frees_for, frees_against, hitouts, goals, behinds, expected_score, p10,
+                  p50, p90, model_version) VALUES
+                  ('F26-2', 'p1', 'backtest', 'bench', 'INT', 75, 5, 6, 3, 3, 1, 1, 0, 0.5, 0.4, 98.0, 70, 97, 126,
+                   'v');
+                INSERT INTO player_matches (match_id, player_id, team_id, fantasy_points) VALUES
+                  ('afltables-2', 'p1', 1, 131);
+            """)
+    finally:
+        conn.close()
+    nxt = fantasy_client.get("/api/fantasy/player?season=2026&player_id=p1&round=1").json()["next_game"]
+    # F26-2: West Coast (3) at home to his club (1); round 2; he scored 131.
+    assert nxt["fixture_id"] == "F26-2" and nxt["round"] == 2 and nxt["actual_score"] == 131
+    assert nxt["opponent"] == "West Coast" and nxt["home"] is False and nxt["status"] == "bench"
+    assert nxt["expected_score"] == 98.0
+    assert fantasy_client.get("/api/fantasy/player?season=2026&player_id=p1&round=2").json()["next_game"] is None
+    assert fantasy_client.get("/api/fantasy/player?season=2026&player_id=p1").json()["next_game"] is None
+
+
+def test_injuries_on_the_board_and_the_panel(fantasy_client, test_url):
+    conn = psycopg2.connect(test_url)
+    try:
+        with conn, conn.cursor() as cur:
+            # 2027 live: a fresh list (p2) and an older, stale one (p1); 2026 backtest: the list before round 2.
+            cur.execute("""
+                INSERT INTO injury_reports (season, updated_date, player_id, team_id, injury, estimated_return, kind,
+                                            weeks_lo, weeks_hi, source) VALUES
+                  (2027, CURRENT_DATE - 20, 'p1', 1, 'Knee', 'Season', 'season', NULL, NULL, 'live'),
+                  (2027, CURRENT_DATE - 2, 'p2', 2, 'Hamstring', '2-3 weeks', 'weeks', 2, 3, 'live'),
+                  (2026, '2026-03-20', 'p1', 1, 'Ankle', 'Test', 'test', NULL, NULL, 'wayback:1');
+                INSERT INTO fantasy_season_projections (season, after_round, source, player_id, team_id, games_so_far,
+                  avg_so_far, expected_games_remaining, expected_rest_avg, expected_season_avg, expected_season_total,
+                  season_avg_p10, season_avg_p90, season_total_p10, season_total_p90, chance_next, remaining_rounds,
+                  simulations, model_version) VALUES
+                  (2026, 1, 'backtest', 'p1', 1, 1, 100, 21, 104, 104, 2280, 90, 118, 1800, 2700, 0.95, 23, 2000, 'v');
+            """)
+    finally:
+        conn.close()
+    board = {p["player_id"]: p for p in fantasy_client.get("/api/fantasy/players?season=2027&round=-1").json()["players"]}
+    assert board["p2"]["injury"]["injury"] == "Hamstring" and board["p2"]["injury"]["estimated_return"] == "2-3 weeks"
+    assert board["p1"]["injury"] is None                             # only the latest list counts (and p1's is old)
+    panel = fantasy_client.get("/api/fantasy/player?season=2027&player_id=p2").json()
+    assert panel["injury"]["kind"] == "weeks"
+    # Backtest 2026 after round 1: round 2 starts 2026-03-26, so the 20 March list is in force.
+    back = fantasy_client.get("/api/fantasy/players?season=2026&round=1").json()["players"]
+    assert back[0]["injury"]["injury"] == "Ankle"

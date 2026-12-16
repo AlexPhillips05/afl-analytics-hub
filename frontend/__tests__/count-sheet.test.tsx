@@ -161,7 +161,7 @@ describe("CountSheet", () => {
     render(<CountSheet sheet={sheet(true)} projectedRounds={[1, 2]} />);
     const start = screen.getAllByRole("columnheader").filter((th) => th.className.includes("lg:hidden"));
     expect(start.map((th) => th.textContent)).toEqual(
-      ["Expected", "Win", "Top 3", "10–90% range", "Votes so far", "Actual", "Diff"]);
+      ["Expected", "Win", "Top 3", "10–90% Outcome Range", "Votes so far", "Actual", "Diff"]);
   });
 
   test("rows are ranked and described in a caption", () => {

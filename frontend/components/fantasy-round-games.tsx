@@ -1,21 +1,26 @@
-import Link from "next/link";
 import type { CSSProperties } from "react";
 
-import { FantasyPlayerPanel, type PanelDetail, panelId } from "@/components/fantasy-player-panel";
+import { FantasyPanelBlock, FantasyPanels } from "@/components/fantasy-panel-slot";
+import { FantasyPlayerPanel, type PanelDetail } from "@/components/fantasy-player-panel";
+import { FantasyPlayerToggle } from "@/components/fantasy-player-toggle";
+import { FantasyPositionTags } from "@/components/fantasy-position-tags";
 import { GameTime } from "@/components/game-time";
+import { CrossIcon, EqualsIcon, TickIcon } from "@/components/icons";
 import { Notice } from "@/components/notice";
 import { TeamFields } from "@/components/team-fields";
-import type { FantasyEstimate, FantasyRound, Source } from "@/lib/api";
+import type { FantasyEstimate, FantasyFixture, FantasyRound, InjuryNote, Source } from "@/lib/api";
+import { InjuryKeyItem, InjuryTag } from "@/components/fantasy-injury-tag";
 import { isPale, readableTextOn } from "@/lib/color";
+import { capitalise, percent, tipMarginText } from "@/lib/format";
 import {
-  fantasyHref, groupRound, roundGrid, roundLabel, roundScale, statusTag, type FantasyParams, type RoundGroup,
+  groupRound, roundGrid, roundLabel, roundScale, statusTag, type FantasyParams, type RoundGroup,
   type Scale,
 } from "@/lib/fantasy";
 import { fieldColours, team, type Team, venueName } from "@/lib/teams";
 
-const NOT_NAMED = "Teams not named yet: projecting each club's recent players";
+export const NOT_NAMED = "Teams not named yet: projecting each club's listed players most likely to play";
 
-function ClubChip({ club, colour }: { club: Team; colour: string }) {
+export function ClubChip({ club, colour }: { club: Team; colour: string }) {
   return (
     <span
       aria-hidden="true"
@@ -32,16 +37,18 @@ function ClubChip({ club, colour }: { club: Team; colour: string }) {
 }
 
 const rangeLabel = (e: FantasyEstimate) =>
-  `Expected ${Math.round(e.expected_score)}, 10–90% range ${Math.round(e.p10)} to ${Math.round(e.p90)}`;
+  `Expected ${Math.round(e.expected_score)}, 10–90% outcome range ${Math.round(e.p10)} to ${Math.round(e.p90)}`;
 
 /** The next-game range on the round's shared scale: the 10–90% band outlined, the expected score a fluoro tick. */
-function RangeMark({ estimate, scale }: { estimate: FantasyEstimate; scale: Scale }) {
+export function RangeMark({ estimate, scale, width = COL.range }: {
+  estimate: FantasyEstimate; scale: Scale; width?: string;
+}) {
   const pct = (v: number) => Math.min(100, Math.max(0, ((v - scale.min) / (scale.max - scale.min)) * 100));
   const low = pct(estimate.p10);
   const high = pct(estimate.p90);
   const label = rangeLabel(estimate);
   return (
-    <span role="img" aria-label={label} title={label} className={`relative block h-5 ${COL.range}`}>
+    <span role="img" aria-label={label} title={label} className={`relative block h-5 ${width}`}>
       <span className="absolute inset-x-0 top-[9px] h-0.5 bg-rule" />
       <span className="absolute top-[5px] h-2.5 border-[1.5px] border-ink"
             style={{ left: `${low}%`, width: `max(${high - low}%, 3px)` }} />
@@ -65,9 +72,11 @@ const tag = "px-1 text-xs leading-4";
  * (as the Rankings board's open row). */
 const OPEN_ROW = "relative -mx-2 px-2 bg-[color-mix(in_srgb,var(--ink)_8%,var(--ground))]";
 
-function PlayerRow({ estimate, club, colour, params, open, status, scale }: {
+function PlayerRow({ estimate, club, colour, params, open, status, scale, positions, injury }: {
   estimate: FantasyEstimate; club: Team; colour: string; params: FantasyParams; open: boolean;
-  status: string | null; scale: Scale;
+  status: string | null; scale: Scale; injury?: InjuryNote;
+  /** His AFL Fantasy positions, as on the Rankings board (none when the board doesn't list him). */
+  positions: string[];
 }) {
   const id = estimate.player_id;
   const name = estimate.name ?? "Unnamed player";
@@ -75,26 +84,12 @@ function PlayerRow({ estimate, club, colour, params, open, status, scale }: {
     <span className={`flex min-h-[2.125rem] items-center gap-2 border-t border-rule py-1 ${open ? OPEN_ROW : ""}`}>
       <ClubChip club={club} colour={colour} />
       <span className="ml-1 flex min-w-0 grow flex-wrap items-center gap-x-1.5 gap-y-0.5">
-        {id ? (
-          <Link
-            // The open player's name closes his panel.
-            href={fantasyHref(params, { player: open ? undefined : id })}
-            scroll={false}
-            data-player-link={id}
-            aria-expanded={open}
-            aria-controls={open ? panelId(id) : undefined}
-            className="text-sm leading-[1.125rem] font-semibold underline-offset-[0.2em] hover:underline
-              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
-            {name}
-            <span className="sr-only"> ({club.name})</span>
-          </Link>
-        ) : (
-          <span className="text-sm leading-[1.125rem] font-semibold">{name}</span>
-        )}
-        {estimate.position ? (
-          <span className={`cond ${tag} tracking-wide ring-1 ring-ink ring-inset`}>{estimate.position}</span>
-        ) : null}
+        <span className="text-sm leading-[1.125rem] font-semibold">
+          {name}
+          <span className="sr-only"> ({club.name})</span>
+          {injury ? <InjuryTag note={injury} /> : null}
+        </span>
+        {positions.length ? <FantasyPositionTags positions={positions} /> : null}
         {status ? (
           <span className={`${tag} font-semibold text-muted ring-1 ring-muted ring-inset`}>{status}</span>
         ) : null}
@@ -104,7 +99,65 @@ function PlayerRow({ estimate, club, colour, params, open, status, scale }: {
         {Math.round(estimate.expected_score)}
       </span>
       <RangeMark estimate={estimate} scale={scale} />
+      {/* The details toggle, last in the row (a slot of the same width when there is no player to open). */}
+      {id ? <FantasyPlayerToggle playerId={id} name={name} params={params} open={open} />
+        : <span aria-hidden="true" className="w-6 shrink-0 sm:w-7" />}
     </span>
+  );
+}
+
+/** "CAR won 92–80", winner's score first; "Drawn 80–80" (as on the tips and Brownlow pages); null until played. */
+export function roundResultText(fixture: FantasyFixture, home: Team, away: Team): string | null {
+  const { home_score: h, away_score: a } = fixture;
+  if (h === null || a === null) return null;
+  return h === a ? `Drawn ${h}–${a}` : h > a ? `${home.code} won ${h}–${a}` : `${away.code} won ${a}–${h}`;
+}
+
+type Outcome = "pending" | "correct" | "wrong" | "draw";
+
+function tipOutcome(fixture: FantasyFixture, tipIsHome: boolean): Outcome {
+  const { home_score: h, away_score: a } = fixture;
+  if (h === null || a === null) return "pending";
+  return h === a ? "draw" : (h > a) === tipIsHome ? "correct" : "wrong";
+}
+
+const OUTCOME_LABEL: Record<Outcome, string> = {
+  pending: "Tip", correct: "Correct tip", wrong: "Wrong tip", draw: "Draw, counted as correct. Tip",
+};
+
+/**
+ * The game's tip beside the club fields, as on the tips page: the tipped club and its chance on a fluoro marker (the
+ * model's voice), and the predicted margin beside it. Once played the marker shows how it came out, as the tips page's
+ * does: a tick when the tipped club won, an equals sign for a draw (counted as correct), and when it lost the fluoro
+ * goes, outlined and struck through. Ink, never red or green.
+ */
+function RoundTip({ fixture, home, away, homeWinProb }: {
+  fixture: FantasyFixture; home: Team; away: Team; homeWinProb: number;
+}) {
+  const tipIsHome = homeWinProb >= 0.5;
+  const tipped = tipIsHome ? home : away;
+  const chance = tipIsHome ? homeWinProb : 1 - homeWinProb;
+  const outcome = tipOutcome(fixture, tipIsHome);
+  const wrong = outcome === "wrong";
+  const Icon = outcome === "correct" ? TickIcon : outcome === "wrong" ? CrossIcon : outcome === "draw" ? EqualsIcon : null;
+  return (
+    <div className="flex shrink-0 items-center gap-3 pl-10 sm:pl-0">
+      <p data-outcome={outcome}
+         className={`cond inline-flex h-9 min-w-[6.75rem] items-center justify-center gap-1.5 px-2 text-[1.625rem]
+           leading-none whitespace-nowrap ${wrong ? "text-ink ring-[1.5px] ring-ink ring-inset"
+             : "marker-edge bg-marker text-marker-ink"}`}>
+        <span className="sr-only">{OUTCOME_LABEL[outcome]}: {tipped.name}, {percent(chance)} chance.</span>
+        {Icon ? <Icon className="size-4" /> : null}
+        <span aria-hidden="true" className={wrong ? "line-through decoration-[1.5px]" : undefined}>
+          {tipped.code} {percent(chance)}
+        </span>
+      </p>
+      {fixture.pred_home_margin !== null ? (
+        <p className="text-[0.8125rem] leading-5 font-semibold whitespace-nowrap">
+          {capitalise(tipMarginText(fixture.pred_home_margin, tipIsHome))}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -115,14 +168,18 @@ function ColumnHead({ club, slot, side }: { club: Team; slot: { narrow: number; 
            sm:pt-0`}>
       <span className="grow text-sm leading-5 text-ink">{club.name}</span>
       <span aria-hidden="true" className={COL.score}>Exp</span>
-      <span aria-hidden="true" className={COL.range}>10–90%</span>
+      <span aria-hidden="true" className={COL.range}>10–90% Outcome Range</span>
+      <span aria-hidden="true" className="w-6 shrink-0 sm:w-7" />
     </div>
   );
 }
 
 type Props = {
   params: FantasyParams; season: number; panelRound: number; source: Source; detail?: PanelDetail;
-  afStatus?: Map<string, string | null>;
+  /** Players on the injury list in force, from the board. */
+  injuries?: Map<string, InjuryNote>;
+  /** Each player's AFL Fantasy positions from the board (the team sheet's named spot is not his fantasy position). */
+  positions?: Map<string, string[]>;
 };
 type BlockProps = Props & { group: RoundGroup; row: number; scale: Scale; roundName: string };
 
@@ -139,6 +196,7 @@ function GameBlock({ group, row, scale, roundName, ...props }: BlockProps) {
     : openAway >= 0 ? { side: "away" as const, index: openAway } : null;
   const grid = roundGrid(homeRows.length, awayRows.length, open);
   const venue = venueName(fixture.venue);
+  const result = roundResultText(fixture, home, away);
 
   const column = (side: "home" | "away") => {
     const rows = side === "home" ? homeRows : awayRows;
@@ -156,19 +214,22 @@ function GameBlock({ group, row, scale, roundName, ...props }: BlockProps) {
                   aria-current={isOpen ? "true" : undefined} className="contents">
                 <span style={place(grid[side][i])} className={`${rowClass} ${colStart} block min-w-0`}>
                   <PlayerRow estimate={e} club={club} colour={colours[side]} params={params} open={isOpen}
-                             status={statusTag(e.status, unnamed[side], unnamed[other])} scale={scale} />
+                             status={statusTag(e.status, unnamed[side], unnamed[other])} scale={scale}
+                             positions={(e.player_id && props.positions?.get(e.player_id)) || []}
+                             injury={e.player_id ? props.injuries?.get(e.player_id) : undefined} />
                 </span>
                 {isOpen && grid.panel && e.player_id ? (
                   <div style={place(grid.panel)} data-panel={e.player_id}
                        className={`${rowClass} col-span-full border-t border-rule`}>
-                    <FantasyPlayerPanel
-                      row={{ player_id: e.player_id, name: e.name ?? "", team: fixture[side],
-                        af_status: props.afStatus?.get(e.player_id) ?? null }}
-                      detail={props.detail ?? "error"} params={params} season={props.season}
-                      round={props.panelRound} source={props.source}
-                      // This round's estimate is the working: the game's time and opponent come from the fixture.
-                      game={{ title: roundName, estimate: { ...e, start_time: fixture.start_time,
-                        opponent: fixture[other] } }} />
+                    <FantasyPanelBlock playerId={e.player_id}>
+                      <FantasyPlayerPanel
+                        row={{ player_id: e.player_id, name: e.name ?? "", team: fixture[side] }}
+                        detail={props.detail ?? "error"} params={params} season={props.season}
+                        round={props.panelRound} source={props.source}
+                        // This round's estimate is the working: the game's time and opponent come from the fixture.
+                        game={{ title: roundName, estimate: { ...e, start_time: fixture.start_time, home: side === "home",
+                          opponent: fixture[other] } }} />
+                    </FantasyPanelBlock>
                   </div>
                 ) : null}
               </li>
@@ -184,9 +245,16 @@ function GameBlock({ group, row, scale, roundName, ...props }: BlockProps) {
       <p className="flex flex-wrap items-baseline gap-x-3 text-[0.8125rem] leading-5 font-semibold">
         <GameTime iso={fixture.start_time} confirmed />
         {venue ? <span className="font-normal text-muted">{venue}</span> : null}
+        {/* Once played, the result at the right, as on the Brownlow page's games. */}
+        {result ? <span data-result="" className="cond ml-auto text-lg leading-none tabular-nums">{result}</span> : null}
       </p>
       {fixture.home_win_prob !== null ? (
-        <TeamFields home={home} away={away} homeWinProb={fixture.home_win_prob} row={row} />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <div className="min-w-0 grow">
+            <TeamFields home={home} away={away} homeWinProb={fixture.home_win_prob} row={row} />
+          </div>
+          <RoundTip fixture={fixture} home={home} away={away} homeWinProb={fixture.home_win_prob} />
+        </div>
       ) : (
         <p className="flex items-center gap-2 text-sm leading-6 font-semibold">
           <ClubChip club={home} colour={colours.home} />
@@ -225,12 +293,17 @@ export function FantasyRoundGames({ data, roundName, ...props }: Props & { data:
       <div className="flex flex-col gap-1">
         <h2 id="round-games-heading" className="cond text-2xl leading-none">{name} games</h2>
         <p className="max-w-[72ch] text-sm leading-6 text-muted">
-          Each player&apos;s expected AFL Fantasy score for the game in fluoro, his 10–90% range boxed, on one scale
-          from {scale.min} to {scale.max}.
+          Expected AFL Fantasy score for the game in fluoro, 10–90% Outcome Range boxed, on one scale from {scale.min}
+          to {scale.max}.
         </p>
+        {groups.some((g) => [...g.home, ...g.away].some((e) => e.player_id && props.injuries?.has(e.player_id))) ? (
+          <p className="mt-1"><InjuryKeyItem /></p>
+        ) : null}
       </div>
-      {groups.map((g, i) => <GameBlock key={g.fixture.fixture_id} group={g} row={i} scale={scale} roundName={name}
-                                         {...props} />)}
+      <FantasyPanels player={props.params.player}>
+        {groups.map((g, i) => <GameBlock key={g.fixture.fixture_id} group={g} row={i} scale={scale} roundName={name}
+                                           {...props} />)}
+      </FantasyPanels>
     </section>
   );
 }

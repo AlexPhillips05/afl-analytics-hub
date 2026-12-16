@@ -329,6 +329,7 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
     if round_ not in rounds:
         raise HTTPException(status_code=404, detail=f"No {season} projection after round {round_}")
     rows = queries.fantasy_board(conn, season, source, round_)
+    injuries = queries.fantasy_injuries(conn, season, source == "live", round_)
     starters = {"DEF": def_, "MID": mid, "RUC": ruc, "FWD": fwd}
     players = []
     for r in rows:
@@ -340,7 +341,7 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
                         "expected_season_avg": season_avg, "expected_season_total": total,
                         "season_avg_p10": ap10, "season_avg_p90": ap90, "season_total_p10": tp10,
                         "season_total_p90": tp90, "chance_next": chance, "af_proj_avg": af_avg,
-                        "af_status": af_status,
+                        "af_status": af_status, "injury": _injury(injuries.get(pid)),
                         "ppr": points_per_round(rest_avg, exp_games, remaining, season_avg)})
     values = vorp([(p["player_id"], p["ppr"], p["positions"]) for p in players], league_size, starters, bench)
     for p in players:
@@ -358,6 +359,13 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
                          "bench": bench, "sort": sort}, "players": players}
 
 
+def _injury(row) -> dict | None:
+    if row is None:
+        return None
+    injury, estimated_return, updated_date, kind = row
+    return {"injury": injury, "estimated_return": estimated_return, "updated_date": updated_date, "kind": kind}
+
+
 def _estimate(row, with_player: bool) -> dict:
     stats_at = 10 if with_player else 7
     base = dict(zip(("fixture_id", "player_id", "name", "status", "position", "expected_tog", "expected_score", "p10",
@@ -369,33 +377,43 @@ def _estimate(row, with_player: bool) -> dict:
     if with_player:
         (base["team"],) = extra
     else:
-        start, base["opponent"] = extra
+        start, base["opponent"], base["home"], *played = extra
+        if played:                                   # a backtest game: its round and what he scored
+            base["round"], base["actual_score"] = played
         base["start_time"] = start.astimezone(timezone.utc)
     return base
 
 
 @app.get("/api/fantasy/player", response_model=FantasyPlayerDetail)
-def fantasy_player(season: int, player_id: str, conn=Depends(get_conn)):
+def fantasy_player(season: int, player_id: str, round: int | None = Query(None, ge=-1),
+                   conn=Depends(get_conn)):
+    """`round`: the after-round the page looks from. A backtest season's next game is his first game after it (its
+    stored backtest estimate, with what he scored); a live season's is his next fixture still to be played."""
     source, _ = _fantasy_season(conn, season)
     rounds = [{"round": r, "bye": fixture is None, "fixture_id": fixture, "opponent": opp, "chance_of_playing": ch,
-               "expected_score": exp, "score_sd": sd}
-              for r, fixture, opp, ch, exp, sd in queries.fantasy_player_rounds(conn, season, player_id)]
+               "expected_score": exp, "score_sd": sd, "home": home}
+              for r, fixture, opp, ch, exp, sd, home in queries.fantasy_player_rounds(conn, season, player_id)]
     history = [dict(zip(("after_round", "expected_season_avg", "season_avg_p10", "season_avg_p90",
                          "expected_games_remaining"), h))
                for h in queries.fantasy_player_history(conn, season, source, player_id)]
     if not history:
         raise HTTPException(status_code=404, detail=f"No {season} projection for {player_id}")
-    games = [dict(zip(("round", "date", "fantasy_points", "time_on_ground", "opponent"), g))
+    games = [dict(zip(("round", "date", "fantasy_points", "time_on_ground", "opponent", "home"), g))
              for g in queries.fantasy_player_games(conn, season, player_id)]
-    nxt = queries.fantasy_next_estimate(conn, season, player_id)
+    if source == "backtest":
+        nxt = None if round is None else queries.fantasy_backtest_estimate(conn, season, player_id, round)
+    else:
+        nxt = queries.fantasy_next_estimate(conn, season, player_id)
+    injury = queries.fantasy_injuries(conn, season, source == "live", round).get(player_id)
     return {"season": season, "player_id": player_id, "rounds": rounds, "history": history, "games": games,
-            "next_game": _estimate(nxt, with_player=False) if nxt else None}
+            "next_game": _estimate(nxt, with_player=False) if nxt else None, "injury": _injury(injury)}
 
 
 @app.get("/api/fantasy/round", response_model=FantasyRound)
 def fantasy_round(season: int, round: int, conn=Depends(get_conn)):
     rows = queries.fantasy_round_estimates(conn, season, round)
-    fixtures = [dict(zip(("fixture_id", "start_time", "home", "away", "venue", "home_win_prob"),
+    fixtures = [dict(zip(("fixture_id", "start_time", "home", "away", "venue", "home_win_prob", "pred_home_margin",
+                          "home_score", "away_score"),
                          (r[0], r[1].astimezone(timezone.utc), *r[2:])))
                 for r in queries.fantasy_round_fixtures(conn, season, round)]
     return {"season": season, "round": round, "fixtures": fixtures,

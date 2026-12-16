@@ -439,10 +439,33 @@ def fantasy_board(conn, season: int, source: str, after_round: int) -> list[tupl
     """, {"s": season, "src": source, "r": after_round, "next": after_round + 1})
 
 
+def fantasy_injuries(conn, season: int, live: bool, after_round: int | None) -> dict[str, tuple]:
+    """The injury list in force for a board: player_id -> (injury, estimated_return, updated_date, kind). Its date is
+    today for a live season, and for a backtest the day before the first game after `after_round` (none after the last
+    round); the list is the season's latest snapshot on or before it, at most 10 days old."""
+    rows = _all(conn, """
+        WITH asof AS (
+            SELECT CASE WHEN %(live)s THEN CURRENT_DATE
+                        ELSE (SELECT min(date) - 1 FROM matches
+                              WHERE season = %(s)s AND NOT is_final AND round_number > %(r)s) END AS d
+        ), snap AS (
+            SELECT max(r.updated_date) AS u FROM injury_reports r, asof
+            WHERE r.season = %(s)s AND r.updated_date <= asof.d AND r.updated_date >= asof.d - 10
+        )
+        SELECT r.player_id, r.injury, r.estimated_return, r.updated_date, r.kind
+        FROM injury_reports r JOIN snap ON r.updated_date = snap.u
+        WHERE r.season = %(s)s
+    """, {"s": season, "live": live, "r": -1 if after_round is None else after_round})
+    return {pid: (injury, ret, day, kind) for pid, injury, ret, day, kind in rows}
+
+
 def fantasy_player_rounds(conn, season: int, player_id: str) -> list[tuple]:
     return _all(conn, """
-        SELECT r.round, r.fixture_id, o.name, r.chance_of_playing, r.expected_score, r.score_sd
+        SELECT r.round, r.fixture_id, o.name, r.chance_of_playing, r.expected_score, r.score_sd,
+               CASE WHEN f.away_team_id = r.opponent_id THEN TRUE
+                    WHEN f.home_team_id = r.opponent_id THEN FALSE END
         FROM fantasy_round_projections r LEFT JOIN teams o ON o.id = r.opponent_id
+        LEFT JOIN fixtures f ON f.id = r.fixture_id
         WHERE r.season = %(s)s AND r.player_id = %(p)s ORDER BY r.round
     """, {"s": season, "p": player_id})
 
@@ -457,7 +480,8 @@ def fantasy_player_history(conn, season: int, source: str, player_id: str) -> li
 
 def fantasy_player_games(conn, season: int, player_id: str) -> list[tuple]:
     return _all(conn, """
-        SELECT m.round_number, m.date, pm.fantasy_points, pm.time_on_ground, o.name
+        SELECT m.round_number, m.date, pm.fantasy_points, pm.time_on_ground, o.name,
+               CASE WHEN pm.team_id = m.home_team_id THEN TRUE WHEN pm.team_id = m.away_team_id THEN FALSE END
         FROM player_matches pm JOIN matches m ON m.id = pm.match_id
         LEFT JOIN teams o ON o.id = CASE WHEN pm.team_id = m.home_team_id THEN m.away_team_id
                                          WHEN pm.team_id = m.away_team_id THEN m.home_team_id END
@@ -496,19 +520,25 @@ def fantasy_round_estimates(conn, season: int, round_: int) -> list[tuple]:
 
 
 def fantasy_round_fixtures(conn, season: int, round_: int) -> list[tuple]:
-    """Fixtures of a round that have estimates (live rows, else backtest), by start time, with the tip's win chance."""
+    """Fixtures of a round that have estimates (live rows, else backtest), by start time, with the stored tip's win
+    chance and predicted margin (the live tip, else the backtest one) and the score once the fixture links to a played
+    match (null until then)."""
     return _all(conn, """
         WITH src AS (
             SELECT CASE WHEN EXISTS (
                 SELECT 1 FROM fantasy_estimates e JOIN fixtures f ON f.id = e.fixture_id
                 WHERE f.season = %(s)s AND f.round_number = %(r)s AND e.source = 'live') THEN 'live' ELSE 'backtest' END
         )
-        SELECT f.id, f.start_time, h.name, a.name, v.name,
-               (SELECT pr.home_win_prob FROM predictions pr WHERE pr.fixture_id = f.id
-                ORDER BY (pr.source = 'live') DESC LIMIT 1)
+        SELECT f.id, f.start_time, h.name, a.name, v.name, tip.home_win_prob, tip.pred_home_margin,
+               m.home_goals * 6 + m.home_behinds, m.away_goals * 6 + m.away_behinds
         FROM fixtures f
         JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id
         LEFT JOIN venues v ON v.id = f.venue_id
+        LEFT JOIN matches m ON m.id = f.match_id
+        LEFT JOIN LATERAL (
+            SELECT pr.home_win_prob, pr.pred_home_margin FROM predictions pr WHERE pr.fixture_id = f.id
+            ORDER BY (pr.source = 'live') DESC LIMIT 1
+        ) tip ON true
         WHERE f.season = %(s)s AND f.round_number = %(r)s AND EXISTS (
             SELECT 1 FROM fantasy_estimates e WHERE e.fixture_id = f.id AND e.source = (SELECT * FROM src))
         ORDER BY f.start_time, f.id
@@ -516,15 +546,16 @@ def fantasy_round_fixtures(conn, season: int, round_: int) -> list[tuple]:
 
 
 def fantasy_next_estimate(conn, season: int, player_id: str) -> tuple | None:
-    """The player's live spec 1 estimate for his next fixture still to be played (or None), with its start time and
-    opponent (his club: club list, else his latest played club that season)."""
+    """The player's live spec 1 estimate for his next fixture still to be played (or None), with its start time,
+    opponent and whether his club is at home (his club: club list, else his latest played club that season)."""
     rows = _all(conn, f"""
         WITH last_club AS (
             SELECT pm.team_id FROM player_matches pm JOIN matches m ON m.id = pm.match_id
             WHERE m.season = %(s)s AND pm.player_id = %(p)s ORDER BY m.date DESC LIMIT 1
         )
         SELECT e.fixture_id, e.status, e.expected_tog, e.expected_score, e.p10, e.p50, e.p90,
-               {", ".join(f"e.{s}" for s in FANTASY_ESTIMATE_STATS)}, f.start_time, o.name
+               {", ".join(f"e.{s}" for s in FANTASY_ESTIMATE_STATS)}, f.start_time, o.name,
+               CASE WHEN f.home_team_id = c.team_id THEN TRUE WHEN f.away_team_id = c.team_id THEN FALSE END
         FROM fantasy_estimates e JOIN fixtures f ON f.id = e.fixture_id
         CROSS JOIN LATERAL (SELECT COALESCE(
             (SELECT cl.team_id FROM club_lists cl WHERE cl.season = f.season AND cl.player_id = e.player_id
@@ -535,4 +566,23 @@ def fantasy_next_estimate(conn, season: int, player_id: str) -> tuple | None:
         WHERE f.season = %(s)s AND e.player_id = %(p)s AND e.source = 'live' AND f.match_id IS NULL
         ORDER BY f.start_time LIMIT 1
     """, {"s": season, "p": player_id})
+    return rows[0] if rows else None
+
+
+def fantasy_backtest_estimate(conn, season: int, player_id: str, after_round: int) -> tuple | None:
+    """A backtest season's "next game" seen from after `after_round`: his backtest estimate for his first
+    home-and-away game after it (estimates exist for games he played), with its start time, opponent, whether his club
+    was at home, the round and what he scored."""
+    rows = _all(conn, f"""
+        SELECT e.fixture_id, e.status, e.expected_tog, e.expected_score, e.p10, e.p50, e.p90,
+               {", ".join(f"e.{s}" for s in FANTASY_ESTIMATE_STATS)}, f.start_time, o.name,
+               pm.team_id = f.home_team_id, f.round_number, pm.fantasy_points
+        FROM fantasy_estimates e JOIN fixtures f ON f.id = e.fixture_id
+        JOIN player_matches pm ON pm.match_id = f.match_id AND pm.player_id = e.player_id
+        LEFT JOIN teams o ON o.id = CASE WHEN f.home_team_id = pm.team_id THEN f.away_team_id
+                                         WHEN f.away_team_id = pm.team_id THEN f.home_team_id END
+        WHERE f.season = %(s)s AND e.player_id = %(p)s AND e.source = 'backtest' AND NOT f.is_final
+          AND f.round_number > %(r)s
+        ORDER BY f.start_time LIMIT 1
+    """, {"s": season, "p": player_id, "r": after_round})
     return rows[0] if rows else None
