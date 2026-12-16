@@ -290,6 +290,13 @@ class FantasySettings(BaseModel):
     sort: str
 
 
+class InjuryNote(BaseModel):
+    injury: str                   # as printed, e.g. "Hamstring"
+    estimated_return: str         # as printed, e.g. "2-3 weeks"
+    updated_date: date            # the injury list's "Updated:" date
+    kind: str                     # test, tbc, weeks, season
+
+
 class FantasyPlayerRow(BaseModel):
     player_id: str
     name: str
@@ -309,6 +316,7 @@ class FantasyPlayerRow(BaseModel):
     chance_next: float | None
     af_proj_avg: float | None
     af_status: str | None
+    injury: InjuryNote | None = None
     ppr: float
     vorp: float
     vorp_position: str | None
@@ -332,6 +340,7 @@ class FantasyRoundRow(BaseModel):
     chance_of_playing: float
     expected_score: float | None
     score_sd: float | None
+    home: bool | None = None  # his club at home in that round's game; None for a bye
 
 
 class FantasyHistoryRow(BaseModel):
@@ -348,6 +357,7 @@ class FantasyGameRow(BaseModel):
     fantasy_points: int | None
     time_on_ground: int | None
     opponent: str | None = None
+    home: bool | None = None  # his club at home
 
 
 class FantasyEstimateRow(BaseModel):
@@ -365,6 +375,9 @@ class FantasyEstimateRow(BaseModel):
     team: str | None = None
     start_time: datetime | None = None
     opponent: str | None = None
+    home: bool | None = None  # next game: his club at home
+    round: int | None = None          # backtest next game: its round
+    actual_score: float | None = None  # backtest next game: what he scored
 
 
 class FantasyPlayerDetail(BaseModel):
@@ -374,6 +387,7 @@ class FantasyPlayerDetail(BaseModel):
     history: list[FantasyHistoryRow]
     games: list[FantasyGameRow]
     next_game: FantasyEstimateRow | None
+    injury: InjuryNote | None = None  # on the injury list in force (see /api/fantasy/players)
 
 
 class FantasyFixture(BaseModel):
@@ -383,6 +397,9 @@ class FantasyFixture(BaseModel):
     away: str
     venue: str | None
     home_win_prob: float | None
+    pred_home_margin: float | None  # the same stored tip's predicted home margin
+    home_score: int | None          # once played (the fixture's linked match); null until then
+    away_score: int | None
 
 
 class FantasyRound(BaseModel):
