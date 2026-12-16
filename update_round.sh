@@ -17,7 +17,7 @@
 # once a season, after the count), train_fantasy.py and seed_fantasy_backtest.py (retrain the fantasy model and
 # rebuild its backtest; once a season), replay_fantasy_season.py (--fit, then the replay:
 # refit the season projection once a season, after train_fantasy.py), fetch_squads.R --all (list history, once),
-# update_lineups.sh (team sheets: Thursday and Friday).
+# update_lineups.sh (team sheets: Thursday and Friday), update_injuries.sh (the injury list: Wednesday evening).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,7 +25,8 @@ DRY_RUN=false
 [[ "${1:-}" == "--dry-run" ]] && DRY_RUN=true
 
 # Order matters: load_matches.py rebuilds matches, which clears team stats and Elo ratings and unlinks fixtures, so
-# everything after it rebuilds those in turn. predict_round.py also re-projects the ladder.
+# everything after it rebuilds those in turn. predict_round.py also re-projects the ladder. The next round's fantasy
+# projection follows the lists load: before team sheets it projects each club's listed players.
 STEPS=(
   "Fetch results (AFL Tables)|Rscript data_pipeline/fetch_results.R"
   "Fetch player stats (AFL Tables)|Rscript data_pipeline/fetch_player_stats.R"
@@ -40,10 +41,14 @@ STEPS=(
   "Load player match stats and votes|python data_pipeline/load_player_matches.py"
   "Estimate Brownlow votes|python data_pipeline/estimate_brownlow.py"
   "Project Brownlow count|python data_pipeline/project_brownlow.py"
-  "Project fantasy (pre-lineups)|python data_pipeline/project_fantasy.py"
   "Fetch club lists (AFL API)|Rscript data_pipeline/fetch_squads.R"
-  "Fetch AFL Fantasy players|Rscript data_pipeline/fetch_fantasy_players.R"
+  # The AFL Fantasy player file is treated as dead (not updated at all in 2026); kept here, commented, in case it
+  # returns:
+  # "Fetch AFL Fantasy players|Rscript data_pipeline/fetch_fantasy_players.R"
   "Load lists, positions and benchmarks|python data_pipeline/load_fantasy_lists.py"
+  "Fetch the injury list (AFL.com.au)|Rscript data_pipeline/fetch_injury_list.R"
+  "Load injury reports|python data_pipeline/load_injury_list.py"
+  "Project fantasy (pre-lineups)|python data_pipeline/project_fantasy.py"
   "Project fantasy season|python data_pipeline/project_fantasy_season.py"
 )
 
