@@ -7,7 +7,7 @@ import type { RoundInfo, SeasonInfo } from "@/lib/api";
 
 export function Select({ label, value, onChange, children }: {
   label: string;
-  value: number;
+  value: number | string;
   onChange: (value: string) => void;
   children: React.ReactNode;
 }) {
