@@ -1,16 +1,202 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
-import { ComingSoon } from "@/components/coming-soon";
+import { FantasyBoardTable, FantasyHeader, FantasyKey, hasAf, linkClass } from "@/components/fantasy-board";
+import { FantasyRoundGames } from "@/components/fantasy-round-games";
+import { FantasyRoundPeriod, FantasySettings } from "@/components/fantasy-settings";
+import { Notice } from "@/components/notice";
+import { type PanelDetail } from "@/components/fantasy-player-panel";
+import {
+  ApiError, type FantasyBoard, type FantasyRound, type FantasySeason, getFantasyBoard, getFantasyPlayer,
+  getFantasyRound, getFantasySeasons, getRounds, type RoundInfo,
+} from "@/lib/api";
+import {
+  boardQuery, type FantasyParams, fantasyHref, gameRoundCandidates, parseFantasyParams, projectionBefore, roundLabel,
+} from "@/lib/fantasy";
 
 export const metadata: Metadata = {
-  title: "Fantasy scores",
-  description: "AFL Fantasy and SuperCoach scores and projections. Coming soon.",
+  title: "Fantasy projections",
+  description: "AFL Fantasy season projections for every listed player, with ranges, tiers and value over replacement.",
 };
 
-export default function FantasyPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+function Page({ children }: { children: React.ReactNode }) {
   return (
-    <ComingSoon title="Fantasy scores">
-      AFL Fantasy and SuperCoach scores for every player, with projections for the rounds ahead.
-    </ComingSoon>
+    <main className="mx-auto flex w-full max-w-[90rem] flex-col gap-4 px-4 pt-6 pb-16 sm:px-8 sm:pt-7 lg:px-12">
+      {children}
+    </main>
+  );
+}
+
+/**
+ * A player's panel details: "missing" when there is no projection for him (404), "error" when they don't load. With
+ * no games yet this season, last season's details come too (left out when he has none: a 404 or any failure).
+ */
+async function playerDetail(season: number, playerId: string): Promise<PanelDetail> {
+  let detail;
+  try {
+    detail = await getFantasyPlayer({ season, playerId });
+  } catch (error) {
+    return error instanceof ApiError && error.status === 404 ? "missing" : "error";
+  }
+  if (detail.games.length > 0) return detail;
+  const previous = await getFantasyPlayer({ season: season - 1, playerId }).catch(() => undefined);
+  return previous ? { ...detail, previous } : detail;
+}
+
+/** The name of a player on the season's whole board (any position), or null. */
+async function hiddenPlayerName(board: FantasyBoard, params: FantasyParams, playerId: string): Promise<string | null> {
+  try {
+    const whole = await getFantasyBoard({
+      season: board.season, round: board.round, ...boardQuery({ ...params, position: "ALL" }),
+    });
+    return whole.players.find((p) => p.player_id === playerId)?.name ?? null;
+  } catch {
+    return null;
+  }
+}
+
+type RoundView = { rounds: RoundInfo[]; game: number; data: FantasyRound };
+
+/**
+ * This round view's rounds (the season's fixtured rounds) and the chosen one's games: the round in the URL, else the
+ * next round with estimates after the board's projection round, else the latest that has any.
+ */
+async function roundView(season: FantasySeason, boardRound: number, game: number | undefined): Promise<RoundView> {
+  const rounds = await getRounds({ season: season.season, source: season.source });
+  const numbers = rounds.map((r) => r.round_number);
+  if (game !== undefined && numbers.includes(game)) {
+    return { rounds, game, data: await getFantasyRound({ season: season.season, round: game }) };
+  }
+  // Usually the first candidate has estimates; the rest are tried in turn only when it has none.
+  const candidates = gameRoundCandidates(numbers, boardRound);
+  for (const round of candidates) {
+    const data = await getFantasyRound({ season: season.season, round });
+    if (data.games.length > 0) return { rounds, game: round, data };
+  }
+  const fallback = candidates[0] ?? boardRound + 1;
+  return { rounds, game: fallback, data: { season: season.season, round: fallback, fixtures: [], games: [] } };
+}
+
+export default async function FantasyPage({ searchParams }: { searchParams: SearchParams }) {
+  const params = parseFantasyParams(await searchParams);
+
+  let seasons: FantasySeason[];
+  let board: FantasyBoard | null = null;
+  let detail: PanelDetail | undefined;
+  let round: RoundView | null = null;
+  let info: FantasySeason | undefined;
+  try {
+    seasons = await getFantasySeasons();
+    // The API lists seasons newest first.
+    info = seasons.find((s) => s.season === (params.season ?? seasons[0]?.season));
+    if (info !== undefined) {
+      const season = info.season;
+      // The open player's details and (This round) the round's games load beside the board; the board's round is
+      // the one in the URL, else the latest stored.
+      const player = params.player;
+      const boardRound = params.round ?? Math.max(...info.rounds);
+      [board, detail, round] = await Promise.all([
+        getFantasyBoard({ season, round: params.round, ...boardQuery(params) }).catch((error) => {
+          if (error instanceof ApiError && error.status === 404) return null;
+          throw error;
+        }),
+        player === undefined ? undefined : playerDetail(season, player),
+        params.view === "round" ? roundView(info, boardRound, params.game) : null,
+      ]);
+    }
+  } catch {
+    return (
+      <Page>
+        <Notice title="Fantasy projections are unavailable right now">
+          The projection service isn&apos;t responding. Try again in a few minutes.
+        </Notice>
+      </Page>
+    );
+  }
+
+  if (seasons.length === 0) {
+    return (
+      <Page>
+        <Notice title="No fantasy projections yet">
+          Each season is projected once its players are listed.{" "}
+          <Link href="/about/fantasy" className={linkClass}>How the projections work</Link>.
+        </Notice>
+      </Page>
+    );
+  }
+  if (board === null) {
+    return (
+      <Page>
+        <Notice title="No projection for that season or round">
+          There&apos;s no fantasy projection for that season or round.{" "}
+          <Link href="/fantasy" className={linkClass}>Go to the latest projection</Link>.
+        </Notice>
+      </Page>
+    );
+  }
+
+  const header = (
+    <>
+      <FantasyHeader season={board.season} round={board.round} source={board.source} seasons={seasons}
+                     params={params} />
+      <FantasySettings params={params} af={hasAf(board)} />
+    </>
+  );
+
+  // An open player filtered out by position: say so (by name, from the whole board) with a way back to him.
+  const hidden = params.view === "rankings" && params.player && params.position !== "ALL"
+    && !board.players.some((p) => p.player_id === params.player)
+    ? await hiddenPlayerName(board, params, params.player) : null;
+
+  if (params.view === "round" && round !== null) {
+    const name = round.rounds.find((r) => r.round_number === round.game)?.round_name ?? roundLabel(round.game);
+    const viewParams = { ...params, game: round.game };
+    return (
+      <Page>
+        <FantasyHeader season={board.season} round={board.round} source={board.source} seasons={seasons}
+                       params={viewParams} subline={`${name} · next-game projections · AFL Fantasy scoring`}
+                       period={<FantasyRoundPeriod params={viewParams} seasons={seasons} season={board.season}
+                                                   game={round.game} rounds={round.rounds} />} />
+        <FantasySettings params={viewParams} />
+        <FantasyRoundGames data={round.data} roundName={name} params={viewParams} season={board.season}
+                           panelRound={projectionBefore(info?.rounds ?? [board.round], round.game)}
+                           source={board.source} detail={detail}
+                           afStatus={new Map(board.players.map((p) => [p.player_id, p.af_status]))} />
+      </Page>
+    );
+  }
+
+  return (
+    <Page>
+      {header}
+      {board.players.length === 0 ? (
+        params.position === "ALL" ? (
+          <Notice title={`No projections for ${board.season}`}>
+            No players have a season projection for this season yet.
+          </Notice>
+        ) : (
+          <Notice title={`No ${params.position} players on the board`}>
+            No listed players hold {params.position} status for this projection.{" "}
+            <Link href={fantasyHref(params, { position: "ALL" })} className={linkClass}>Show every position</Link>.
+          </Notice>
+        )
+      ) : (
+        <>
+          {hidden ? (
+            <p className="text-sm text-muted">
+              {hidden} isn&apos;t in this view ·{" "}
+              <Link href={fantasyHref(params, { position: "ALL" })} scroll={false} className={linkClass}>
+                Show all positions
+              </Link>
+            </p>
+          ) : null}
+          <FantasyBoardTable board={board} params={params} detail={detail} />
+          {/* The key sits at the board's foot, so the first screen is rows. */}
+          <FantasyKey params={params} board={board} />
+        </>
+      )}
+    </Page>
   );
 }
