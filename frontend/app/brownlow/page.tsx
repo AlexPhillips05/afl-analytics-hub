@@ -202,7 +202,7 @@ function SheetKey({ counted }: { counted: boolean }) {
       ) : null}
       {counted ? (
         <li className={item}>
-          <span className="font-semibold text-ink">Diff</span> actual votes minus the expected total
+          <span className="font-semibold text-ink">Diff</span> Actual − expected total
         </li>
       ) : null}
       {counted ? (
@@ -210,12 +210,12 @@ function SheetKey({ counted }: { counted: boolean }) {
           <span aria-hidden="true" className={`flex h-5 w-7 shrink-0 items-center justify-center ${WINNER_ROW}`}>
             <MedalIcon className="size-4 text-ink" />
           </span>
-          Brownlow Medal winner
+          Medal winner
         </li>
       ) : null}
       <li className={item}>
         <span aria-hidden="true" className={`${swatch} ${edge} hatch-wash`} style={{ backgroundColor: washColour(2) }} />
-        Projected, per game left
+        Projected per game left
       </li>
       <li className={item}>
         <span aria-hidden="true" className="size-2 ring-[1.5px] ring-muted ring-inset" />
@@ -233,7 +233,7 @@ function SheetKey({ counted }: { counted: boolean }) {
             <span className="marker-edge absolute top-px left-[45%] h-3.5 w-1.5 bg-marker" />
           </span>
         </span>
-        <span>10–90% range, expected total in fluoro{counted ? ", actual as a tick" : ""}</span>
+        <span>Expected total in fluoro{counted ? ", actual as a tick" : ""}, 10–90% Outcome Range boxed</span>
       </li>
     </ul>
   );

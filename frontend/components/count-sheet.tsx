@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { MedalIcon } from "@/components/icons";
 import { RoundButton } from "@/components/brownlow-round-picker";
 import { RangeBar } from "@/components/range-bar";
+import { TopScrollbar } from "@/components/top-scrollbar";
 import type { BrownlowSheet, SheetCell, SheetPlayer } from "@/lib/api";
 import {
   formatChance, formatMiss, nextSheetSort, rangeScale, roundMark, roundName, sheetHref, sortPlayers, voteStep,
@@ -209,13 +210,13 @@ function SummaryHeads({ place, counted, ctx }: { place: Place; counted: boolean;
         return (
           <th key={c} scope="col" aria-sort={aria} className={`${cls} text-left`}>
             <SortLink column="expected" align="left" ctx={ctx}>Expected</SortLink>
-            <span aria-hidden="true" className="block font-normal tracking-normal normal-case">10–90% range</span>
+            <span aria-hidden="true" className="block font-normal tracking-normal normal-case">10–90% Outcome Range</span>
           </th>
         );
       case "range":
         return (
           <th key={c} scope="col" className={`${cls} text-left font-normal tracking-normal normal-case`}>
-            10–90% range
+            10–90% Outcome Range
           </th>
         );
       case "win":
@@ -365,7 +366,9 @@ export function CountSheet({ sheet, projectedRounds, sort, games, player }: {
   return (
     // From lg the sheet keeps the height of 20 rows (plus the heading row) and scrolls within itself, its heading row
     // pinned to the top and the player column to the left; on smaller screens it scrolls sideways in the page.
-    <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:max-h-[60rem] lg:overflow-y-auto">
+    // Its sideways scrollbar is also at the top (TopScrollbar), in reach without scrolling to the sheet's foot.
+    <TopScrollbar edge="-mx-4 sm:mx-0"
+                  className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:max-h-[60rem] lg:overflow-y-auto">
       <table className="border-separate border-spacing-0 text-sm">
         <caption className="sr-only">
           {season} Brownlow count after {asOf === 0 ? "the Opening Round" : `Round ${asOf}`}: the top{" "}
@@ -436,6 +439,6 @@ export function CountSheet({ sheet, projectedRounds, sort, games, player }: {
           ))}
         </tbody>
       </table>
-    </div>
+    </TopScrollbar>
   );
 }
