@@ -457,8 +457,10 @@ def fantasy_player_history(conn, season: int, source: str, player_id: str) -> li
 
 def fantasy_player_games(conn, season: int, player_id: str) -> list[tuple]:
     return _all(conn, """
-        SELECT m.round_number, m.date, pm.fantasy_points, pm.time_on_ground
+        SELECT m.round_number, m.date, pm.fantasy_points, pm.time_on_ground, o.name
         FROM player_matches pm JOIN matches m ON m.id = pm.match_id
+        LEFT JOIN teams o ON o.id = CASE WHEN pm.team_id = m.home_team_id THEN m.away_team_id
+                                         WHEN pm.team_id = m.away_team_id THEN m.home_team_id END
         WHERE m.season = %(s)s AND NOT m.is_final AND pm.player_id = %(p)s ORDER BY m.date
     """, {"s": season, "p": player_id})
 
@@ -477,21 +479,59 @@ def fantasy_round_estimates(conn, season: int, round_: int) -> list[tuple]:
                 WHERE f.season = %(s)s AND f.round_number = %(r)s AND e.source = 'live') THEN 'live' ELSE 'backtest' END
         )
         SELECT e.fixture_id, e.player_id, p.given_name || ' ' || p.surname, e.status, e.position, e.expected_tog,
-               e.expected_score, e.p10, e.p50, e.p90, {stats}
+               e.expected_score, e.p10, e.p50, e.p90, {stats}, t.name
         FROM fantasy_estimates e
         JOIN fixtures f ON f.id = e.fixture_id
         JOIN players p ON p.id = e.player_id
+        LEFT JOIN teams t ON t.id = COALESCE(
+            (SELECT cl.team_id FROM club_lists cl WHERE cl.season = f.season AND cl.player_id = e.player_id
+               AND cl.team_id IN (f.home_team_id, f.away_team_id) ORDER BY cl.team_id LIMIT 1),
+            (SELECT pm.team_id FROM player_matches pm WHERE pm.match_id = f.match_id AND pm.player_id = e.player_id
+             ORDER BY pm.team_id LIMIT 1),
+            (SELECT cl.team_id FROM club_lists cl WHERE cl.season = f.season AND cl.player_id = e.player_id
+             ORDER BY cl.team_id LIMIT 1))
         WHERE f.season = %(s)s AND f.round_number = %(r)s AND e.source = (SELECT * FROM src)
         ORDER BY e.expected_score DESC, p.surname
     """, {"s": season, "r": round_})
 
 
+def fantasy_round_fixtures(conn, season: int, round_: int) -> list[tuple]:
+    """Fixtures of a round that have estimates (live rows, else backtest), by start time, with the tip's win chance."""
+    return _all(conn, """
+        WITH src AS (
+            SELECT CASE WHEN EXISTS (
+                SELECT 1 FROM fantasy_estimates e JOIN fixtures f ON f.id = e.fixture_id
+                WHERE f.season = %(s)s AND f.round_number = %(r)s AND e.source = 'live') THEN 'live' ELSE 'backtest' END
+        )
+        SELECT f.id, f.start_time, h.name, a.name, v.name,
+               (SELECT pr.home_win_prob FROM predictions pr WHERE pr.fixture_id = f.id
+                ORDER BY (pr.source = 'live') DESC LIMIT 1)
+        FROM fixtures f
+        JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id
+        LEFT JOIN venues v ON v.id = f.venue_id
+        WHERE f.season = %(s)s AND f.round_number = %(r)s AND EXISTS (
+            SELECT 1 FROM fantasy_estimates e WHERE e.fixture_id = f.id AND e.source = (SELECT * FROM src))
+        ORDER BY f.start_time, f.id
+    """, {"s": season, "r": round_})
+
+
 def fantasy_next_estimate(conn, season: int, player_id: str) -> tuple | None:
-    """The player's live spec 1 estimate for his next fixture still to be played (or None)."""
+    """The player's live spec 1 estimate for his next fixture still to be played (or None), with its start time and
+    opponent (his club: club list, else his latest played club that season)."""
     rows = _all(conn, f"""
-        SELECT e.fixture_id, e.status, e.expected_score, e.p10, e.p50, e.p90,
-               {", ".join(f"e.{s}" for s in FANTASY_ESTIMATE_STATS)}
+        WITH last_club AS (
+            SELECT pm.team_id FROM player_matches pm JOIN matches m ON m.id = pm.match_id
+            WHERE m.season = %(s)s AND pm.player_id = %(p)s ORDER BY m.date DESC LIMIT 1
+        )
+        SELECT e.fixture_id, e.status, e.expected_tog, e.expected_score, e.p10, e.p50, e.p90,
+               {", ".join(f"e.{s}" for s in FANTASY_ESTIMATE_STATS)}, f.start_time, o.name
         FROM fantasy_estimates e JOIN fixtures f ON f.id = e.fixture_id
+        CROSS JOIN LATERAL (SELECT COALESCE(
+            (SELECT cl.team_id FROM club_lists cl WHERE cl.season = f.season AND cl.player_id = e.player_id
+               AND cl.team_id IN (f.home_team_id, f.away_team_id) ORDER BY cl.team_id LIMIT 1),
+            (SELECT team_id FROM last_club)) AS team_id) c
+        LEFT JOIN teams o ON o.id = CASE WHEN f.home_team_id = c.team_id THEN f.away_team_id
+                                         WHEN f.away_team_id = c.team_id THEN f.home_team_id END
         WHERE f.season = %(s)s AND e.player_id = %(p)s AND e.source = 'live' AND f.match_id IS NULL
         ORDER BY f.start_time LIMIT 1
     """, {"s": season, "p": player_id})

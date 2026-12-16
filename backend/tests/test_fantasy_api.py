@@ -24,6 +24,7 @@ INSERT INTO fantasy_estimates (fixture_id, player_id, source, status, position, 
   tackles, frees_for, frees_against, hitouts, goals, behinds, expected_score, p10, p50, p90, model_version) VALUES
   ('F27-1b', 'p2', 'live', 'selected', 'RK', 85, 5, 6, 3, 3, 1, 1, 30, 0.5, 0.4, 101.0, 75, 100, 128, 'v');
 INSERT INTO player_matches (match_id, player_id, team_id, fantasy_points) VALUES ('afltables-3', 'p1', 1, 120);
+INSERT INTO club_lists (season, team_id, player_id) VALUES (2027, 1, 'p1'), (2027, 2, 'p2');
 """
 
 
@@ -125,3 +126,75 @@ def test_position_validation(fantasy_client):
     assert fantasy_client.get(url + "&position=GK").status_code == 422
     lower = fantasy_client.get(url + "&position=mid")
     assert lower.status_code == 200 and [x["player_id"] for x in lower.json()["players"]] == ["p1"]
+
+
+def test_round_fixtures_and_estimate_team(fantasy_client):
+    rnd = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()
+    assert [f["fixture_id"] for f in rnd["fixtures"]] == ["F27-1b"]
+    fx = rnd["fixtures"][0]
+    assert (fx["home"], fx["away"], fx["home_win_prob"]) == ("West Coast", "Geelong", 0.55)
+    assert fx["start_time"].startswith("2027-03-18T09:10") and fx["venue"] == "Perth Stadium"
+    assert rnd["games"][0]["team"] == "Geelong"
+
+
+def _run(test_url, sql):
+    conn = psycopg2.connect(test_url)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute(sql)
+    finally:
+        conn.close()
+
+
+def test_round_team_falls_back_to_player_matches(fantasy_client, test_url):
+    # F27-1a is linked to played match afltables-3 (p1 played for Sydney); p1 has no club list row.
+    _run(test_url, """
+        DELETE FROM club_lists WHERE player_id = 'p1';
+        INSERT INTO fantasy_estimates (fixture_id, player_id, source, status, position, expected_tog, kicks, handballs,
+          marks, tackles, frees_for, frees_against, hitouts, goals, behinds, expected_score, p10, p50, p90,
+          model_version) VALUES
+          ('F27-1a', 'p1', 'live', 'selected', 'MID', 85, 5, 6, 3, 3, 1, 1, 0, 0.5, 0.4, 50.0, 40, 50, 60, 'v');
+    """)
+    games = {g["player_id"]: g for g in fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()["games"]}
+    assert games["p1"]["team"] == "Sydney" and games["p2"]["team"] == "Geelong"
+
+
+def test_round_player_on_two_lists_appears_once_with_fixture_club(fantasy_client, test_url):
+    _run(test_url, "INSERT INTO club_lists (season, team_id, player_id) VALUES (2027, 4, 'p2'), (2027, 1, 'p2')")
+    games = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()["games"]
+    assert [(g["player_id"], g["team"]) for g in games] == [("p2", "Geelong")]
+
+
+def test_player_opponents_and_next_game(fantasy_client, test_url):
+    conn = psycopg2.connect(test_url)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("""
+                INSERT INTO fixtures (id, season, round_number, round_name, is_final, start_time, time_confirmed,
+                                      local_date, home_team_id, away_team_id) VALUES
+                  ('F27-3', 2027, 3, 'Round 3', false, '2027-04-01 09:00+00', true, '2027-04-01', 3, 1);
+                INSERT INTO fantasy_estimates (fixture_id, player_id, source, status, position, expected_tog, kicks,
+                  handballs, marks, tackles, frees_for, frees_against, hitouts, goals, behinds, expected_score, p10,
+                  p50, p90, model_version) VALUES
+                  ('F27-3', 'p1', 'live', 'selected', 'MID', 85, 5, 6, 3, 3, 1, 1, 0, 0.5, 0.4, 110.0, 80, 109, 140,
+                   'v');
+            """)
+    finally:
+        conn.close()
+    body = fantasy_client.get("/api/fantasy/player?season=2027&player_id=p1").json()
+    assert body["games"][0]["opponent"] == "Footscray"
+    nxt = body["next_game"]
+    assert nxt["opponent"] == "West Coast" and nxt["start_time"].startswith("2027-04-01T09:00")
+    assert nxt["expected_tog"] == 85 and nxt["expected_score"] == 110.0 and nxt["p90"] == 140
+
+
+def test_next_game_opponent_uses_fixture_club_when_listed_twice(fantasy_client, test_url):
+    _run(test_url, """
+        INSERT INTO club_lists (season, team_id, player_id) VALUES (2027, 2, 'p1');
+        INSERT INTO fantasy_estimates (fixture_id, player_id, source, status, position, expected_tog, kicks, handballs,
+          marks, tackles, frees_for, frees_against, hitouts, goals, behinds, expected_score, p10, p50, p90,
+          model_version) VALUES
+          ('F27-2', 'p1', 'live', 'selected', 'MID', 85, 5, 6, 3, 3, 1, 1, 0, 0.5, 0.4, 110.0, 80, 109, 140, 'v');
+    """)
+    nxt = fantasy_client.get("/api/fantasy/player?season=2027&player_id=p1").json()["next_game"]
+    assert nxt["fixture_id"] == "F27-2" and nxt["opponent"] == "West Coast"   # listed at Sydney and Geelong

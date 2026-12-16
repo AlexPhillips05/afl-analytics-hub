@@ -134,7 +134,7 @@ This file provides full project context for Claude Code. Read this before making
   17.34 (CV 16.88 vs 17.37, diff −0.50, SE 0.025), rank corr 0.64, 10–90% coverage 76% (target ~80%: intervals a little narrow); holdout bias +1.49 (+2.57 in
   2026, an era the 2012–2021 holdout model never saw). `fantasy_estimates` (live rows
   locked at first bounce; 49,160 backtest rows 2022–2026). Spec `docs/superpowers/specs/2026-12-15-fantasy-model-design.md`.
-  Look 2 (ranges refitted out-of-fold): MAE 16.49, coverage 76.0% (no change). Spec 3 (`/fantasy` page) not started
+  Look 2 (ranges refitted out-of-fold): MAE 16.49, coverage 76.0% (no change). Spec 3 built (`fantasy-frontend`, below)
 - Fantasy season projection (`fantasy-projections`, spec 2 of 3): club lists 2012–2027 from the AFL API (`club_lists`),
   AFL Fantasy positions (1–3 of DEF/MID/RUC/FWD, with history; benchmark stored once AFL Fantasy opens the season), a
   chance-of-playing model (half-life 8, validation log loss 0.4945), a season simulation of rest-of-season games (last
@@ -145,6 +145,17 @@ This file provides full project context for Claude Code. Read this before making
   `/round` (draft-league ranking by VORP: league size 6–20 (10), starters def 2 / mid 3 / ruc 1 / fwd 2, bench 0–8 (4);
   default sort expected season average). 2026 INT-named players averaged 70% TOG vs 81%; INT this week vs next-week TOG
   corr -0.29. Spec `docs/superpowers/specs/2026-12-15-fantasy-projection-design.md`
+- Fantasy page (`fantasy-frontend`, spec 3): `/fantasy` is "the scoresheet table" (Impeccable direction chosen 2026-12-16;
+  brief `frontend/.impeccable/surfaces/app-fantasy-page-tsx.md`; spec `docs/superpowers/specs/2026-12-16-fantasy-frontend-design.md`)
+  - Rankings: tiers at real drop-offs (incl. exceptional gaps) with soft "no clear drop" rules, the drop printed; 10–90%
+    ranges on a shared scale; VORP under draft league settings (defaults 10 teams, 2/3/1/2, bench 4); AF column only once
+    AFL Fantasy has published. This round: games with club fields, home/away columns. Player panel opens in place
+    (`?player=`): working ledger, round strip, history chart, last season's games pre-season. `/about/fantasy` is the method
+    + honest evidence
+  - API additions: `/api/fantasy/round` gains fixtures + team; `next_game` gains `start_time`/`opponent`/`expected_tog`;
+    games gain `opponent`. Planned, not built: draft mode (mark players taken / your team)
+  - Checks: backend 77 tests; Vitest 328; lint/typecheck clean; Playwright fantasy e2e (desktop + phone). Impeccable finish
+    review: fix (7 material) -> fixes -> 2 regressions fixed -> ship
 ---
 
 ## Tech Stack
@@ -276,9 +287,10 @@ afl-analytics-hub/
 └── frontend/                   # Next.js application (no club logos: codes on club colours)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
     ├── app/                    # page.tsx (home), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
-    │                           # fantasy/ (coming soon), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
-    ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch ...
-    ├── lib/                    # api.ts (typed client), teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts
+    │                           # fantasy/ (scoresheet table + loading), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
+    ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch,
+    │                           # fantasy-{board,settings,round-games,round-strip,player-panel,panel-shell,working,history-chart,range-bar} ...
+    ├── lib/                    # api.ts (typed client), fantasy.ts, teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts
     ├── __tests__/              # Vitest + React Testing Library
     ├── e2e/                    # Playwright smoke tests (need the API running)
     ├── public/                 # Static SVG assets (file, globe, next, vercel, window)
@@ -512,7 +524,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── brownlow-projection              ✅ merged (Brownlow projection: count simulation, replay, API)
 ├── frontend-brownlow                ✅ merged (/brownlow count sheet, /about/brownlow, sheet and games API routes)
 ├── fantasy-model                    ✅ merged (lineups, per-game AFL Fantasy projection)
-├── fantasy-projections              ← CURRENT: season projection, chance of playing, positions, draft-league rankings API (spec 2 of 3)
+├── fantasy-projections              ✅ merged (season projection, chance of playing, positions, draft-league rankings API)
+├── fantasy-frontend                 ← CURRENT: /fantasy scoresheet table, player panel, /about/fantasy, round API additions (spec 3 of 3)
 └── ...
 ```
 
@@ -746,7 +759,7 @@ since `TUNED_CONFIG` itself was refitted on 2022–2026.
 - Note: umpire biases are significant (2026 was the first season umpires saw stats)
 
 ### AFL Fantasy / SuperCoach Projections
-- Spec 1 built (`fantasy-model`: lineups + per-game fantasy projection, backtest); spec 2 built (`fantasy-projections`: season projection, rankings API); spec 3 (`/fantasy` page) next
+- Spec 1 built (`fantasy-model`: lineups + per-game fantasy projection, backtest); spec 2 built (`fantasy-projections`: season projection, rankings API); spec 3 built (`fantasy-frontend`: `/fantasy` page, `/about/fantasy`); next: draft mode (mark taken / your team), model follow-ups (availability random effect, stats-based role, per-game range width)
 - Estimate per-player statistical output per game
 - Apply Fantasy/SuperCoach scoring formula to projected stats
 - Requires: player-level historical stats, opposition matchup data, team game plan model

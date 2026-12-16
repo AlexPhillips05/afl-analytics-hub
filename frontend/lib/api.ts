@@ -220,3 +220,123 @@ export const getBrownlowSheet = (p: { season?: number; round?: number; limit?: n
   get<BrownlowSheet>("/api/brownlow/sheet", p);
 export const getBrownlowGames = (p: { season?: number; round?: number; player?: string }) =>
   get<BrownlowGames>("/api/brownlow/games", p);
+
+export type FantasySeason = { season: number; source: Source; rounds: number[] };
+
+export type FantasySettings = {
+  league_size: number;
+  def: number;
+  mid: number;
+  ruc: number;
+  fwd: number;
+  bench: number;
+  sort: string;
+};
+
+export type FantasyPlayerRow = {
+  player_id: string;
+  name: string;
+  team: string; // AFL Tables name (see lib/teams.ts)
+  positions: string[];
+  position_fallback: boolean; // true when the positions are ours, not AFL Fantasy's
+  games_so_far: number;
+  avg_so_far: number | null;
+  expected_games_remaining: number;
+  expected_rest_avg: number | null;
+  expected_season_avg: number | null;
+  expected_season_total: number;
+  season_avg_p10: number | null;
+  season_avg_p90: number | null;
+  season_total_p10: number;
+  season_total_p90: number;
+  chance_next: number | null;
+  af_proj_avg: number | null; // AFL Fantasy's projected average
+  af_status: string | null;
+  ppr: number;
+  vorp: number;
+  vorp_position: string | null;
+  rank: number;
+};
+
+export type FantasyBoard = {
+  season: number;
+  round: number;
+  source: Source;
+  remaining_rounds: number;
+  settings: FantasySettings;
+  players: FantasyPlayerRow[];
+};
+
+export type FantasyRoundRow = {
+  round: number;
+  bye: boolean;
+  fixture_id: string | null;
+  opponent: string | null; // AFL Tables name
+  chance_of_playing: number;
+  expected_score: number | null;
+  score_sd: number | null;
+};
+
+export type FantasyHistoryRow = {
+  after_round: number;
+  expected_season_avg: number | null;
+  season_avg_p10: number | null;
+  season_avg_p90: number | null;
+  expected_games_remaining: number;
+};
+
+export type FantasyGameRow = {
+  round: number;
+  date: string; // "YYYY-MM-DD"
+  fantasy_points: number | null;
+  time_on_ground: number | null;
+  opponent: string | null;
+};
+
+export type FantasyEstimate = {
+  fixture_id: string;
+  player_id: string | null;
+  name: string | null;
+  status: string; // selected | bench | emergency | expected
+  position: string | null;
+  expected_tog: number | null;
+  expected_score: number;
+  p10: number;
+  p50: number;
+  p90: number;
+  stats: Record<string, number>; // expected counts: kicks, handballs, marks, tackles, frees_for, ...
+  team: string | null;
+  start_time: string | null; // ISO 8601, UTC
+  opponent: string | null;
+};
+
+export type FantasyPlayerDetail = {
+  season: number;
+  player_id: string;
+  rounds: FantasyRoundRow[];
+  history: FantasyHistoryRow[];
+  games: FantasyGameRow[];
+  next_game: FantasyEstimate | null;
+};
+
+export type FantasyFixture = {
+  fixture_id: string;
+  start_time: string; // ISO 8601, UTC
+  home: string;
+  away: string;
+  venue: string | null;
+  home_win_prob: number | null;
+};
+
+export type FantasyRound = { season: number; round: number; fixtures: FantasyFixture[]; games: FantasyEstimate[] };
+
+export const getFantasySeasons = () => get<FantasySeason[]>("/api/fantasy/seasons");
+export const getFantasyBoard = (p: {
+  // The API orders by these three only (no AF projection) and takes no "ALL" position: see boardQuery.
+  season: number; round?: number; sort?: "avg" | "total" | "vorp"; position?: "DEF" | "MID" | "RUC" | "FWD";
+  league_size?: number;
+  def?: number; mid?: number; ruc?: number; fwd?: number; bench?: number;
+}) => get<FantasyBoard>("/api/fantasy/players", p);
+export const getFantasyPlayer = (p: { season: number; playerId: string }) =>
+  get<FantasyPlayerDetail>("/api/fantasy/player", { season: p.season, player_id: p.playerId });
+export const getFantasyRound = (p: { season: number; round: number }) => get<FantasyRound>("/api/fantasy/round", p);

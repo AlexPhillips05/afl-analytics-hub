@@ -2,6 +2,7 @@
 
 Run (backend venv active, from backend/):  uvicorn app.main:app --reload
 """
+from datetime import timezone
 from itertools import groupby
 
 import psycopg2
@@ -358,11 +359,18 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
 
 
 def _estimate(row, with_player: bool) -> dict:
-    stats_at = 10 if with_player else 6
+    stats_at = 10 if with_player else 7
     base = dict(zip(("fixture_id", "player_id", "name", "status", "position", "expected_tog", "expected_score", "p10",
                      "p50", "p90"), row[:10])) if with_player else dict(zip(
-        ("fixture_id", "status", "expected_score", "p10", "p50", "p90"), row[:6]))
-    base["stats"] = dict(zip(FANTASY_ESTIMATE_STATS, row[stats_at:stats_at + len(FANTASY_ESTIMATE_STATS)]))
+        ("fixture_id", "status", "expected_tog", "expected_score", "p10", "p50", "p90"), row[:7]))
+    end = stats_at + len(FANTASY_ESTIMATE_STATS)
+    base["stats"] = dict(zip(FANTASY_ESTIMATE_STATS, row[stats_at:end]))
+    extra = row[end:]
+    if with_player:
+        (base["team"],) = extra
+    else:
+        start, base["opponent"] = extra
+        base["start_time"] = start.astimezone(timezone.utc)
     return base
 
 
@@ -377,7 +385,7 @@ def fantasy_player(season: int, player_id: str, conn=Depends(get_conn)):
                for h in queries.fantasy_player_history(conn, season, source, player_id)]
     if not history:
         raise HTTPException(status_code=404, detail=f"No {season} projection for {player_id}")
-    games = [dict(zip(("round", "date", "fantasy_points", "time_on_ground"), g))
+    games = [dict(zip(("round", "date", "fantasy_points", "time_on_ground", "opponent"), g))
              for g in queries.fantasy_player_games(conn, season, player_id)]
     nxt = queries.fantasy_next_estimate(conn, season, player_id)
     return {"season": season, "player_id": player_id, "rounds": rounds, "history": history, "games": games,
@@ -387,4 +395,8 @@ def fantasy_player(season: int, player_id: str, conn=Depends(get_conn)):
 @app.get("/api/fantasy/round", response_model=FantasyRound)
 def fantasy_round(season: int, round: int, conn=Depends(get_conn)):
     rows = queries.fantasy_round_estimates(conn, season, round)
-    return {"season": season, "round": round, "games": [_estimate(r, with_player=True) for r in rows]}
+    fixtures = [dict(zip(("fixture_id", "start_time", "home", "away", "venue", "home_win_prob"),
+                         (r[0], r[1].astimezone(timezone.utc), *r[2:])))
+                for r in queries.fantasy_round_fixtures(conn, season, round)]
+    return {"season": season, "round": round, "fixtures": fixtures,
+            "games": [_estimate(r, with_player=True) for r in rows]}

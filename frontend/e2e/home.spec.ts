@@ -68,16 +68,15 @@ test("colour mode: forcing dark survives a reload", async ({ page }) => {
 });
 
 for (const [label, path, title] of [
-  ["Fantasy", "/fantasy", "Fantasy scores"],
-]) {
-  test(`${label} is in the menu and shows a coming soon page`, async ({ page }) => {
+  ["Fantasy", "/fantasy", /^Fantasy · \d{4}$/],
+] as const) {
+  test(`${label} is in the menu and opens its page`, async ({ page }) => {
     await page.goto("/about");
 
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: label }).click();
 
     await expect(page).toHaveURL(path);
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-    await expect(page.getByText("Coming soon", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
   });
 }
@@ -168,7 +167,6 @@ test("about: the sub-navigation moves between the About pages", async ({ page })
   for (const [label, title] of [["Fantasy", "About the fantasy projections"]]) {
     await about.getByRole("link", { name: label }).click();
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-    await expect(page.getByText("Coming soon", { exact: true })).toBeVisible();
   }
 });
 

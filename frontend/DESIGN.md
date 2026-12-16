@@ -250,6 +250,51 @@ components:
     textColor: "{colors.marker-ink}"
     rounded: "{rounded.none}"
     width: "48px"
+  club-chip:
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    width: "36px"
+    height: "20px"
+  segment:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.none}"
+    padding: "0 14px"
+    height: "40px"
+  segment-hover:
+    backgroundColor: "{colors.ground}"
+  segment-active:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.ground}"
+  tier-rule:
+    backgroundColor: "{colors.rule-strong}"
+    textColor: "{colors.ink}"
+    height: "3px"
+  tier-rule-soft:
+    backgroundColor: "{colors.rule}"
+    textColor: "{colors.muted}"
+    height: "1px"
+  range-mark:
+    backgroundColor: "{colors.marker}"
+    rounded: "{rounded.none}"
+    width: "6px"
+    height: "14px"
+  working-total:
+    backgroundColor: "{colors.marker}"
+    textColor: "{colors.marker-ink}"
+    typography: "{typography.title-small}"
+    rounded: "{rounded.none}"
+    padding: "2px 6px"
+  strip-cell:
+    backgroundColor: "{colors.marker}"
+    textColor: "{colors.marker-ink}"
+    rounded: "{rounded.none}"
+    height: "64px"
+  player-panel:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    padding: "16px 24px"
 ---
 
 # Design System: Behind the Posts
@@ -294,13 +339,13 @@ A neutral scoresheet palette (chalk, ink, graphite rules) with one fluoro voice,
 Club colours are data, not tokens: each club's primary colour lives in `lib/teams.ts` (an unknown club falls back to a neutral grey). Text on a club colour is chosen by contrast (`readableTextOn`: white or near-black, whichever reads better). Each club also has a **clash colour** (its second colour). Like the AFL's clash guernseys, when two clubs' primaries are within CIE76 Delta E 30 of each other (navy v navy, red v red, blue v blue), the away club's field wears its clash colour; the home club always keeps its primary (`fieldColours` in `lib/teams.ts`; a test checks every possible pairing ends up at least Delta E 30 apart, and every clash colour passes AA with its text). Pale fields (the white clash colours) get a 1px ink edge in light mode so they hold against chalk (Richmond's yellow and the gold clash colours hold on their own and take none); in dark mode they take the same faint edge as every club. A club's code is always visible: inside its field when the field is at least 4rem wide, otherwise in ink in the lane just outside the bar, so colour is never the only carrier of who is who.
 
 ### Named Rules
-**The Model's Voice Rule.** Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the finish strip, the seam, the Working result, the ratings chart's hovered reading, and on the Brownlow page the count sheet's vote cells (stepped by expected votes; solid with the ink edge at 2.5+), the projected washes, the range bar's expected mark, the leader's win chip, and each game's 3-vote call. Counted (actual) votes are never fluoro: they are ink pips on the sheet and ink numerals in the games list. The only other uses are the logo's ball (the site's brand is the model, so its mark wears the model's colour; `ball`) and text selection (a system affordance). Never use it for links, buttons, headings or decoration.
+**The Model's Voice Rule.** Fluoro marks only what the model says: the tip, a tip that came in, the record strip, the round score chip, the finish strip, the seam, the Working result, the ratings chart's hovered reading, and on the Brownlow page the count sheet's vote cells (stepped by expected votes; solid with the ink edge at 2.5+), the projected washes, the range bar's expected mark, the leader's win chip, and each game's 3-vote call; on the Fantasy page each row's projected season average mark on its range bar, the next game's expected score (the Working total block and This round's range marks), the rest-of-season round cells washed by chance of playing, and the history chart's projected-average step line with its 10–90% band. Counted (actual) votes are never fluoro: they are ink pips on the sheet and ink numerals in the games list. Likewise on the Fantasy page, scores that happened (ink dots, ink numerals), AFL Fantasy's own projection (graphite), VORP, totals and the next-game chance column are never fluoro. The only other uses are the logo's ball (the site's brand is the model, so its mark wears the model's colour; `ball`) and text selection (a system affordance). Never use it for links, buttons, headings or decoration.
 
-**The Fluoro Edge Rule.** Solid fluoro blocks (tip markers, the round score chip, the Working result, a 2.5+ vote cell, the range bar's expected mark, the Brownlow leader's win chip and a game's 3-vote call) carry a 1px inset `marker-ink` edge (`marker-edge`), so fluoro reads as a stamped block, not a glow. On the dark ground that edge all but vanishes, which is intended: a near-white edge there read as a halo. Every finish-strip fill takes a finer 0.5px hairline edge in light mode only (`marker-edge-bar`). The record's round strip takes no edge (it would thin its 5px bars), while the vote cells' lighter steps and the projected washes take a 1px ink edge in light mode only (`--marker-edge-bar`), so a faint 15% tint still reads as a box against chalk, and the seam keeps its own 1.5px `marker-ink` outline in both modes.
+**The Fluoro Edge Rule.** Solid fluoro blocks (tip markers, the round score chip, the Working result, a 2.5+ vote cell, the range bar's expected mark, the Brownlow leader's win chip, a game's 3-vote call, the Fantasy range marks, the Working total and a 90%+ round strip cell) carry a 1px inset `marker-ink` edge (`marker-edge`), so fluoro reads as a stamped block, not a glow. On the dark ground that edge all but vanishes, which is intended: a near-white edge there read as a halo. Every finish-strip fill takes a finer 0.5px hairline edge in light mode only (`marker-edge-bar`). The record's round strip takes no edge (it would thin its 5px bars), while the vote cells' lighter steps, the projected washes and the Fantasy round strip's lighter steps take a 1px ink edge in light mode only (`--marker-edge-bar`), so a faint 15% tint still reads as a box against chalk, and the seam keeps its own 1.5px `marker-ink` outline in both modes. A fluoro line is edged the same way: the Fantasy history chart's 3px step line runs over a 5px `marker-edge` stroke.
 
 **The Hollow Miss Rule.** A wrong tip loses its fluoro: the marker becomes hollow (1.5px ink outline), its text is struck through and it gains a cross. A tip that came in keeps its fluoro and gains a tick; a draw gains an equals sign. Outcomes are never red or green; club colours own those hues.
 
-**The Club Colour Is Material Rule.** Club colours appear only as fields: the team fields, the club swatches (including the Brownlow player rows' 14px square and the games list's 36x20px code chips), and the 3px club-coloured rule atop each side of the Working panel (which uses the same, possibly clash, colour as the row; a pale colour falls back to an ink rule). Never use a club colour as text on chalk, and never put text on one without `readableTextOn`.
+**The Club Colour Is Material Rule.** Club colours appear only as fields: the team fields, the club swatches (including the Brownlow player rows' 14px square and the 36x20px code chips of the Brownlow games list and every Fantasy row, Working and game), and the 3px club-coloured rule atop each side of the Working panel (which uses the same, possibly clash, colour as the row; a pale colour falls back to an ink rule). Never use a club colour as text on chalk, and never put text on one without `readableTextOn`.
 
 ## Typography
 
@@ -338,6 +383,8 @@ The bar reserves a 40px lane on each side (always, so the 50% axis stays centred
 
 The Brownlow page is a count sheet, then its key, then the chosen round's games. The sheet is a wide ruled table that scrolls sideways (bleeding to the screen edge on phones) with the player column pinned: one 26px column per home-and-away round, 44px rows, and the totals and chances after the rounds from 1024px, or straight after the name below it so a phone shows the leader's chances first. The games sit in two columns from 1024px (40px apart), one below.
 
+The Fantasy page is a draft board: the title row (title, status chip, subline; Season and After round selects at the right), a settings strip ruled top and bottom, then one wide ruled table of 34px rows in tiers, with its key at the foot so the first screen is rows. The player column is pinned (rank, club chip, name: 176px on phones, 208px from 640px, at least 240px from 1024px) and the range column is 110px on phones, 144px from 640px and 320px from 1024px, so a phone's first screen holds name, average and the whole range box with its scale; the remaining columns start 32px past it and scroll sideways (the table bleeds to the screen edge on phones). Position tags sit after the name from 1024px and after the range below it, so each row stays one line. This round's games are ruled blocks with the two clubs' players in two columns from 640px (40px apart), one below.
+
 Spacing follows a 4px rhythm. Rows have 8-12px vertical padding; page sections are 32px apart; About sections 40px apart. Reading text is capped at 68ch.
 
 ### Named Rules
@@ -356,7 +403,7 @@ Flat. Nothing lifts off the page: depth comes from the ink band against chalk, t
 
 ## Shapes
 
-Square everything (0px radius): fields, markers, chips, selects, panels, focus rings. Icons are drawn on a 16px grid with 2px square-capped, mitred strokes in `currentColor` (tick, cross, equals, lock, chevron, arrow, and the device, sun and moon of the colour mode switch); no icon fonts or glyphs stand in for them. Outlines are drawn inset (1.5px ring) so a hollow marker is the same size as a filled one. The logo's posts mark follows the same geometry: four flat square-cut bars, the goal posts tall and the behind posts short, in front of a flat fluoro footy (`ball`, the marker colour; tilted 12 degrees, pointed at the left with its right tip just softened). Each post carries a 1-unit band-coloured outline under its fill, so a small gap separates post from ball. Rules carry the structure: hairline between rows, dashed for the 50% axis and About's definition list, 3px heavy rule above a block's title.
+Square everything (0px radius): fields, markers, chips, selects, panels, focus rings. Icons are drawn on a 16px grid with 2px square-capped, mitred strokes in `currentColor` (tick, cross, equals, lock, chevron, arrow, and the device, sun and moon of the colour mode switch); no icon fonts or glyphs stand in for them. Outlines are drawn inset (1.5px ring) so a hollow marker is the same size as a filled one. The logo's posts mark follows the same geometry: four flat square-cut bars, the goal posts tall and the behind posts short, in front of a flat fluoro footy (`ball`, the marker colour; tilted 12 degrees, pointed at the left with its right tip just softened). Each post carries a 1-unit band-coloured outline under its fill, so a small gap separates post from ball. Rules carry the structure: hairline between rows, dashed for the 50% axis and About's definition list, 3px heavy rule above a block's title. The one round form is a data point on a chart (the ratings chart's hovered reading, the Fantasy history chart's score dots); no surface, control or chip is ever round.
 
 ### Named Rules
 **The Square Corner Rule.** Radius is 0 throughout. A rounded corner reads as a SaaS card, which this is not.
@@ -453,6 +500,36 @@ A player's projected total on the sheet's shared scale (0 to the largest high, r
 ### Brownlow Games
 Below the sheet, the chosen round's games (or the round a sheet cell linked to, with a graphite line saying so). Each game is a ruled block: the time in Meta and, once played, the score in the condensed voice ("BRI 126 – 83 SYD"); then the game's tip as Team Fields with the seam at the stored win probability and `wideNames`; then its five likeliest vote-getters as hairline-ruled rows: a 36x20px club code chip, the name in 14px 600, the 3-vote chance in graphite, the expected votes in the condensed voice at 16px, and once counted the actual votes in condensed ink. The player with the best 3-vote chance (the model's call) has its expected votes on a 44x24px fluoro block with the ink edge. In a counted season any other player who polled follows the five, set off by a dashed strong-rule hairline and a 12px 600 graphite "Also polled" label at its start: the same row and columns, never fluoro. Column heads (12px 600 graphite) sit once atop each grid column. A sheet cell's link targets the game, which takes a 2px ink outline, and carries its player (`player=` in the URL): his row in that game sits on the winner row's 8% ink tint with a 3px ink bar at its left, reaching 8px past the rows either side so its content stays in line (never fluoro). If he is outside the five and did not poll, he is listed after them (and after any "Also polled") under a dashed rule labelled "Outside the top 5".
 
+### Fantasy Board
+Every listed player for the season as one ruled row (34px; separate borders, so every cell, the pinned one included, carries the hairline): rank in condensed graphite 18px, the club's code on a 36x20px Club Chip (condensed 12px in `readableTextOn` text, the field edge, the pale edge on a pale colour), the name in 14px 600 (on phones the short form "J. Dawson" when the whole name passes 12 characters, set at 13px when even that is long; never an ellipsis; the full name for screen readers and in its title), position tags as condensed 12px outlined boxes (1px inset ink), the projected season average in condensed 18px, the Fantasy Range Bar, then right-aligned 14px tabular columns: expected games (games left once the season is under way), total, VORP (signed with a true minus), AF projection and next-game chance. Column heads are 12px 600 uppercase graphite; the sorted head turns ink. The AF column is present only when any player has AFL Fantasy's projection; without it the column goes, the AF sort is withdrawn, and the key says why ("AFL Fantasy hasn't published its 2027 projections yet"). An AF projection is graphite, never fluoro, and an injured listing adds a 12px graphite outlined "Injured" tag. A player whose positions came from team line-ups (not AFL Fantasy's list) carries a 12px 600 graphite "line" mark after his name; when every position on the board is ours the key says so once for the season instead. The top 100 show first, then a "Show all 786 players" link (a position filter shows its whole pool). The name opens the Player Panel; the open row takes the 8% ink tint (`color-mix(ink 8%, ground)`) on every cell. The key (12px graphite, at the board's foot) draws the range mark at its own size.
+
+### Tier Rules
+Tiers are drawn, not badged. Each tier opens with a 24px rule row spanning the table: a genuine drop is a 3px `rule-strong` rule, a forced cut a 1px `rule` hairline. Its caption sits on the ground at the left (pinned while the board scrolls) in condensed 13px with 0.08em tracking: "Tier 2 · 99–93 · drop 1.2" in ink on a genuine rule, "Tier 3 · 92–87 · no clear drop" in graphite on a soft one; ranges are whole numbers unless a neighbouring tier would print the same number (then one decimal); totals print drops in whole points. The logic in one line: a tier of 8+ ends where the sorted value drops at least 1.0 (20 for totals) and twice the median gap of its 10 neighbours each side, or from 3 players at an exceptional drop (3.0 / 60 and three times that median), and at 25 players without either it is cut at the biggest gap in the last 10, soft if that gap is under the minimum. Players with no value on the sort come last under "No season average" (or the sort's name).
+
+### Fantasy Range Bar
+A player's projected season average on one scale shared by the rows on show (from the 5th-percentile low, floored to 10, to the highest high, rounded up to 10; printed above the column as its min, mid and max in 12px). A 2px hairline track, the 10–90% range as a 10px-tall 1.5px ink outline (at least 3px wide), the projection as the 6x14px fluoro Range Mark with the ink edge. A range running below the scale is clipped there with its left end open (no left border), so the cut reads as "lower than shown". It draws in as the Brownlow range bar does (band wipe, mark slide, 520ms ease-out-quart, 18ms per row, capped at row 24) and redraws on any sort or settings change. One labelled image ("Season average 104.9, 10–90% range 87 to 123"). This round's games use the same mark on a 0-based scale per round (80px, 96px from 640px, 144px from 1024px).
+
+### Fantasy Settings Strip
+Between two hairlines, 10px padding: the view switch (Rankings | This round) and the position filter (All, DEF, MID, RUC, FWD) as segmented links, then the Sort select and the league's settings (Teams, DEF, MID, RUC, FWD, Bench) as native selects. A Segment is 40px tall, 14px 600, a 1.5px `rule-strong` border shared with its neighbour, on the surface turning to the ground on hover (150ms), the chosen one filled ink with ground text (position segments at least 48px wide); every choice is in the URL. Below 1024px the league settings fold into a "League settings" text disclosure (graphite turning ink, the current league "10 teams, 2-3-1-2, bench 4" beside it from 640px, a 14px chevron turning 180 degrees) that opens a 3-column grid (6 from 640px).
+
+### Player Panel
+Opens in place under its row (a full-width table row; pinned to the scroll box's width so it stays in view when the board scrolls) on the surface colour, 16px padding (24px sideways from 768px): the name in 18px 600 with the club in graphite, a "Close" text link with a cross at top right (Escape closes too, and focus returns to the row's name), then three blocks side by side from 1024px (0.85 : 1 : 1.25, 32px apart), stacked below, each under a 3px `rule-strong` rule with a condensed 18px title: Next game (the Working Ledger), Rest of season (the Round Strip), Season so far (the History Chart and his games). Backtest seasons retitle them ("After R12, as it happened", "The season"); before a player's first game, the third block shows last season's scores with no projection line.
+
+### Working Ledger
+The next game written out so it reproduces: opponent (a Club Chip with the club name), the game time in 600, his status, expected time on ground, then a four-column ledger in 14px tabular figures: the stat in graphite, the count to 2 dp, "× 3" in graphite (true minus for "× −3"), "= 6.27". Each subtotal is the printed count times its weight. Under a 1px `rule-strong` rule: "Expected score", its 10–90% range in graphite, and the total on a fluoro block in condensed 18px with the ink edge (`working-total`).
+
+### Round Strip
+The rest of the season as 64px cells in an auto-filling grid (at least 44px each, 4px apart): round mark ("R7", "OR") in 12px, the opponent's code in condensed 12px, and his expected score in condensed 16px, washed in fluoro by his chance of playing in the vote cells' steps: under 5% unwashed (a hairline box, graphite), then 15%, 35% and 65% fluoro, and solid with the ink edge at 90%+. A bye is a hairline box with a graphite condensed "B"; an injured next game a 1.5px ink outline with "Inj" in 12px 600. Backtest seasons show what happened instead, his score in ink in hairline boxes, never fluoro. A 12px graphite line under it says what the wash means.
+
+### History Chart
+Custom SVG (stretched, non-scaling strokes) with HTML dots and labels, 176px tall: hairline gridlines with 12px graphite ticks, the projected season average after each round as a fluoro step line (3px over a 5px `marker-edge` stroke, square caps) over its 10–90% band at 45% fluoro, and his actual scores as 8px ink dots ringed 1.5px in the surface colour. In a backtest a 1.5px ink rule marks the round the board looks from, labelled "After R12" in 12px 600 ink. A figcaption key in 12px graphite. Below it his games as small hairline cells (round, Club Chip, score in condensed 16px, time on ground), never fluoro.
+
+### Fantasy Round Games
+This round's view: a condensed 24px "Round 1 games" heading and a graphite line naming the scale, then each game as a ruled block (40px below): time in Meta and the venue in graphite, the game's tip as Team Fields with the seam (club chips and names when there is no tip), then the home and away clubs' players as two columns (one on phones), each headed by the club name in 14px ink and graphite "Exp" and "10–90%" heads. A row (at least 34px, hairline above) is a Club Chip in the field's colour (clash colour included), the name in 14px 600, an outlined condensed position tag, a status tag, the expected score in condensed 18px and its range mark. Status tags are 12px 600 graphite outlines, and only Bench, Emergency, or Expected (when his club's team isn't named but the other's is); Selected is the norm and untagged. When neither team is named the game says once, in graphite, "Teams not named yet: projecting each club's recent players". A name opens his Player Panel across both columns under his row, which takes the 8% ink tint reaching 8px past the row either side.
+
+### About Pages
+`/about/fantasy` follows the other About pages: the About sub-navigation, Body Reading prose in 68ch sections 40px apart, and its evidence table as a ruled table (12px uppercase graphite heads, dashed row rules, at most 704px wide, scrolling sideways on phones), ending in an underlined link back to the page it explains.
+
 ### Notice
 Empty and error states are a ruled block, not a card: a 3px ink rule, a condensed title at 24px and a 14px graphite explanation, capped at 672px wide.
 
@@ -470,8 +547,10 @@ Skeleton rows match the real grid in the hairline colour and breathe (opacity to
 - **Do** keep UI text at 14px or more and captions at 12px or more, and meet WCAG AA in both light and dark.
 - **Do** use the drawn 16px square-capped icons from `components/icons.tsx`.
 - **Do** use native selects for pickers and put the choice in the URL.
-- **Do** keep motion to the seam's arrival, the Working reveal, the finish strips, the ratings lines drawing in and the
-  Brownlow vote cells filling, and switch them all off under reduced motion.
+- **Do** keep motion to the seam's arrival, the Working reveal, the finish strips, the ratings lines drawing in, the
+  Brownlow vote cells filling and the range bars (Brownlow and Fantasy) drawing out, and switch them all off under reduced motion.
+- **Do** draw every projection with its 10–90% range on a scale shared by the rows on show, the projection a fluoro mark and the range an ink outline.
+- **Do** mark tiers and thresholds with rules (3px `rule-strong` where the data genuinely breaks, a hairline where it doesn't) and a condensed caption, not badges.
 - **Do** show the model's expected votes in fluoro steps and counted votes in ink; hatch and wash projected rounds so they stay behind played ones.
 - **Do** define new colours as `light-dark()` tokens in `globals.css` and use them through their Tailwind names.
 

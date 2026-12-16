@@ -1,0 +1,322 @@
+import { describe, expect, test } from "vitest";
+
+import type { FantasyPlayerRow } from "@/lib/api";
+import {
+  FANTASY_DEFAULTS, STAT_ROWS, boardScale, chanceStep, fantasyHref, formatChance, formatVorp, parseFantasyParams,
+  positionTags, rangeGeometry, sortRows, sortValue, statusLabel, tierBreaks, tierCuts, tierLabel, dropLabel, shortName,
+  workingRows, boardQuery,
+  roundLabel,
+} from "@/lib/fantasy";
+
+const row = (over: Partial<FantasyPlayerRow> = {}): FantasyPlayerRow => ({
+  player_id: "p", name: "N", team: "Carlton", positions: ["MID"], position_fallback: false, games_so_far: 0,
+  avg_so_far: null, expected_games_remaining: 20, expected_rest_avg: 90, expected_season_avg: 90,
+  expected_season_total: 1800, season_avg_p10: 80, season_avg_p90: 100, season_total_p10: 1600,
+  season_total_p90: 2000, chance_next: 0.9, af_proj_avg: 88, af_status: null, ppr: 90, vorp: 5, vorp_position: "MID",
+  rank: 1, ...over,
+});
+
+describe("parseFantasyParams", () => {
+  test("defaults", () => {
+    expect(parseFantasyParams({})).toMatchObject({
+      leagueSize: 10, def: 2, mid: 3, ruc: 1, fwd: 2, bench: 4, sort: "avg", position: "ALL", view: "rankings",
+    });
+    expect(FANTASY_DEFAULTS.leagueSize).toBe(10);
+  });
+  test("valid values", () => {
+    const s = parseFantasyParams({
+      league_size: "12", def: "3", mid: "8", ruc: "2", fwd: "6", bench: "0", sort: "vorp", position: "ruc",
+      view: "round", season: "2026", round: "5", player: "abc", all: "1",
+    });
+    expect(s).toMatchObject({
+      leagueSize: 12, def: 3, mid: 8, ruc: 2, fwd: 6, bench: 0, sort: "vorp", position: "RUC", view: "round",
+      season: 2026, round: 5, player: "abc", all: true,
+    });
+  });
+  test("invalid and out-of-range fall back", () => {
+    const s = parseFantasyParams({
+      league_size: "11", def: "7", mid: "0", ruc: "x", fwd: "2.5", bench: "9", sort: "bogus", position: "GK",
+      view: "x", season: "abc", round: "-2",
+    });
+    expect(s).toMatchObject({
+      leagueSize: 10, def: 2, mid: 3, ruc: 1, fwd: 2, bench: 4, sort: "avg", position: "ALL", view: "rankings",
+    });
+    expect(s.season).toBeUndefined();
+    expect(s.round).toBeUndefined();
+    expect(parseFantasyParams({ league_size: "5" }).leagueSize).toBe(10);
+    expect(parseFantasyParams({ league_size: "22" }).leagueSize).toBe(10);
+  });
+  test("round -1 is the pre-season projection", () => {
+    expect(parseFantasyParams({ round: "-1" }).round).toBe(-1);
+    expect(fantasyHref(parseFantasyParams({ round: "-1" }))).toBe("/fantasy?round=-1");
+  });
+  test("accepts URLSearchParams and array values", () => {
+    expect(parseFantasyParams(new URLSearchParams("sort=total")).sort).toBe("total");
+    expect(parseFantasyParams({ sort: ["af", "avg"] }).sort).toBe("af");
+  });
+});
+
+describe("fantasyHref", () => {
+  test("defaults are omitted", () => {
+    expect(fantasyHref(parseFantasyParams({}))).toBe("/fantasy");
+  });
+  test("overrides and round trip", () => {
+    const base = parseFantasyParams({});
+    const href = fantasyHref(base, { season: 2026, round: 3, sort: "vorp", position: "DEF", mid: 4, all: true });
+    expect(href).toBe("/fantasy?season=2026&round=3&sort=vorp&position=DEF&mid=4&all=1");
+    const back = parseFantasyParams(new URLSearchParams(href.split("?")[1]));
+    expect(back).toMatchObject({ season: 2026, round: 3, sort: "vorp", position: "DEF", mid: 4, all: true });
+    expect(fantasyHref(back)).toBe(href);
+  });
+  test("setting back to a default drops it", () => {
+    const s = parseFantasyParams({ sort: "total", view: "round" });
+    expect(fantasyHref(s, { sort: "avg", view: "rankings" })).toBe("/fantasy");
+  });
+  test("player", () => {
+    expect(fantasyHref(parseFantasyParams({}), { player: "x1" })).toBe("/fantasy?player=x1");
+  });
+});
+
+describe("sorting", () => {
+  const rows = [
+    row({ player_id: "a", expected_season_avg: 80, af_proj_avg: null, vorp: 1, expected_season_total: 1500 }),
+    row({ player_id: "b", expected_season_avg: null, af_proj_avg: 95, vorp: 9, expected_season_total: 1000 }),
+    row({ player_id: "c", expected_season_avg: 100, af_proj_avg: 90, vorp: -2, expected_season_total: 2000 }),
+  ];
+  test("sortValue", () => {
+    expect(sortValue(rows[1], "avg")).toBeNull();
+    expect(sortValue(rows[1], "af")).toBe(95);
+    expect(sortValue(rows[1], "vorp")).toBe(9);
+    expect(sortValue(rows[1], "total")).toBe(1000);
+  });
+  test("sortRows descending, nulls last, no mutation", () => {
+    const ids = (s: Parameters<typeof sortRows>[1]) => sortRows(rows, s).map((r) => r.player_id);
+    expect(ids("avg")).toEqual(["c", "a", "b"]);
+    expect(ids("af")).toEqual(["b", "c", "a"]);
+    expect(ids("vorp")).toEqual(["b", "a", "c"]);
+    expect(ids("total")).toEqual(["c", "a", "b"]);
+    expect(rows.map((r) => r.player_id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("tierBreaks", () => {
+  const even = (n: number, step = 0.1, start = 100) => Array.from({ length: n }, (_, i) => start - i * step);
+  test("one big gap gives one break", () => {
+    const v = [...even(15, 0.1, 110), ...even(15, 0.1, 100)];
+    expect(tierBreaks(v, "avg")).toEqual([14]);
+  });
+  test("no gaps, no breaks", () => {
+    expect(tierBreaks(even(20), "avg")).toEqual([]);
+    expect(tierBreaks([], "avg")).toEqual([]);
+  });
+  test("gap below the minimum is ignored", () => {
+    const v = [...even(10, 0.01, 100), ...even(10, 0.01, 99.5)];
+    expect(tierBreaks(v, "avg")).toEqual([]);
+  });
+  test("minimum gap boundary per sort", () => {
+    const at = (gap: number) => [...even(12, 0.01, 100 + gap + 0.11), ...even(12, 0.01, 100)];
+    expect(tierBreaks(at(1.0), "avg")).toEqual([11]);
+    expect(tierBreaks(at(0.9), "avg")).toEqual([]);
+    expect(tierBreaks(at(1.0), "vorp")).toEqual([11]);
+    expect(tierBreaks(at(1.0), "af")).toEqual([11]);
+    expect(tierBreaks(at(19), "total")).toEqual([]);
+    expect(tierBreaks(at(20), "total")).toEqual([11]);
+  });
+  test("an ordinary break inside the first 8 waits", () => {
+    // A 2.1-point drop: a normal break, not an exceptional one (under 3 points).
+    const v = [...even(5, 0.1, 102.5), ...even(15, 0.1, 100)];
+    expect(tierBreaks(v, "avg")).toEqual([]);
+  });
+  test("an exceptional gap breaks inside the first 8", () => {
+    const v = [...even(5, 0.1, 110), ...even(15, 0.1, 100)];
+    expect(tierBreaks(v, "avg")).toEqual([4]);
+    expect(tierBreaks([...even(3, 0.1, 110), ...even(15, 0.1, 100)], "avg")).toEqual([2]);
+  });
+  test("an exceptional gap still waits for 3 players", () => {
+    expect(tierBreaks([...even(2, 0.1, 110), ...even(15, 0.1, 100)], "avg")).toEqual([]);
+    expect(tierBreaks([...even(1, 0.1, 110), ...even(15, 0.1, 100)], "avg")).toEqual([]);
+  });
+  test("an exceptional gap needs 3x the local median and 3 points (60 for totals)", () => {
+    // 5 points against gaps of 2: twice the median but not three times.
+    expect(tierBreaks([...even(5, 2, 120), ...even(15, 2, 107)], "avg")).toEqual([]);
+    expect(tierBreaks([...even(5, 1, 2000), ...even(15, 1, 1930)], "total")).toEqual([4]);
+    expect(tierBreaks([...even(5, 1, 2000), ...even(15, 1, 1945)], "total")).toEqual([]);
+  });
+  test("a break at exactly 8 players is allowed", () => {
+    const v = [...even(8, 0.1, 110), ...even(20, 0.1, 100)];
+    expect(tierBreaks(v, "avg")).toEqual([7]);
+  });
+  test("a break is forced after 25", () => {
+    expect(tierBreaks(even(60, 0.1), "avg")).toEqual([24, 49]);
+  });
+  test("a natural break resets the forced count", () => {
+    const v = [...even(10, 0.1, 120), ...even(40, 0.1, 100)];
+    expect(tierBreaks(v, "avg")).toEqual([9, 34]);
+  });
+  test("a forced cut goes to the largest gap among the tier's last 10 rows, and is soft when it's no real drop", () => {
+    // 30 players 0.1 apart except a 0.5 gap after the 19th (index 18): inside the last 10 of the first 25.
+    const v = Array.from({ length: 30 }, (_, i) => 100 - i * 0.1 - (i > 18 ? 0.4 : 0));
+    expect(tierCuts(v, "avg")).toEqual([{ index: 18, drop: expect.closeTo(0.5, 9), soft: true }]);
+  });
+  test("a forced cut at a gap of the minimum or more is genuine", () => {
+    // Gaps of 1.2 everywhere: never twice the local median, so only the cap cuts, but each cut is a real drop.
+    const v = Array.from({ length: 30 }, (_, i) => 200 - i * 1.2);
+    expect(tierCuts(v, "avg")).toEqual([{ index: 24, drop: expect.closeTo(1.2, 9), soft: false }]);
+  });
+  test("a forced cut never splits values that print the same", () => {
+    // 40 players all on 90.0 (to one decimal) except the last 5, which drop 0.04 at a time from 89.9.
+    const v = [...Array.from({ length: 35 }, (_, i) => 90.02 - i * 0.001), ...even(5, 0.04, 89.9)];
+    expect(tierBreaks(v, "avg")).toEqual([34]);
+    // Totals print whole numbers: 1500.2 and 1499.8 both print as 1500.
+    const t = [...Array.from({ length: 30 }, () => 1500.2), 1499.8, 1490];
+    expect(tierBreaks(t, "total")).toEqual([30]);
+  });
+});
+
+describe("dropLabel", () => {
+  test("one decimal, whole points for totals", () => {
+    expect(dropLabel(1.84, "avg")).toBe("drop 1.8");
+    expect(dropLabel(1234.4, "total")).toBe("drop 1,234");
+  });
+});
+
+describe("tierLabel", () => {
+  test("ranges", () => {
+    expect(tierLabel(2, 101.2, 104.04)).toBe("Tier 2 · 104–101");
+    expect(tierLabel(1, 1500.4, 1830.6)).toBe("Tier 1 · 1831–1500");
+    expect(tierLabel(3, -2.6, 4)).toBe("Tier 3 · 4–−3");
+  });
+  test("one decimal when the whole numbers would match", () => {
+    expect(tierLabel(4, 96.6, 97.4)).toBe("Tier 4 · 97.4–96.6");
+    expect(tierLabel(5, -0.4, 0.3)).toBe("Tier 5 · 0.3–−0.4");
+    expect(tierLabel(6, -0.4, 1.2)).toBe("Tier 6 · 1–0");
+    expect(tierLabel(7, 86.4, 91.6, 1)).toBe("Tier 7 · 91.6–86.4");
+    expect(tierLabel(8, 40.6, 40.6)).toBe("Tier 8 · 40.6");
+  });
+});
+
+describe("boardScale and rangeGeometry", () => {
+  test("rounds outwards to tens", () => {
+    const rows = [
+      row({ season_avg_p10: 63.2, season_avg_p90: 90 }), row({ season_avg_p10: 71, season_avg_p90: 121.5 }),
+    ];
+    expect(boardScale(rows)).toEqual({ min: 60, max: 130 });
+  });
+  test("the low end is the 5th percentile of the 10th percentiles, so a few outliers don't squeeze the bars", () => {
+    // 40 rows with p10 70..109, and two outliers far below: the 5th percentile sits among the main group.
+    const rows = [
+      row({ season_avg_p10: 5, season_avg_p90: 60 }), row({ season_avg_p10: 12, season_avg_p90: 70 }),
+      ...Array.from({ length: 40 }, (_, i) => row({ season_avg_p10: 70 + i, season_avg_p90: 100 + i })),
+    ];
+    expect(boardScale(rows)).toEqual({ min: 70, max: 140 });
+  });
+  test("ignores null ranges and falls back", () => {
+    expect(boardScale([row({ season_avg_p10: null, season_avg_p90: null })])).toEqual({ min: 40, max: 130 });
+    expect(boardScale([])).toEqual({ min: 40, max: 130 });
+    const none = row({ season_avg_p10: null, season_avg_p90: null });
+    expect(boardScale([none, row({ season_avg_p10: 50, season_avg_p90: 60 })])).toEqual({ min: 50, max: 60 });
+  });
+  test("geometry in percent, clamped", () => {
+    const scale = { min: 40, max: 140 };
+    expect(rangeGeometry(row({ season_avg_p10: 60, season_avg_p90: 100, expected_season_avg: 80 }), scale))
+      .toEqual({ low: 20, high: 60, expected: 40, openLow: false });
+    expect(rangeGeometry(row({ season_avg_p10: 30, season_avg_p90: 150, expected_season_avg: 200 }), scale))
+      .toEqual({ low: 0, high: 100, expected: 100, openLow: true });
+  });
+  test("null when there is no range", () => {
+    expect(rangeGeometry(row({ season_avg_p10: null }), { min: 40, max: 140 })).toBeNull();
+    expect(rangeGeometry(row({ expected_season_avg: null }), { min: 40, max: 140 })).toBeNull();
+  });
+});
+
+describe("formatting", () => {
+  test("formatVorp", () => {
+    expect(formatVorp(3.24)).toBe("+3.2");
+    expect(formatVorp(-3.24)).toBe("−3.2");
+    expect(formatVorp(0)).toBe("0.0");
+    expect(formatVorp(-0.01)).toBe("0.0");
+  });
+  test("formatChance", () => {
+    expect(formatChance(0.9)).toBe("90%");
+    expect(formatChance(0)).toBe("–");
+    expect(formatChance(0.001)).toBe("<1%");
+    expect(formatChance(null)).toBe("—");
+  });
+  test("positionTags", () => {
+    expect(positionTags(row({ positions: ["MID", "FWD"] }))).toEqual(["MID", "FWD"]);
+  });
+  test("statusLabel", () => {
+    expect(["selected", "bench", "emergency", "expected"].map(statusLabel))
+      .toEqual(["Selected", "Bench", "Emergency", "Expected"]);
+  });
+});
+
+describe("working", () => {
+  test("STAT_ROWS weights", () => {
+    expect(STAT_ROWS.map((s) => [s.key, s.weight])).toEqual([
+      ["kicks", 3], ["handballs", 2], ["marks", 3], ["tackles", 4], ["frees_for", 1], ["frees_against", -3],
+      ["hitouts", 1], ["goals", 6], ["behinds", 1],
+    ]);
+  });
+  test("workingRows sums subtotals", () => {
+    const w = workingRows({ kicks: 10, handballs: 8, marks: 4, tackles: 3, frees_for: 1, frees_against: 1, hitouts: 0,
+      goals: 1, behinds: 0.5 });
+    expect(w.rows).toHaveLength(9);
+    expect(w.rows[0]).toEqual({ label: "Kicks", count: 10, weight: 3, subtotal: 30 });
+    expect(w.rows[5]).toMatchObject({ label: "Frees against", weight: -3, subtotal: -3 });
+    expect(w.total).toBeCloseTo(30 + 16 + 12 + 12 + 1 - 3 + 0 + 6 + 0.5);
+  });
+  test("missing stats count as zero", () => {
+    expect(workingRows({}).total).toBe(0);
+  });
+});
+
+describe("chanceStep", () => {
+  test("boundaries", () => {
+    const inputs = [0, 0.049, 0.05, 0.399, 0.4, 0.699, 0.7, 0.899, 0.9, 1];
+    expect(inputs.map(chanceStep)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
+  });
+});
+
+describe("boardQuery", () => {
+  test("defaults send only the league settings", () => {
+    expect(boardQuery(parseFantasyParams({}))).toEqual({
+      sort: "avg", league_size: 10, def: 2, mid: 3, ruc: 1, fwd: 2, bench: 4,
+    });
+  });
+  test("AF sort asks for the default order; ALL sends no position", () => {
+    const q = boardQuery(parseFantasyParams({ sort: "af", position: "all" }));
+    expect(q.sort).toBe("avg");
+    expect(q).not.toHaveProperty("position");
+  });
+  test("real sorts, positions and settings pass through", () => {
+    expect(boardQuery(parseFantasyParams({ sort: "vorp", position: "RUC", league_size: "12", bench: "0" })))
+      .toMatchObject({ sort: "vorp", position: "RUC", league_size: 12, bench: 0 });
+  });
+});
+
+describe("roundLabel", () => {
+  test("pre-season, Opening Round and rounds", () => {
+    expect(roundLabel(-1)).toBe("Pre-season");
+    expect(roundLabel(0)).toBe("Opening Round");
+    expect(roundLabel(12)).toBe("Round 12");
+  });
+});
+
+describe("shortName", () => {
+  test("the whole name when it fits the phone budget", () => {
+    expect(shortName("Max Hall")).toBe("Max Hall");
+    expect(shortName("Sam Walsh")).toBe("Sam Walsh");
+    expect(shortName("Zak Butters")).toBe("Zak Butters"); // 11 characters
+  });
+  test("initial + the rest of the name when it doesn't", () => {
+    expect(shortName("Jordan Dawson")).toBe("J. Dawson");
+    expect(shortName("Lachlan McAndrew")).toBe("L. McAndrew");
+    expect(shortName("Jordan De Goey")).toBe("J. De Goey");
+    expect(shortName("Nasiah Wanganeen-Milera")).toBe("N. Wanganeen-Milera");
+  });
+  test("a single long word is left whole (it wraps rather than being cut)", () => {
+    expect(shortName("Wanganeen-Milerafield")).toBe("Wanganeen-Milerafield");
+    expect(shortName("Jordan Dawson", 20)).toBe("Jordan Dawson");
+  });
+});
