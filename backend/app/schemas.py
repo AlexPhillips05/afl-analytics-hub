@@ -347,6 +347,7 @@ class FantasyGameRow(BaseModel):
     date: date
     fantasy_points: int | None
     time_on_ground: int | None
+    opponent: str | None = None
 
 
 class FantasyEstimateRow(BaseModel):
@@ -361,6 +362,9 @@ class FantasyEstimateRow(BaseModel):
     p50: float
     p90: float
     stats: dict[str, float]
+    team: str | None = None
+    start_time: datetime | None = None
+    opponent: str | None = None
 
 
 class FantasyPlayerDetail(BaseModel):
@@ -372,7 +376,17 @@ class FantasyPlayerDetail(BaseModel):
     next_game: FantasyEstimateRow | None
 
 
+class FantasyFixture(BaseModel):
+    fixture_id: str
+    start_time: datetime
+    home: str
+    away: str
+    venue: str | None
+    home_win_prob: float | None
+
+
 class FantasyRound(BaseModel):
     season: int
     round: int
+    fixtures: list[FantasyFixture]
     games: list[FantasyEstimateRow]
