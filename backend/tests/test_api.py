@@ -1,5 +1,6 @@
 import math
 
+import psycopg2
 import pytest
 
 
@@ -92,3 +93,34 @@ def test_empty_database(empty_client):
     assert empty_client.get("/api/seasons").json() == []
     assert empty_client.get("/api/rounds").json() == []
     assert empty_client.get("/api/ratings").json() == {"as_of": None, "config_name": None, "ratings": []}
+
+
+def test_tips_carry_lineup_adjustments_and_notes(client, test_url):
+    body = client.get("/api/tips").json()
+    assert body["games"][1]["lineup_notes"] == [] and body["games"][1]["home_lineup"] is None
+    with psycopg2.connect(test_url) as conn, conn.cursor() as cur:
+        cur.execute("""UPDATE predictions SET home_lineup = -21.5, away_lineup = 4.0, lineup_source = 'sheet',
+                       lineup_notes = '[{"team": "West Coast", "player": "A B", "change": "out", "elo": -18.2}]'
+                       WHERE fixture_id = 'F27-1b' AND source = 'live'""")
+    game = client.get("/api/tips").json()["games"][1]
+    assert (game["home_lineup"], game["away_lineup"], game["lineup_source"]) == (-21.5, 4.0, "sheet")
+    assert game["lineup_notes"] == [{"team": "West Coast", "player": "A B", "change": "out", "elo": -18.2, "since": None}]
+
+
+def test_tips_round_trip_every_note_tag(client, test_url):
+    import json
+    notes = [
+        {"team": "West Coast", "player": "A", "change": "out", "elo": -40.0, "since": None},
+        {"team": "West Coast", "player": "B", "change": "left", "elo": -54.0, "since": None},
+        {"team": "West Coast", "player": "C", "change": "back", "elo": 29.0, "since": None},
+        {"team": "West Coast", "player": "D", "change": "new", "elo": 32.0, "since": None},
+        {"team": "West Coast", "player": "E", "change": "out_since", "elo": None, "since": "2026 R20"},
+        {"team": "West Coast", "player": "F", "change": "in", "elo": 5.0},
+    ]
+    with psycopg2.connect(test_url) as conn, conn.cursor() as cur:
+        cur.execute("UPDATE predictions SET lineup_notes = %s WHERE fixture_id = 'F27-1b' AND source = 'live'",
+                    (json.dumps(notes),))
+    got = client.get("/api/tips").json()["games"][1]["lineup_notes"]
+    assert [n["change"] for n in got] == ["out", "left", "back", "new", "out_since", "in"]
+    assert got[4]["elo"] is None and got[4]["since"] == "2026 R20"
+    assert got[5]["since"] is None
