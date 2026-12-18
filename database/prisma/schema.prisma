@@ -275,6 +275,10 @@ model Prediction {
   tipTeamId      Int       @map("tip_team_id")
   homeWinProb    Float     @map("home_win_prob")
   predHomeMargin Float     @map("pred_home_margin")
+  homeLineup     Float?    @map("home_lineup") // lineup adjustment in Elo points (beta x lineup delta); null = none
+  awayLineup     Float?    @map("away_lineup")
+  lineupSource   String?   @map("lineup_source") // "sheet", "expected" or "none"; null before the lineup model
+  lineupNotes    Json?     @map("lineup_notes") // live only: [{team, player, change: "out" | "in", elo}], biggest first
   predictedAt    DateTime  @map("predicted_at") @db.Timestamptz(6)
   lockedAt       DateTime? @map("locked_at") @db.Timestamptz(6) // set at first bounce; never changed after
   fixture        Fixture   @relation(fields: [fixtureId], references: [id], onDelete: Cascade)

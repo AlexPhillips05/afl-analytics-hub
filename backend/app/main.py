@@ -56,6 +56,7 @@ def rounds(season: int | None = None, source: Source = "live", conn=Depends(get_
 
 
 def _game(row: dict) -> Game:
+    row = {**row, "lineup_notes": row["lineup_notes"] or []}
     result = None
     if row["home_score"] is not None:
         h, a = row["home_score"], row["away_score"]

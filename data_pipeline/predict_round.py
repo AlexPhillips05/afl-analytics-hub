@@ -8,6 +8,9 @@ Tip and win probability come from the Elo engine (TUNED_CONFIG); the margin come
 starts (or has a result), then locked for good: season accuracy only counts locked tips. Finally it projects the
 season's ladder (ladder/run.py, the same as project_ladder.py).
 
+When data/lineup_model.joblib (train_lineup.py) passed its gates, each game's Elo gap is shifted by the lineup adjustment (team sheets for the next round, expected
+lineups from the fantasy round projections for every other game).
+
 Usage (from the repo root, data_pipeline venv active; after load_matches.py and load_fixture.py):
     python data_pipeline/predict_round.py
 """
@@ -27,7 +30,8 @@ from elo.engine import EloEngine
 from elo.tuned import TUNED_CONFIG
 from layer2.artifact import load
 from ladder.run import describe, project_season
-from predictions.build import LIVE, MARGIN_INPUTS, make_prediction, margin_inputs
+from lineups.run import tip_lineups
+from predictions.build import LIVE, MARGIN_INPUTS, apply_lineup, make_prediction, margin_inputs
 from predictions.rating_scale import points_per_elo
 
 MODEL_PATH = Path(__file__).resolve().parent / "data" / "layer2_model.joblib"
@@ -54,10 +58,16 @@ def main() -> int:
         locked = lock_started(conn, now)
         upcoming = read_upcoming_fixtures(conn, now)
         pres = [engine.predict(home, away, venue, season) for _, season, home, away, venue in upcoming]
+        lineups, version_suffix = tip_lineups(conn, upcoming)
+        model_version += version_suffix
+        pres = [apply_lineup(pre, lineups[fid].home, lineups[fid].away) if fid in lineups else pre
+                for (fid, *_), pre in zip(upcoming, pres)]
         margins = model.predict(pd.DataFrame([margin_inputs(p) for p in pres], columns=list(MARGIN_INPUTS))) \
             if pres else pd.DataFrame({"pred_home_margin": []})
         predictions = [
-            make_prediction(fid, LIVE, model_version, home, away, pre, margin)
+            make_prediction(fid, LIVE, model_version, home, away, pre, margin,
+                            lineup_source=lineups[fid].source if fid in lineups else None,
+                            lineup_notes=lineups[fid].notes if fid in lineups else None)
             for (fid, _, home, away, _), pre, margin in zip(upcoming, pres, margins["pred_home_margin"])
         ]
         written = upsert_live(conn, predictions, team_ids, now)
@@ -78,6 +88,9 @@ def main() -> int:
           f"stored {season_rated} club ratings for {fixtured if fixtured is not None else 'no fixtured season'}")
     print(f"Locked {locked} live tip(s) whose games have started")
     print(f"Predicted {len(predictions)} upcoming game(s) ({written} stored; locked tips are never changed)")
+    if lineups:
+        counts = pd.Series([g.source for g in lineups.values()]).value_counts().to_dict()
+        print(f"Lineups: {counts}")
     if ladder is not None:
         print(describe(ladder))
     if predictions:

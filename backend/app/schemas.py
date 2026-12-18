@@ -15,6 +15,15 @@ class Result(BaseModel):
     bits: float                   # Monash bits for this game
 
 
+class LineupNote(BaseModel):
+    team: str                     # AFL Tables name
+    player: str
+    # against the team's last game; "in" only on rows written before back/new existed
+    change: Literal["out", "left", "back", "new", "out_since", "in"]
+    elo: float | None             # effect on the team's strength, Elo points; null for out_since
+    since: str | None = None      # out_since: round of his last game for the club ("2026 R20")
+
+
 class Game(BaseModel):
     fixture_id: str
     start_time: datetime
@@ -27,9 +36,13 @@ class Game(BaseModel):
     pred_home_margin: float
     locked: bool                  # frozen at first bounce; never changes after
     home_elo: float               # the working behind the tip: pre-game Elo ratings and Venue Adjustment Index values
-    away_elo: float               # (home_win_prob = 1 / (1 + 10^(-((home_elo + home_vai) - (away_elo + away_vai)) / 400)))
+    away_elo: float               # (home_win_prob = 1 / (1 + 10^(-((home_elo + home_vai + home_lineup) - (away_elo + away_vai + away_lineup)) / 400)))
     home_vai: float
     away_vai: float
+    home_lineup: float | None     # lineup adjustment, Elo points; strength = elo + vai + lineup (null: none)
+    away_lineup: float | None
+    lineup_source: Literal["sheet", "expected", "none"] | None
+    lineup_notes: list[LineupNote]
     result: Result | None         # null until played
 
 

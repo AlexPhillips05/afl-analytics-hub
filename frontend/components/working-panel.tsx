@@ -1,16 +1,24 @@
 import Link from "next/link";
 
-import type { Game } from "@/lib/api";
+import type { Game, LineupNote } from "@/lib/api";
 import { isPale } from "@/lib/color";
 import { percent, percentOneDp, signedBits, tipMarginText } from "@/lib/format";
 import { fieldColours, team, venueName, type Team } from "@/lib/teams";
 import { eloPoints, working } from "@/lib/working";
 
-function Stack({ club, colour, elo, vai, venue, strength }: {
+const NOTE_LABELS = { out: "Out", left: "Left", back: "Back", new: "New", in: "In" } as const;
+
+function noteLabel(n: LineupNote): string {
+  return n.change === "out_since" ? `Out since ${n.since ?? "a while"}` : NOTE_LABELS[n.change];
+}
+
+function Stack({ club, colour, elo, vai, lineup, notes, venue, strength }: {
   club: Team;
   colour: string;
   elo: number;
   vai: number;
+  lineup: number | null;
+  notes: LineupNote[];
   venue: string;
   strength: number;
 }) {
@@ -22,16 +30,34 @@ function Stack({ club, colour, elo, vai, venue, strength }: {
         <dd className="text-right">{eloPoints(elo)}</dd>
         <dt className="text-muted">Venue, {venue}</dt>
         <dd className="text-right">{eloPoints(vai, true)}</dd>
+        {lineup !== null ? (
+          <>
+            <dt className="text-muted">Lineup</dt>
+            <dd className="text-right">{eloPoints(lineup, true)}</dd>
+          </>
+        ) : null}
         <dt className="border-t border-rule-strong pt-0.5 font-semibold">Strength</dt>
         <dd className="border-t border-rule-strong pt-0.5 text-right font-semibold">{eloPoints(strength)}</dd>
       </dl>
+      {notes.length ? (
+        <div className="text-sm leading-6 text-muted">
+          <p>Ins and outs</p>
+          <ul>
+            {notes.map((n) => (
+              <li key={`${n.team}-${n.change}-${n.player}`}>
+                {noteLabel(n)}: {n.player}{n.elo !== null ? ` ${eloPoints(n.elo, true)}` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }
 
 /**
- * The working behind one tip, from the stored inputs: each side's Elo plus its venue adjustment, the gap, and the
- * 400-point logistic that turns the gap into the win chance. Every printed number is built from the printed parts so
+ * The working behind one tip, from the stored inputs: each side's Elo plus its venue adjustment (and lineup
+ * adjustment, when the tip has one), the gap, and the 400-point logistic that turns the gap into the win chance. Every printed number is built from the printed parts so
  * the arithmetic adds up; when the whole-point rounding shifts the chance enough to change the tip's whole
  * percentage, the stored (unrounded) figure is shown beside it. Then the margin, and the result.
  */
@@ -48,7 +74,7 @@ export function WorkingPanel({ game }: { game: Game }) {
   const differs = Math.round(shown * 100) !== Math.round(stored * 100);
   return (
     <div className="grid gap-5 bg-surface px-4 py-4 md:grid-cols-[1fr_minmax(0,1.35fr)_1fr] md:gap-8 md:px-6">
-      <Stack club={home} colour={colours.home} elo={w.homeElo} vai={w.homeVai} venue={venue} strength={w.homeStrength} />
+      <Stack club={home} colour={colours.home} elo={w.homeElo} vai={w.homeVai} lineup={w.homeLineup} notes={game.lineup_notes.filter((n) => n.team === game.home_team)} venue={venue} strength={w.homeStrength} />
       <div className="order-last flex flex-col gap-2 text-sm leading-6 md:order-none">
         <p>
           <span className="text-muted">Gap</span>{" "}
@@ -73,13 +99,16 @@ export function WorkingPanel({ game }: { game: Game }) {
             <span className="font-semibold text-ink">{signedBits(game.result.bits)} bits</span> for this game.
           </p>
         ) : null}
+        {game.lineup_source === "expected" ? (
+          <p className="text-muted">Expected lineups (injuries and selection), against the average club this round. Friday&apos;s final teams replace them.</p>
+        ) : null}
         <p className="text-muted">
           <Link href="/about#the-working" className="font-semibold text-ink underline">
             What these numbers are
           </Link>
         </p>
       </div>
-      <Stack club={away} colour={colours.away} elo={w.awayElo} vai={w.awayVai} venue={venue} strength={w.awayStrength} />
+      <Stack club={away} colour={colours.away} elo={w.awayElo} vai={w.awayVai} lineup={w.awayLineup} notes={game.lineup_notes.filter((n) => n.team === game.away_team)} venue={venue} strength={w.awayStrength} />
     </div>
   );
 }

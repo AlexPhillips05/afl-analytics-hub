@@ -74,12 +74,34 @@ export default function AboutPage() {
         <p className="max-w-[68ch] text-base leading-7">
           Open <strong>Working</strong>{" "}on any game to see this. Each side&apos;s strength is its Elo rating plus its
           venue adjustment at that ground. The gap between the two strengths sets the win chance, and the margin
-          comes from the same gap. Here it is for Sydney v Geelong at the SCG, 2027 Round 1:
+          comes from the same gap. When a club&apos;s lineup is stronger or weaker than the sides its rating was earned
+          with, a <strong>Lineup</strong> line adds or takes away Elo points. Under it, an &ldquo;Ins and outs&rdquo;
+          list names the biggest changes since the club&apos;s last game: who is out, who has left the club, who is
+          back, who is new to the club, and regulars who have been out for a while, with the round they last played;
+          the named changes don&apos;t add up to the Lineup line, which compares against a baseline (see Who&apos;s playing below). Here it is for Sydney v Geelong
+          at the SCG, 2027 Round 1:
         </p>
         <div className="border-y-[1.5px] border-rule-strong">
           <WorkingPanel game={UPCOMING} />
         </div>
       </section>
+
+      <Section id="lineups" title="Who's playing">
+        <p className="max-w-[68ch] text-base leading-7">
+          Each player has a value: his recent AFL Player Rating points per game, pulled towards a typical
+          replacement&apos;s until he has played enough games. A side&apos;s strength is the sum over its 23 (the sub
+          counts for less). Elo already knows the lineups a club has been fielding, so only the difference counts.
+          Once Friday&apos;s final team sheet is out, it is this week&apos;s named 23 against the lineups the club has
+          fielded recently (the baseline). Before final teams (including Thursday&apos;s extended squads), each club&apos;s likely 23
+          comes from its players&apos; chances of playing, using the AFL injury list and selection, and the
+          adjustment is measured against the average club that round. Expected lineups run weaker for every club, so
+          mostly injuries and list changes that hit one club more than the others move the tip.
+        </p>
+        <p className="max-w-[68ch] text-base leading-7">
+          Tested on 2022–2026 without seeing those seasons (the stored backtest on the accuracy page): MAE 25.80 vs
+          25.98 points, tipping 70.8% vs 70.3%, bits 0.187 vs 0.181 per game, against plain Elo.
+        </p>
+      </Section>
 
       <Section id="what-tips-mean" title="What the tips mean">
         <dl>
@@ -127,18 +149,21 @@ export default function AboutPage() {
       <Section id="backtest" title="The backtest & why it's honest">
         <p>
           Until the 2027 season starts, the record shown is a <strong>backtest</strong>{" "}of 2022 to 2026: the tips the
-          model would have made each week. The model&apos;s settings were chosen using 2010 to 2021 only, so it never
-          saw these seasons before tipping them. Over those five seasons it tipped <strong>70.3%</strong> of winners
-          (1,073 games), with an MAE of <strong>26.0</strong> points and <strong>0.18</strong> bits per game.
+          model would have made each week. The model&apos;s settings, including how much each lineup is worth, were
+          chosen using 2021 and earlier only, so it never saw these seasons before tipping them. Over those five
+          seasons it tipped <strong>70.8%</strong> of winners (1,073 games), with an MAE of <strong>25.8</strong>{" "}
+          points and <strong>0.187</strong> bits per game. Each backtest tip uses the lineups that actually took the
+          field, which were named before each game.
         </p>
         <p>The live 2027 record starts from Round 1 and is kept separately.</p>
       </Section>
 
       <Section id="not-used" title="What the model doesn't use">
         <p>
-          No betting odds, so the tips are independent of the market. No individual player data or team selections,
-          and no weather. Team selection is the biggest thing it can&apos;t see, so injuries and late changes are
-          worth keeping in mind.
+          No betting odds, so the tips are independent of the market, and no weather. Players only count through
+          the lineup adjustment (see Who&apos;s playing). It can&apos;t see late changes after Friday&apos;s final
+          teams, and before then it works from expected lineups, so a late injury or a surprise omission is worth
+          keeping in mind.
         </p>
       </Section>
 

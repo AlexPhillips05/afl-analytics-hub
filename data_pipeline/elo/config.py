@@ -60,3 +60,7 @@ class EloConfig:
     home_state_bonus: float = 45.0   # interstate home win rate 59.6% ≈ +67 Elo, minus the label bonus
     vai_learning_rate: float = 0.10  # tweak moves by this fraction of each match's rating change
     vai_carryover: float = 0.9       # fraction of each tweak kept between seasons
+
+    # Lineup-aware updates (phase 2): Elo points of effective gap per unit of MatchResult.lineup_diff, added to the
+    # gap behind each match's expected result. 0 = ratings ignore who played.
+    lineup_beta: float = 0.0

@@ -17,7 +17,24 @@ export const UPCOMING: Game = {
   away_elo: 1624.4,
   home_vai: 74.3,
   away_vai: 7.3,
+  home_lineup: null,
+  away_lineup: null,
+  lineup_source: null,
+  lineup_notes: [],
   result: null,
+};
+
+/** An upcoming game with a lineup adjustment (illustrative: Collingwood without its best player). */
+export const LINEUP: Game = {
+  ...UPCOMING,
+  fixture_id: "CD_M20270140199",
+  home_team: "Collingwood",
+  away_team: "Carlton",
+  venue: "M.C.G.",
+  home_lineup: -31,
+  away_lineup: 2,
+  lineup_source: "sheet",
+  lineup_notes: [{ team: "Collingwood", player: "Nick Daicos", change: "out", elo: -27.4, since: null }],
 };
 
 /** The same game as it looks once it has started but before the result is loaded (state example). */
@@ -39,6 +56,10 @@ export const PROVISIONAL: Game = {
   away_elo: 1627.1,
   home_vai: 58.2,
   away_vai: 11.0,
+  home_lineup: null,
+  away_lineup: null,
+  lineup_source: null,
+  lineup_notes: [],
   result: null,
 };
 
@@ -58,6 +79,10 @@ export const CORRECT: Game = {
   away_elo: 1665.6,
   home_vai: -4.1,
   away_vai: 10.5,
+  home_lineup: null,
+  away_lineup: null,
+  lineup_source: null,
+  lineup_notes: [],
   result: { home_score: 89, away_score: 96, home_margin: -7, tip_correct: true, margin_error: 1.62, bits: 0.1658 },
 };
 
@@ -77,6 +102,10 @@ export const WRONG: Game = {
   away_elo: 1621.6,
   home_vai: 74.5,
   away_vai: 1.0,
+  home_lineup: null,
+  away_lineup: null,
+  lineup_source: null,
+  lineup_notes: [],
   result: { home_score: 71, away_score: 83, home_margin: -12, tip_correct: false, margin_error: 29.15, bits: -0.6999 },
 };
 
@@ -96,6 +125,10 @@ export const DRAW: Game = {
   away_elo: 1557.9,
   home_vai: 77.8,
   away_vai: 28.5,
+  home_lineup: null,
+  away_lineup: null,
+  lineup_source: null,
+  lineup_notes: [],
   result: { home_score: 82, away_score: 82, home_margin: 0, tip_correct: true, margin_error: 5.61, bits: -0.0082 },
 };
 

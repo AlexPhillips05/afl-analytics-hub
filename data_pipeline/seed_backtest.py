@@ -11,6 +11,8 @@ import sys
 from contextlib import closing
 from datetime import datetime, timezone
 
+import pandas as pd
+
 from db.connection import connect
 from db.matches import read_matches
 from db.predictions import read_linked_fixtures, replace_backtest
@@ -19,7 +21,9 @@ from elo.history import build_history
 from elo.tuned import STAGE_A_CONFIG
 from layer2.estimators import elo_baseline, model_inputs
 from layer2.splits import DEV_FIRST, DEV_LAST, scored_rows
-from predictions.build import BACKTEST, make_prediction
+from db.lineups import read_club_lists, read_player_names, read_round_labels
+from lineups.run import backtest_games, backtest_notes, backtest_sides, load_adopted
+from predictions.build import BACKTEST, apply_lineup, make_prediction
 
 FIRST, LAST = DEV_LAST + 1, 2026  # the honest holdout seasons
 MODEL_VERSION = f"elo:STAGE_A_CONFIG+margin:baseline({DEV_FIRST}-{DEV_LAST})"
@@ -34,7 +38,18 @@ def main() -> int:
         train = scored_rows(history, DEV_FIRST, DEV_LAST)
         margin_model = elo_baseline().fit(model_inputs(history[train], "baseline"),
                                           (history["home_score"] - history["away_score"])[train])
-        history["pred_home_margin"] = margin_model.predict(model_inputs(history, "baseline"))
+        lineup_model = load_adopted()
+        sides, notes = {}, {}
+        if lineup_model is not None:
+            games = backtest_games(conn)
+            sides = backtest_sides(games, history, lineup_model)
+            notes = backtest_notes(games, history, lineup_model, read_player_names(conn), read_club_lists(conn),
+                                   read_round_labels(conn))
+        version = MODEL_VERSION + (f"+lineup:{lineup_model.settings.value.metric}" if lineup_model else "")
+        shift = pd.Series({m: h - a for m, (h, a) in sides.items()}, dtype=float)
+        shifted = model_inputs(history, "baseline").assign(
+            elo_diff=history["elo_diff"] + history["match_id"].map(shift).fillna(0.0).to_numpy())
+        history["pred_home_margin"] = margin_model.predict(shifted)
         by_match = history.set_index("match_id")
 
         fixtures = read_linked_fixtures(conn, FIRST, LAST)
@@ -43,11 +58,15 @@ def main() -> int:
             h = by_match.loc[match_id]
             pre = {"home_rating": h["home_rating_pre"], "away_rating": h["away_rating_pre"], "home_vai": h["home_vai"],
                    "away_vai": h["away_vai"], "expected_home_win_prob": h["expected_home_win_prob"]}
-            predictions.append(make_prediction(fixture_id, BACKTEST, MODEL_VERSION, h["home_team"], h["away_team"],
-                                               pre, h["pred_home_margin"]))
+            source = None
+            if match_id in sides:
+                pre, source = apply_lineup(pre, *sides[match_id]), "sheet"
+            predictions.append(make_prediction(fixture_id, BACKTEST, version, h["home_team"], h["away_team"],
+                                               pre, h["pred_home_margin"], lineup_source=source,
+                                               lineup_notes=notes.get(match_id) if source else None))
         written = replace_backtest(conn, predictions, team_ids, {f: start for f, _, start in fixtures},
                                    datetime.now(timezone.utc))
-    print(f"Stored {written} backtest predictions for {FIRST}-{LAST} ({MODEL_VERSION})")
+    print(f"Stored {written} backtest predictions for {FIRST}-{LAST} ({version})")
     return 0
 
 

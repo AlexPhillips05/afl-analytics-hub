@@ -107,6 +107,13 @@ class EloEngine:
             home_rating, away_rating, home_vai, away_vai, elo_diff, expected_home = self._pre_game(
                 match.home_team, match.away_team, match.venue)
 
+            # Phase 2: who played. The expected result (and the MoV dampening input) use the lineup-adjusted gap,
+            # so a side missing its best players is expected to do worse and loses less rating when it does.
+            lineup_shift = self.config.lineup_beta * match.lineup_diff
+            if lineup_shift:
+                elo_diff += lineup_shift
+                expected_home = 1 / (1 + 10 ** (-elo_diff / 400))
+
             conversion = self.league_avg_conversion
             adj_home = adjusted_score(
                 match.home_scoring_shots, match.home_score, conversion,
@@ -158,6 +165,7 @@ class EloEngine:
                 "adjusted_margin": adjusted_margin,
                 "actual_home_outcome": actual_home,
                 "rating_change": rating_change,
+                "lineup_shift": lineup_shift,
             })
 
         return pd.DataFrame(rows)

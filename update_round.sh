@@ -5,8 +5,10 @@
 #   ./update_round.sh            # run every step (~12-15 minutes; needs the internet for the R fetches)
 #   ./update_round.sh --dry-run  # list the steps without running them
 #
-# Steps 3-10 leave player_matches empty (load_matches.py cascades it away) until "Load player match stats and votes"
-# succeeds, so a failure there leaves the Brownlow tables empty until it is fixed and re-run.
+# Steps 3-9 leave player_matches empty (load_matches.py cascades it away) until "Load player match stats and votes"
+# succeeds, so a failure there leaves the Brownlow tables empty until it is fixed and re-run. The first tip step comes
+# straight after it because the lineup adjustments need player_matches (predict_round.py skips them, with a warning,
+# if it is empty or behind the matches); the later tip step adds expected lineups from the fantasy round projections.
 #
 # Stops at the first step that fails and says which one. Safe to re-run: every step replaces or upserts its data,
 # and tips that have locked at first bounce are never changed.
@@ -35,10 +37,10 @@ STEPS=(
   "Fetch the fixture (AFL API)|Rscript data_pipeline/fetch_fixture.R"
   "Load the fixture and link played games|python data_pipeline/load_fixture.py"
   "Re-run Elo history|python data_pipeline/run_elo_history.py"
-  "Tip remaining games and project the ladder|python data_pipeline/predict_round.py"
   "Fetch player stats (AFL API)|Rscript data_pipeline/fetch_player_stats_afl.R"
   "Fetch coaches votes|Rscript data_pipeline/fetch_coaches_votes.R"
   "Load player match stats and votes|python data_pipeline/load_player_matches.py"
+  "Tip remaining games and project the ladder (player data now loaded)|python data_pipeline/predict_round.py"
   "Estimate Brownlow votes|python data_pipeline/estimate_brownlow.py"
   "Project Brownlow count|python data_pipeline/project_brownlow.py"
   "Fetch club lists (AFL API)|Rscript data_pipeline/fetch_squads.R"
@@ -50,6 +52,8 @@ STEPS=(
   "Load injury reports|python data_pipeline/load_injury_list.py"
   "Project fantasy (pre-lineups)|python data_pipeline/project_fantasy.py"
   "Project fantasy season|python data_pipeline/project_fantasy_season.py"
+  "Tip again with lineups (expected from the round projections)|python data_pipeline/predict_round.py"
+  "Project Brownlow count (lineup-aware tips)|python data_pipeline/project_brownlow.py"
 )
 
 if $DRY_RUN; then

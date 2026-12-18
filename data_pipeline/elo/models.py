@@ -22,6 +22,8 @@ class MatchResult:
     date: Date | None = None
     venue: str | None = None
     round_code: str | None = None  # original source code, e.g. "R1", "WF", "GF" (stored in the database)
+    # Phase 2 (lineup-aware Elo): home lineup delta − away lineup delta, in lineup units (lineups/); 0 = no data.
+    lineup_diff: float = 0.0
 
     @property
     def home_score(self) -> int:

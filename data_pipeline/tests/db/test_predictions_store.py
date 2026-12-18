@@ -70,3 +70,30 @@ def test_replace_elo_current_skips_names_not_in_teams(db_conn):
     assert replace_elo_current(db_conn, {"Geelong": 1550.0}, team_ids, date(2026, 9, 26), "T") == 1
     assert rows(db_conn, "SELECT t.name, e.rating FROM elo_current e JOIN teams t ON t.id = e.team_id") == [
         ("Geelong", 1550.0)]
+
+
+def test_lineup_fields_are_stored(db_conn):
+    team_ids, _ = load_fixtures(db_conn, [fixture_game("f1", NOW + timedelta(days=1))])
+    p = Prediction(fixture_id="f1", source=LIVE, model_version="v", home_elo=1550.0, away_elo=1500.0, home_vai=20.0,
+                   away_vai=0.0, tip_team="Sydney", home_win_prob=0.6, pred_home_margin=8.0, home_lineup=-12.5,
+                   away_lineup=3.0, lineup_source="expected",
+                   lineup_notes=[{"team": "Sydney", "player": "A B", "change": "out", "elo": -9.1}])
+    upsert_live(db_conn, [p], team_ids, NOW)
+    assert rows(db_conn, "SELECT home_lineup, away_lineup, lineup_source, lineup_notes FROM predictions") == [
+        (-12.5, 3.0, "expected", [{"team": "Sydney", "player": "A B", "change": "out", "elo": -9.1}])]
+
+
+def test_a_locked_rows_lineup_columns_are_untouched_by_upsert_live(db_conn):
+    team_ids, _ = load_fixtures(db_conn, [fixture_game("f1", NOW - timedelta(hours=1))])
+    first = Prediction(fixture_id="f1", source=LIVE, model_version="v", home_elo=1550.0, away_elo=1500.0,
+                       home_vai=20.0, away_vai=0.0, tip_team="Sydney", home_win_prob=0.6, pred_home_margin=8.0,
+                       home_lineup=-12.5, away_lineup=3.0, lineup_source="sheet", lineup_notes=[])
+    upsert_live(db_conn, [first], team_ids, NOW - timedelta(days=1))
+    assert lock_started(db_conn, NOW) == 1
+    later = Prediction(fixture_id="f1", source=LIVE, model_version="v2", home_elo=1550.0, away_elo=1500.0,
+                       home_vai=20.0, away_vai=0.0, tip_team="Geelong", home_win_prob=0.4, pred_home_margin=-8.0,
+                       home_lineup=9.0, away_lineup=-9.0, lineup_source="expected",
+                       lineup_notes=[{"team": "Sydney", "player": "A B", "change": "out", "elo": -9.1}])
+    assert upsert_live(db_conn, [later], team_ids, NOW) == 0
+    assert rows(db_conn, "SELECT home_lineup, away_lineup, lineup_source, lineup_notes, model_version FROM predictions") \
+        == [(-12.5, 3.0, "sheet", [], "v")]
