@@ -28,8 +28,15 @@ export type Game = {
   away_elo: number;
   home_vai: number;
   away_vai: number;
+  // Lineup adjustment in Elo points (strength = elo + vai + lineup); null when the tip has none.
+  home_lineup: number | null;
+  away_lineup: number | null;
+  lineup_source: "sheet" | "expected" | "none" | null;
+  lineup_notes: LineupNote[];
   result: Result | null;
 };
+
+export type LineupNote = { team: string; player: string; change: "out" | "left" | "back" | "new" | "out_since" | "in"; elo: number | null; since?: string | null };
 
 export type RoundTips = { season: number; round_number: number; round_name: string; source: Source; games: Game[] };
 

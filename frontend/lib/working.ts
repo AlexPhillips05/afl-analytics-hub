@@ -6,25 +6,32 @@ export type Working = {
   // always adds up; the win chance from the rounded gap can differ from the stored one by a fraction of a point.
   homeElo: number;
   homeVai: number;
+  homeLineup: number | null; // whole Elo points; null when the tip has no lineup adjustment
   awayElo: number;
   awayVai: number;
-  homeStrength: number; // homeElo + homeVai
+  awayLineup: number | null;
+  homeStrength: number; // homeElo + homeVai + homeLineup
   awayStrength: number;
   gap: number; // homeStrength - awayStrength
   homeWinProb: number; // 1 / (1 + 10^(-gap / 400)) from the printed gap
 };
 
-/** Elo + venue adjustment for each side, the gap between them, and the win chance that gap implies. */
-export function working(game: Pick<Game, "home_elo" | "away_elo" | "home_vai" | "away_vai">): Working {
+type WorkingInput = Pick<Game, "home_elo" | "away_elo" | "home_vai" | "away_vai"> &
+  Partial<Pick<Game, "home_lineup" | "away_lineup">>;
+
+/** Elo + venue adjustment (+ lineup adjustment) for each side, the gap between them, and the win chance it implies. */
+export function working(game: WorkingInput): Working {
   const homeElo = Math.round(game.home_elo);
   const homeVai = Math.round(game.home_vai);
   const awayElo = Math.round(game.away_elo);
   const awayVai = Math.round(game.away_vai);
-  const homeStrength = homeElo + homeVai;
-  const awayStrength = awayElo + awayVai;
+  const homeLineup = game.home_lineup == null ? null : Math.round(game.home_lineup);
+  const awayLineup = game.away_lineup == null ? null : Math.round(game.away_lineup);
+  const homeStrength = homeElo + homeVai + (homeLineup ?? 0);
+  const awayStrength = awayElo + awayVai + (awayLineup ?? 0);
   const gap = homeStrength - awayStrength;
   return {
-    homeElo, homeVai, awayElo, awayVai, homeStrength, awayStrength, gap,
+    homeElo, homeVai, homeLineup, awayElo, awayVai, awayLineup, homeStrength, awayStrength, gap,
     homeWinProb: 1 / (1 + 10 ** (-gap / 400)),
   };
 }

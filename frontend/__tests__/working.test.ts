@@ -25,3 +25,8 @@ test("round marks", () => {
   expect(roundMark("Qualifying & Elimination Finals")).toBe("F1");
   expect(roundMark("Finals Week 3")).toBe("FW3");
 });
+
+test("a lineup adjustment joins each side's strength", () => {
+  const w = working({ home_elo: 1600, away_elo: 1600, home_vai: 50, away_vai: 0, home_lineup: -30.4, away_lineup: null });
+  expect([w.homeLineup, w.awayLineup, w.homeStrength, w.awayStrength, w.gap]).toEqual([-30, null, 1620, 1600, 20]);
+});
