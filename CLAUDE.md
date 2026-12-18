@@ -16,7 +16,7 @@ This file provides full project context for Claude Code. Read this before making
 5. Live and historical fantasy scores
 6. Potentially more features down the line
 
-### Current Status (updated 2026-12-15)
+### Current Status (updated 2026-12-18)
 - Project scaffold complete. `frontend/` is still the default create-next-app page; `backend/` serves predictions (FastAPI)
 - R exploration script written and tested (`data_pipeline/exploreFitzRoy.R`). It writes `sample_*.csv` files (gitignored)
 - Elo engine: design spec and 6-task implementation plan written (see `docs/superpowers/`)
@@ -36,10 +36,10 @@ This file provides full project context for Claude Code. Read this before making
 - Layer 2 evaluated (`data_pipeline/layer2/`, `python data_pipeline/train_layer2.py`): margin model and win-probability
   source chosen separately. Latest run (`versus-elo-expectation`, holdout look 2): **margin KEEP ELO BASELINE, probability
   KEEP ELO ENGINE**. New feature `form_vs_elo_diff` is the strongest beyond Elo, but XGBoost's MAE edge (−0.05, z −0.3)
-  is noise. Final model: Elo baseline margin + Elo engine probability, saved to `data_pipeline/data/layer2_model.joblib`
+  is noise. Final model: Elo baseline margin + Elo engine probability (each game's Elo gap shifted by the lineup adjustment when `lineup_model.joblib` is adopted, see Lineup-aware tipping), saved to `data_pipeline/data/layer2_model.joblib`
 - Predictions served (`predictions-api`): AFL fixture 2022–next season (`fetch_fixture.R` → `load_fixture.py`), live tips
   for unplayed games (`predict_round.py`, locked at first bounce) and an honest 2022–2026 backtest (`seed_backtest.py`:
-  70.3% tipping, 0.1805 bits, MAE 25.98). FastAPI in `backend/`: `/api/tips`, `/api/accuracy`, `/api/seasons`,
+  70.8% tipping, 0.1873 bits, MAE 25.80 with the lineup shift; plain Elo was 70.3% / 0.1805 / 25.98). FastAPI in `backend/`: `/api/tips`, `/api/accuracy`, `/api/seasons`,
   `/api/ratings`, `/health`
 - Frontend (`frontend-home`): home (this round's tips + season record), About, `/style-guide`. Visual world "The
   Guernsey" (club colour fields meeting at the win-probability seam; fluoro marker = the model's voice), chosen
@@ -188,6 +188,56 @@ This file provides full project context for Claude Code. Read this before making
     games gain `opponent`. Planned, not built: draft mode (mark players taken / your team)
   - Checks: backend 77 tests; Vitest 328; lint/typecheck clean; Playwright fantasy e2e (desktop + phone). Impeccable finish
     review: fix (7 material) -> fixes -> 2 regressions fixed -> ship
+- Lineup-aware tipping (`tips-experimental`, phase 1; spec `docs/superpowers/specs/2026-12-18-lineup-tipping-design.md`):
+  a player's value = shrunk, recency-weighted rating points (from `player_matches`); a lineup's strength vs the team's own
+  recent baseline gives a delta; `beta` Elo points per unit shifts each side's Elo before the margin model and probability
+  (`lineup_diff`; zero = plain Elo exactly). Next-round games with team sheets use the sheet; other unplayed games use an
+  expected lineup (chance-weighted `fantasy_round_projections`). Substitute counts at W_SUB 0.4 (2021–2025 only; **2026 had
+  no substitute: 23 full players**). Elo updates are unchanged (phase 2)
+  - Settings (`data/lineup_report.json`): metric rating_points, half-life 50, shrink 10, replacement quantile 0.2 (both
+    grid edges), baseline half-life 8; replacement 4.7. Live beta 5.495 Elo/unit (0.667 points/unit)
+  - CV (validate 2014–2019, 2021; 1,426 games) MAE 28.897 -> 28.327 (−0.570, SE 0.192, z −2.97; the best of a 72-point
+    grid, so optimistic), bits 0.1454 -> 0.1541 (+0.0087), tipping 67.7% -> 68.7%. Holdout 2022–2026 (look 1; 1,073 games):
+    MAE 25.965 -> 25.692, tipping 70.27% -> 70.83%, bits 0.1805 -> 0.1873. Verdict ADOPT. Tips flip on 8.3% of holdout games
+  - Absence effects (full-lineup value, points / Elo): Bontempelli −7.99 / −65.8, Gawn and Naitanui −6.61 / −54.5, Nick
+    Daicos −6.51 / −53.6 (list includes retired players)
+  - Expected-lineup bias (found on review): expected sides came out about 55 Elo low on average (lineup size 22.4 vs the 23
+    the 2026 baseline measured; chance dilution; horizon). Fix A+B: fill an expected lineup to the size the baseline measured,
+    and centre expected adjustments on each round's league mean (sheet sides and notes untouched). Live mean adjustment
+    −54.7 -> 0.0 per round; home win prob moved at most 0.018; 3 of 207 close tips flipped
+  - Stored per prediction: `home_lineup`/`away_lineup` (Elo points), `lineup_source` (sheet / expected / none),
+    `lineup_notes` (live and backtest; a club's changes vs its last game, JSON `{team, player, change, elo, since}`).
+    Tags: `out` (played the last game, not in this lineup, still on the club's list: elo −β(v−r)), `left` (played the last
+    game, not on the club's list this season: −β(v−r)), `back` (in this lineup, not the last game, has played for the club
+    before: +β(v−r)), `new` (never played for the club: +β(v−r)), `out_since` (not in the last game or this lineup, played
+    ≥ 3 of the club's last 8, still listed: no elo, `since` = his last game's round label, "2026 R25" across seasons).
+    Up to 3 elo notes per club (|elo| ≥ 1, largest first) then 2 `out_since`; `left`/list checks skipped when a club has
+    no list that season. Values are as of the game (no future information); live uses β, backtest `holdout_beta`; backtest
+    probabilities and margins unchanged by adding notes (re-seed checked: max abs diff 0). Counts after re-seed: all 1,073
+    backtest and 207 live rows carry notes. `/api/tips` carries them; the Working panel shows "Ins and outs" lines per
+    club; `/about` has a short section. `update_round.sh`, `update_lineups.sh` and `update_injuries.sh` re-run
+    `predict_round.py` (and `project_brownlow.py` in two); ladder and Brownlow projection read the stored tips
+  - Phase 2 (lineup-aware Elo updates: one shared β inside the engine's expected result; `train_elo_lineup.py`) tried
+    2026-12-19, **not adopted** (`data/elo_lineup_model.joblib` has `adopted=False`; nothing reads it; phase 1 stays
+    live). CV (1,426 games) MAE / tipping / bits: plain 28.897 / 67.74% / 0.1454, phase 1 28.327 / 68.65% / 0.1541,
+    phase 2 28.294 / 68.79% / 0.1552; phase 2 vs phase 1 MAE −0.033 (SE 0.120, z −0.27), bits +0.0010 -> CV gate FAIL
+    (per-fold β 5, 8, 8, 8, 8, 8, 6). Holdout 2022–2026 (1,073 games, β 5): plain 25.965 / 70.27% / 0.1805, phase 1
+    25.692 / 70.83% / 0.1873, phase 2 25.808 / 70.55% / 0.1836 -> FAIL (holdout prefers phase 1). Reading: once the
+    tip accounts for lineups, also crediting results for lineups adds nothing measurable. A live refit gave β 5 (unused);
+    had it been used, end-2026 ratings would move Port Adelaide +39, Collingwood +17, Footscray +14; Brisbane −24,
+    North Melbourne −19, Fremantle −15. Lineup holdout looks = 2: any further lineup holdout use is look 3 (or wait
+    for 2027). Alternatives noted for later, now less promising given this result: (a) β plus the constants most likely
+    to interact with lineups (`outcome_scale`, `k_early`, `tau`, `carryover`) re-tuned with lineups on (more
+    overfit chances, bigger rating change); (b) a full re-run of the two-stage `tune_elo.py` search with lineup-aware
+    updates (most compute, most holdout risk). Spec `docs/superpowers/specs/2026-12-19-lineup-elo-design.md`
+  - Follow-ups: recheck the ladder's strength-offset sigma (injuries are now
+    partly explained); finals excluded from the baseline (CV only). Re-running `train_lineup.py` re-scores a holdout that now includes
+    newer seasons: bump `HOLDOUT_LOOKS` and treat it as a new look (adoption was decided on look 1)
+  - Watch (2027): if the first team sheets name a substitute, sheet sides read about −20 Elo against the 23-player baseline in
+    mixed (sheet vs expected) games; check when sheets arrive
+  - Run order: `update_round.sh` tips right after `load_player_matches.py` (needs `player_matches`); `predict_round.py` skips lineups
+    (plain Elo, `lineup_source` null, no `+lineup` in `model_version`, warning on stderr) if `player_matches` is empty or older than
+    the latest match, or if computing them fails. A side with no adjustment has source none; a game is labelled by its adjusted sides
 ---
 
 ## Tech Stack
@@ -262,6 +312,8 @@ afl-analytics-hub/
 │   ├── run_elo_history.py      # Runs EloEngine over all results, prints sanity-check report
 │   ├── tune_elo.py             # Two-stage constant tuning (Stage A holdout gate, Stage B refit)
 │   ├── fetch_lineups.R         # R: next round's team sheets (AFL API) -> raw_afl_lineups (fully replaced)
+│   ├── train_elo_lineup.py     # Phase 2 lineup-aware Elo (shared β): CV + holdout -> data/elo_lineup_model.joblib, elo_lineup_report.json (not adopted)
+│   ├── train_lineup.py         # Lineup model: grid CV + single holdout + refit -> data/lineup_model.joblib, lineup_report.json
 │   ├── train_fantasy.py        # Fantasy model: CV + single holdout + final refit -> data/fantasy_*.joblib, fantasy_report.json
 │   ├── seed_fantasy_backtest.py # honest 2022–2026 fantasy backtest rows -> fantasy_estimates
 │   ├── project_fantasy.py      # live fantasy projections for the next round (locked at first bounce) -> fantasy_estimates
@@ -277,7 +329,7 @@ afl-analytics-hub/
 │   ├── calibrate_ladder.py     # ladder strength-offset fit: backtest 2010–2026 -> data/ladder_calibration.json
 │   ├── data/                   # Local outputs (gitignored): tuned_config.json, layer2_model.joblib, ladder_calibration.json,
 │   │                           # brownlow_model.joblib, brownlow_holdout_model.joblib, brownlow_report.json,
-│   │                           # brownlow_projection_report.json, fantasy_model.joblib, fantasy_holdout_model.joblib,
+│   │                           # brownlow_projection_report.json, lineup_model.joblib, lineup_report.json, elo_lineup_model.joblib, elo_lineup_report.json, fantasy_model.joblib, fantasy_holdout_model.joblib,
 │   │                           # fantasy_report.json, fantasy_projection_fit.joblib, fantasy_projection_live.joblib,
 │   │                           # fantasy_projection_report.json
 │   ├── pyproject.toml          # pytest config (pythonpath=".", testpaths="tests")
@@ -298,7 +350,7 @@ afl-analytics-hub/
 │   │   ├── tuning.py           # grids, scoring rules, coordinate search
 │   │   └── tuned.py            # TUNED_CONFIG (Tier-1 values) + provenance
 │   ├── db/                     # psycopg2 access: connection, reference sync, matches, team stats, Elo runs,
-│   │                           # ratings.py (rating scale, season ratings), player_matches.py, brownlow.py,
+│   │                           # ratings.py (rating scale, season ratings), player_matches.py, lineups.py, brownlow.py,
 │   │                           # brownlow_projections.py, fantasy.py, fantasy_lists.py, fantasy_projections.py
 │   ├── features/               # Layer 2 features (pure): rest.py, form.py, build.py (build_features)
 │   ├── layer2/                 # margin models: splits, calibration, estimators, evaluate, artifact
@@ -311,6 +363,8 @@ afl-analytics-hub/
 │   │                           # calibration, position_lists, expected, injuries, injury_effect
 │   ├── brownlow_projection/    # count projection: form.py, simulate.py, season.py, eligibility.py (INELIGIBLE),
 │   │                           # calibration.py (SETTINGS), debias.py, replay.py, run.py
+│   ├── lineups/                # lineup-aware tipping (pure except run.py, which reads the database): values, strength (sub weight), baseline, model (beta, folds, artifact), elo_link.py + elo_model.py (phase 2, not adopted),
+│   │                           # live (sheet/expected sides, centring), notes, run (live adjustments)
 │   ├── predictions/            # prediction rows from Elo + margin model (build.py); rating_scale.py (points per Elo)
 │   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), runner (run.py),
 │   │                           # strength-offset calibration (calibration.py, backtest.py, fitting.py)
@@ -393,11 +447,11 @@ npm run lint && npm run typecheck
 
 ### Running the data pipeline
 After a round: `./update_round.sh` runs the after-results steps below in order (fetch results, player stats and fixture;
-load; Elo history; tips + ladder; Brownlow steps; then "Project fantasy (pre-lineups)", fetch club lists, fetch AFL Fantasy players, load lists, "Project fantasy season" last) and stops at the first failure (`--dry-run` lists them). `./dev.sh` starts PostgreSQL,
+load; Elo history; fetch AFL API player stats and coaches votes; load player matches; tips + ladder; Brownlow steps; fetch club lists; load lists; injury list; "Project fantasy (pre-lineups)"; "Project fantasy season"; then tips again with expected lineups and the Brownlow projection again) and stops at the first failure (`--dry-run` lists them). `./dev.sh` starts PostgreSQL,
 the API and the website for local development; `./stop.sh` stops any API or website left running (ports 8000, 3000,
 3200).
-`./update_lineups.sh` (fetch lineups + project fantasy) runs after Thursday's extended squads and Friday's final teams.
-`./update_injuries.sh` (fetch + load the injury list, project fantasy season and next round) runs on Wednesday evenings
+`./update_lineups.sh` (fetch lineups, tip with the sheets, project fantasy) runs after Thursday's extended squads and Friday's final teams.
+`./update_injuries.sh` (fetch + load the injury list, project fantasy season, tip, project Brownlow, project fantasy next round) runs on Wednesday evenings
 (AFL.com.au usually updates the list Wednesday afternoon AWST).
 ```bash
 cd ~/PersonalProjects/afl-analytics-hub/database && npm run migrate:deploy   # apply schema migrations
@@ -426,6 +480,8 @@ python data_pipeline/replay_brownlow.py --fit-sigma # by hand: fit the strength-
 python data_pipeline/replay_brownlow.py        # by hand: 2022–2026 projection replay + report (~12 min)
 Rscript data_pipeline/fetch_lineups.R          # next round's team sheets -> raw_afl_lineups (Thu 4:20pm / Fri AWST)
 python data_pipeline/project_fantasy.py        # live fantasy projections for the next round (locked at first bounce)
+python data_pipeline/train_lineup.py           # by hand: lineup model CV + holdout + refit (minutes); a re-run re-scores the 2022+ holdout, so bump HOLDOUT_LOOKS and treat it as a new look; update_round/update_lineups/update_injuries re-run predict_round.py (and project_brownlow.py) so tips use lineups
+python data_pipeline/train_elo_lineup.py      # by hand: phase 2 lineup-aware Elo (shared β) CV + holdout; not adopted; re-running re-scores the holdout (a new lineup look)
 python data_pipeline/train_fantasy.py          # by hand, once a season: fantasy CV + holdout + final model (~45 min: ranges are fitted out-of-fold)
 python data_pipeline/seed_fantasy_backtest.py  # by hand: 2022–2026 fantasy backtest rows (~1 min)
 Rscript data_pipeline/fetch_squads.R           # AFL API club lists, latest season (--all: 2012 on)
@@ -476,7 +532,7 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `team_match_stats` | `load_team_stats.py` | Player stats summed per team per match (exactly 2 per match); cascades from `matches` |
 | `raw_afl_fixture` | `fetch_fixture.R` | Raw AFL API fixture rows (incl. placeholder finals); fully replaced each fetch; no FKs |
 | `fixtures` | `load_fixture.py` | Upserted, never deleted; AFL Tables names; `match_id` links played games (nulled when matches are rebuilt, re-linked by `load_fixture.py`) |
-| `predictions` | `predict_round.py`, `seed_backtest.py` | One per fixture per source (`live` / `backtest`); a live row locks at first bounce (or when its result arrives) and never changes |
+| `predictions` | `predict_round.py`, `seed_backtest.py` | One per fixture per source (`live` / `backtest`); a live row locks at first bounce (or when its result arrives) and never changes; also lineup adjustment per side (`home_lineup`/`away_lineup`, Elo points), `lineup_source` (sheet/expected/none) and `lineup_notes` (live only) |
 | `elo_current` | `predict_round.py` | Each team's Elo rating (TUNED_CONFIG) after the latest match |
 | `ladder_projections` | `predict_round.py`, `project_ladder.py` | One row per club for the latest fixtured season: expected wins/points/percentage, finals/top-4/first chances, finishing-place shares |
 | `rating_scale` | `predict_round.py` | One row: points of predicted margin per Elo point (margin model's `elo_diff` slope, or Elo's own scale) |
@@ -570,7 +626,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── fantasy-model                    ✅ merged (lineups, per-game AFL Fantasy projection)
 ├── fantasy-projections              ✅ merged (season projection, chance of playing, positions, draft-league rankings API)
 ├── fantasy-frontend                 ✅ merged (/fantasy scoresheet table, player panel, /about/fantasy, round API additions)
-├── fantasy-polish                   ← CURRENT: season positions from the yearly articles, position chip colours
+├── fantasy-polish                   ✅ merged (season positions from the yearly articles, position chip colours)
+├── tips-experimental                ← CURRENT: lineup-aware tipping
 └── ...
 ```
 
@@ -592,6 +649,7 @@ This is WIP and flexible to change, values are just suggestions and subject to c
 Two-layer architecture:
 
 **Layer 1 — Elo Engine** (`data_pipeline/elo/` package; `EloEngine` in `engine.py`)
+- `EloConfig.lineup_beta` and `MatchResult.lineup_diff` (both default 0, so the engine is unchanged) let the expected result include a lineup gap; phase 2 tested them and did not adopt (see Lineup-aware tipping)
 - Single Elo rating per team (split offensive/defensive later)
 - Starting rating: 1500
 - Season carryover: 72% of deviation from 1500 carries over; 28% reverts to mean — *(Tier-0 placeholder; see rationale below)*
@@ -628,7 +686,7 @@ Two-layer architecture:
 - **versus-elo-expectation** (adds `form_vs_elo_diff`): margin KEEP ELO BASELINE (XGBoost CV MAE −0.048, SE 0.164,
   z −0.30; holdout 25.92 vs 25.98); probability KEEP ELO ENGINE (holdout bits 0.1805). The feature improves Ridge and
   XGBoost CV MAE by only ~0.02. Next ideas: information beyond results (team selection; player data is currently
-  excluded), or improving Elo itself, which under-reacts early in the season
+  excluded; built since as lineup-aware tipping, see Current Status), or improving Elo itself, which under-reacts early in the season
 - Temporal cross-validation only (never shuffle — must train on past, predict future)
 
 ### Tuned values (Tier-1) — `elo/tuned.py`
@@ -775,7 +833,7 @@ since `TUNED_CONFIG` itself was refitted on 2022–2026.
 
 ### Exclusions (deliberate)
 - **No bookmaker odds** — model independence
-- **No individual player stats in tipping outcome model** — team aggregates are more robust and available earlier
+- **Individual player stats in the tipping model: lineup adjustment only** (decided 2026-12-18, `tips-experimental`; Elo and the margin model stay team-level, the lineup shifts each side's Elo) — team aggregates are otherwise more robust and available earlier
 - **No weather data** — tested by community, noisy with low marginal predictive lift
 
 ### Evaluation Metrics
