@@ -72,6 +72,7 @@ test("phones: the player name stays pinned when the table scrolls sideways, with
   await page.goto("/fantasy");
   const link = page.locator("tbody tr[data-player] th a").first();
   await expect(link).toBeVisible();
+  await link.scrollIntoViewIfNeeded(); // the draft switch above the board can push the first row below the fold
   const before = await link.boundingBox();
   // The whole 10–90% range scale fits beside the pinned name and average before any sideways scroll.
   const scale = await page.locator("[data-scale]:visible").boundingBox();

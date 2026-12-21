@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-16T04:36:51+00:00",
+  "generatedAt": "2026-12-19T00:00:00+00:00",
   "title": "Design System: Behind the Posts",
   "extensions": {
     "colorMeta": {
@@ -386,6 +386,7 @@
       "Don't use club colours as text colours or as decoration outside fields, swatches and the Working stack rule.",
       "Don't draw a game's win probability as a thin bar or a stat tile; the field width is the probability.",
       "Don't use fluoro for links, buttons, headings or highlights that the model did not produce.",
+      "Don't draw draft mode's own picks (Best tags, My team's best available) in fluoro: they are VORP arithmetic on the rankings in use, not the model's voice.",
       "Don't use icon fonts, emoji or text glyphs as icons.",
       "Don't use raw hex in components; use the tokens (club colours from `lib/teams.ts` are the one exception)."
     ]

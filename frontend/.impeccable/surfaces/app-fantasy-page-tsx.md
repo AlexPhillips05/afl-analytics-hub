@@ -14,8 +14,8 @@ Operate. Also governs `/about/fantasy` (Read, inherits this world and the /about
 The developer (plays AFL Fantasy draft) and model/stats readers first, then portfolio viewers and fans on phones; laptop
 and phone equally (draft prep on a laptop, checks on a phone). Job: rank every listed player for the season, see where
 the real drop-offs are, and see each player's uncertainty, under the reader's own draft-league settings; check this
-round's next-game projections; open any player for his stat breakdown and round-by-round path. Read-only (a draft-marking
-mode is a planned later feature). Backtest seasons labelled backtest. No betting framing. Must not feel sparse or hide
+round's next-game projections; open any player for his stat breakdown and round-by-round path. Read-only by default; draft
+mode (`draft=1`: mark picks Taken/Draft, My team, Best tags; built 2026-12-19, see DESIGN.md "Draft Mode") is opt-in. Backtest seasons labelled backtest. No betting framing. Must not feel sparse or hide
 the uncertainty. Users always see "Western Bulldogs" (code WBD, as elsewhere on the site) for the internal key "Footscray".
 Data: /api/fantasy/seasons, /api/fantasy/players, /api/fantasy/player, /api/fantasy/round.
 
