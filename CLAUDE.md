@@ -188,7 +188,7 @@ This file provides full project context for Claude Code. Read this before making
     games gain `opponent`. Draft mode since built (below)
   - Checks: backend 77 tests; Vitest 328; lint/typecheck clean; Playwright fantasy e2e (desktop + phone). Impeccable finish
     review: fix (7 material) -> fixes -> 2 regressions fixed -> ship
-- Fantasy draft mode (`feature/fantasy-draft-mode`; spec `docs/superpowers/specs/2026-12-19-fantasy-draft-mode-design.md`,
+- Fantasy draft mode (`fantasy-draft-mode`; spec `docs/superpowers/specs/2026-12-19-fantasy-draft-mode-design.md`,
   plan `docs/superpowers/plans/2026-12-19-fantasy-draft-mode.md`): live draft-day tool on `/fantasy` (Season view)
   - Runs in the browser: `?draft=1` makes the page fetch the whole board (all positions) and render the client
     `DraftBoard` (`components/draft/`); pure logic in `frontend/lib/draft/` (vorp, pool, team, state, storage, csv,
@@ -667,7 +667,7 @@ main        — always working; merge a feature branch in once its tests pass
 ├── fantasy-frontend                 ✅ merged (/fantasy scoresheet table, player panel, /about/fantasy, round API additions)
 ├── fantasy-polish                   ✅ merged (season positions from the yearly articles, position chip colours)
 ├── tips-experimental                ✅ merged (lineup-aware tipping)
-├── feature/fantasy-draft-mode       ← CURRENT: draft mode, your rankings CSV, export CSV
+├── fantasy-draft-mode               ← CURRENT: draft mode, your rankings CSV, export CSV
 └── ...
 ```
 
@@ -902,7 +902,7 @@ since `TUNED_CONFIG` itself was refitted on 2022–2026.
 - Note: umpire biases are significant (2026 was the first season umpires saw stats)
 
 ### AFL Fantasy / SuperCoach Projections
-- Spec 1 built (`fantasy-model`: lineups + per-game fantasy projection, backtest); spec 2 built (`fantasy-projections`: season projection, rankings API); spec 3 built (`fantasy-frontend`: `/fantasy` page, `/about/fantasy`); draft mode built (`feature/fantasy-draft-mode`: mark taken / your team, your rankings CSV, export); next: full mock draft (draft order, computer picks), model follow-ups (availability random effect, stats-based role, per-game range width)
+- Spec 1 built (`fantasy-model`: lineups + per-game fantasy projection, backtest); spec 2 built (`fantasy-projections`: season projection, rankings API); spec 3 built (`fantasy-frontend`: `/fantasy` page, `/about/fantasy`); draft mode built (`fantasy-draft-mode`: mark taken / your team, your rankings CSV, export); next: full mock draft (draft order, computer picks), model follow-ups (availability random effect, stats-based role, per-game range width)
 - Estimate per-player statistical output per game
 - Apply Fantasy/SuperCoach scoring formula to projected stats
 - Requires: player-level historical stats, opposition matchup data, team game plan model
