@@ -82,6 +82,13 @@ describe("FantasyBoardTable", () => {
     expect(within(rows[1]).queryByTitle(/team line-up/)).toBeNull();
   });
 
+  test("no total range text when p10 equals p90", () => {
+    render(<FantasyBoardTable board={board([row(0, { season_total_p10: 1500, season_total_p90: 1500, expected_season_total: 1500 })])}
+                              params={parseFantasyParams({})} />);
+    expect(document.querySelector('td[title*="outcome range"]')).toBeNull();
+    expect(document.querySelector("td .sr-only")).toBeNull();
+  });
+
   test("a finished season (no range left) draws the average's mark alone", () => {
     render(<FantasyBoardTable board={board([row(0, { expected_season_avg: 104.2, season_avg_p10: 104.2,
       season_avg_p90: 104.2 })])} params={parseFantasyParams({})} />);
@@ -201,6 +208,21 @@ describe("FantasySettings", () => {
   const props = (query: Record<string, string> = {}) => ({ params: parseFantasyParams(query) });
   const period = (query: Record<string, string> = {}) => ({
     params: parseFantasyParams(query), seasons, season: 2026, round: 2,
+  });
+
+  test("the Season view has an Export CSV link with the board's settings", () => {
+    render(<FantasySettings params={parseFantasyParams({ season: "2027", position: "MID" })} />);
+    expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute("href", "/fantasy/export?season=2027&position=MID");
+  });
+
+  test("a FLEX select (0-4) after FWD, and the league summary names FLEX only above 0", () => {
+    const { unmount } = render(<FantasySettings {...props()} />);
+    const flex = screen.getByRole("combobox", { name: "FLEX" });
+    expect(within(flex).getAllByRole("option").map((o) => o.textContent)).toEqual(["0", "1", "2", "3", "4"]);
+    expect(screen.getByText("10 teams, 2-3-1-2, INT 4")).toBeInTheDocument();
+    unmount();
+    render(<FantasySettings {...props({ flex: "1" })} />);
+    expect(screen.getByText("10 teams, 2-3-1-2 +1 FLEX, INT 4")).toBeInTheDocument();
   });
 
   test("view, position links keep the other settings", () => {
@@ -435,4 +457,70 @@ test("This round's round select lists rounds earliest first, still on the chosen
   expect(within(select).getAllByRole("option").map((o) => o.textContent))
     .toEqual(["Opening Round", "Round 1", "Round 23"]);
   expect(select).toHaveValue("23");
+});
+
+describe("draft rows", () => {
+  const draft = (taken: string[] = [], tags: [string, string[]][] = []) => ({
+    taken: new Set(taken), tags: new Map(tags),
+    actions: (r: FantasyPlayerRow) => <button type="button">Taken {r.name}</button>,
+  });
+
+  test("taken rows are struck through and unranked; ranks count available players", () => {
+    const list = players(5);
+    render(<FantasyBoardTable board={board(list)} rows={list} params={parseFantasyParams({})} draft={draft(["p1"])} />);
+    const rows = bodyRows();
+    expect(rows[1]).toHaveAttribute("data-status", "taken");
+    expect(within(rows[1]).queryByText("2")).toBeNull();
+    expect(within(rows[2]).getByText("2")).toBeInTheDocument();
+  });
+
+  test("tags and actions render in the player cell", () => {
+    const list = players(3);
+    render(<FantasyBoardTable board={board(list)} rows={list} params={parseFantasyParams({})}
+                              draft={draft([], [["p0", ["Best MID"]]])} />);
+    expect(within(bodyRows()[0]).getByText("Best MID")).toHaveAttribute("data-tag");
+    expect(within(bodyRows()[0]).getByRole("button", { name: "Taken Player 0" })).toBeInTheDocument();
+  });
+
+  test("rows replaces board.players", () => {
+    const list = players(5);
+    render(<FantasyBoardTable board={board(list)} rows={list.slice(0, 2)} params={parseFantasyParams({})} />);
+    expect(bodyRows()).toHaveLength(2);
+  });
+});
+
+test("Draft mode switches on with VORP sort and off keeping the sort", () => {
+  const { unmount } = render(<FantasySettings params={parseFantasyParams({})} />);
+  expect(screen.getByRole("link", { name: "Draft mode" })).toHaveAttribute("href", "/fantasy?sort=vorp&draft=1");
+  unmount();
+  render(<FantasySettings params={parseFantasyParams({ draft: "1", sort: "total" })} />);
+  expect(screen.getByRole("link", { name: "Draft mode" })).toHaveAttribute("href", "/fantasy?sort=total");
+});
+
+test("draft mode: Games and Next game heads are not sort links; Sort shows the effective sort", () => {
+  const list = players(3);
+  const { unmount } = render(<FantasyBoardTable board={board(list)} params={parseFantasyParams({ draft: "1", sort: "vorp" })} />);
+  expect(screen.queryByRole("link", { name: /Sort by expected games/ })).toBeNull();
+  expect(screen.queryByRole("link", { name: /Sort by chance of playing/ })).toBeNull();
+  expect(screen.getByRole("link", { name: /Sort by VORP/ })).toBeInTheDocument();
+  unmount();
+  render(<FantasySettings params={parseFantasyParams({ draft: "1", sort: "games" })} />);
+  expect(screen.getByRole("combobox", { name: "Sort" })).toHaveValue("vorp");
+});
+
+test("VORP basis is a league setting outside and inside draft mode", async () => {
+  const user = userEvent.setup();
+  const { unmount } = render(<FantasySettings params={parseFantasyParams({})} />);
+  await user.selectOptions(screen.getByRole("combobox", { name: "VORP basis" }), "game");
+  expect(push).toHaveBeenCalledWith("/fantasy?basis=game", { scroll: false });
+  unmount();
+  render(<FantasySettings params={parseFantasyParams({ draft: "1", basis: "game" })} />);
+  expect(screen.getByRole("combobox", { name: "VORP basis" })).toHaveValue("game");
+});
+
+test("the interchange select is labelled INT and the basis option reads Per game played", () => {
+  render(<FantasySettings params={parseFantasyParams({})} />);
+  expect(screen.getByRole("combobox", { name: "INT" })).toBeInTheDocument();
+  expect(screen.queryByRole("combobox", { name: "Bench" })).toBeNull();
+  expect(screen.getByRole("option", { name: "Per game played" })).toBeInTheDocument();
 });

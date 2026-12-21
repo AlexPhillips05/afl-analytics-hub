@@ -60,7 +60,10 @@ def test_players_sorts_filters_and_validation(fantasy_client):
     assert [x["rank"] for x in vorp["players"]] == [1, 2, 3] and "vorp" in vorp["players"][0]
     mids = fantasy_client.get("/api/fantasy/players?season=2027&round=-1&position=MID").json()
     assert [x["player_id"] for x in mids["players"]] == ["p1"]
-    for bad in ("league_size=7", "def=7", "ruc=0", "bench=9", "sort=price"):
+    assert vorp["settings"]["flex"] == 0
+    flex = fantasy_client.get("/api/fantasy/players?season=2027&round=-1&flex=2").json()
+    assert flex["settings"]["flex"] == 2
+    for bad in ("league_size=7", "def=7", "ruc=3", "mid=-1", "bench=9", "sort=price", "flex=5", "flex=-1"):
         assert fantasy_client.get(f"/api/fantasy/players?season=2027&{bad}").status_code == 422
     assert fantasy_client.get("/api/fantasy/players?season=2030").status_code == 404
 
@@ -262,3 +265,24 @@ def test_injuries_on_the_board_and_the_panel(fantasy_client, test_url):
     # Backtest 2026 after round 1: round 2 starts 2026-03-26, so the 20 March list is in force.
     back = fantasy_client.get("/api/fantasy/players?season=2026&round=1").json()["players"]
     assert back[0]["injury"]["injury"] == "Ankle"
+
+
+def test_vorp_basis_per_game(fantasy_client):
+    # Per game: PPR is the rest-of-season average (missed games ignored), so VORP = rest_avg here (all rostered).
+    url = "/api/fantasy/players?season=2027&round=-1&sort=vorp&basis=game"
+    body = fantasy_client.get(url).json()
+    p = {x["player_id"]: x for x in body["players"]}
+    assert p["p1"]["vorp"] == pytest.approx(110)
+    assert p["p2"]["vorp"] == pytest.approx(105)
+    assert p["p3"]["vorp"] == pytest.approx(95)
+    assert body["settings"]["basis"] == "game"
+    assert fantasy_client.get("/api/fantasy/players?season=2027").json()["settings"]["basis"] == "round"
+    assert fantasy_client.get("/api/fantasy/players?season=2027&basis=week").status_code == 422
+
+
+def test_positions_can_be_zero_with_flex(fantasy_client):
+    # A flex-only league: no positional starters, one FLEX each. Everyone fills FLEX or bench; still valid.
+    url = "/api/fantasy/players?season=2027&round=-1&def=0&mid=0&ruc=0&fwd=0&flex=1&sort=vorp"
+    body = fantasy_client.get(url).json()
+    assert body["settings"]["def"] == 0 and body["settings"]["flex"] == 1
+    assert len(body["players"]) == 3

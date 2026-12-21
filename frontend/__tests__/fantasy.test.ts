@@ -5,7 +5,7 @@ import {
   FANTASY_DEFAULTS, STAT_ROWS, boardScale, chanceStep, fantasyHref, formatChance, formatVorp, parseFantasyParams,
   positionTags, rangeGeometry, sortRows, sortValue, statusLabel, tierBreaks, tierCuts, shortName,
   workingRows, boardQuery,
-  roundLabel,
+  roundLabel, boardGroups, fantasyExportHref, mergeTaken,
 } from "@/lib/fantasy";
 
 const row = (over: Partial<FantasyPlayerRow> = {}): FantasyPlayerRow => ({
@@ -35,7 +35,7 @@ describe("parseFantasyParams", () => {
   });
   test("invalid and out-of-range fall back", () => {
     const s = parseFantasyParams({
-      league_size: "11", def: "7", mid: "0", ruc: "x", fwd: "2.5", bench: "9", sort: "bogus", position: "GK",
+      league_size: "11", def: "7", mid: "9", ruc: "x", fwd: "2.5", bench: "9", sort: "bogus", position: "GK",
       view: "x", season: "abc", round: "-2",
     });
     expect(s).toMatchObject({
@@ -253,6 +253,14 @@ describe("boardQuery", () => {
       sort: "avg", league_size: 10, def: 2, mid: 3, ruc: 1, fwd: 2, bench: 4,
     });
   });
+  test("flex is sent only when above 0, and parsed, limited and written to the URL", () => {
+    expect(boardQuery(parseFantasyParams({ flex: "2" }))).toMatchObject({ flex: 2 });
+    expect(parseFantasyParams({ flex: "5" }).flex).toBe(0);
+    expect(parseFantasyParams({ flex: "x" }).flex).toBe(0);
+    expect(parseFantasyParams({ flex: "4" }).flex).toBe(4);
+    expect(fantasyHref(parseFantasyParams({ flex: "1" }))).toBe("/fantasy?flex=1");
+    expect(fantasyHref(parseFantasyParams({}))).toBe("/fantasy");
+  });
   test("a retired AF sort asks for the default order; ALL sends no position", () => {
     const q = boardQuery(parseFantasyParams({ sort: "af", position: "all" }));
     expect(q.sort).toBe("avg");
@@ -288,4 +296,50 @@ describe("shortName", () => {
     expect(shortName("Wanganeen-Milerafield")).toBe("Wanganeen-Milerafield");
     expect(shortName("Jordan Dawson", 20)).toBe("Jordan Dawson");
   });
+});
+
+describe("draft param and export href", () => {
+  test("draft=1 parses and survives fantasyHref", () => {
+    const p = parseFantasyParams({ draft: "1", sort: "vorp" });
+    expect(p.draft).toBe(true);
+    expect(fantasyHref(p)).toBe("/fantasy?sort=vorp&draft=1");
+    expect(parseFantasyParams({}).draft).toBe(false);
+  });
+  test("the export href keeps the board settings but not the open player or Show all", () => {
+    const p = parseFantasyParams({ season: "2027", position: "MID", player: "x", all: "1", q: "dai" });
+    expect(fantasyExportHref(p)).toBe("/fantasy/export?season=2027&position=MID&q=dai");
+  });
+});
+
+describe("mergeTaken", () => {
+  const r = (id: string, avg: number) => row({ player_id: id, expected_season_avg: avg });
+  test("taken rows go into the tier their value falls in, after equal available rows; starts recount", () => {
+    const groups = [
+      { label: "Tier 1", rows: [r("a", 110), r("b", 100)], start: 0 },
+      { label: "Tier 2", rows: [r("c", 90), r("d", 80)], start: 2 },
+    ];
+    const merged = mergeTaken(groups, [r("t1", 100), r("t2", 85), r("t3", 200), r("t4", 10)], "avg");
+    expect(merged.map((g) => g.rows.map((x) => x.player_id))).toEqual([["t3", "a", "b", "t1"], ["c", "t2", "d", "t4"]]);
+    expect(merged.map((g) => g.start)).toEqual([0, 4]);
+  });
+  test("boardGroups is the board's tiering (unchanged behaviour)", () => {
+    expect(boardGroups([], "avg")).toEqual([]);
+  });
+});
+
+describe("VORP basis param", () => {
+  test("basis=game parses, survives fantasyHref and goes to the API query", () => {
+    const p = parseFantasyParams({ basis: "game" });
+    expect(p.basis).toBe("game");
+    expect(fantasyHref(p)).toBe("/fantasy?basis=game");
+    expect(boardQuery(p).basis).toBe("game");
+    expect(parseFantasyParams({ basis: "week" }).basis).toBe("round");
+    expect(fantasyHref(parseFantasyParams({}))).toBe("/fantasy");
+  });
+});
+
+test("positional starters can be 0 (e.g. a FLEX-only league)", () => {
+  const p = parseFantasyParams({ def: "0", mid: "0", ruc: "0", fwd: "0", flex: "2" });
+  expect([p.def, p.mid, p.ruc, p.fwd, p.flex]).toEqual([0, 0, 0, 0, 2]);
+  expect(boardQuery(p)).toMatchObject({ def: 0, mid: 0, ruc: 0, fwd: 0, flex: 2 });
 });

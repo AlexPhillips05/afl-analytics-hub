@@ -174,15 +174,24 @@ export default function AboutFantasyPage() {
           <Term term="VORP">
             Value over replacement: how many points per round a player scores above the best player who would be
             left for you at his position when your team is full. It lets you compare a ruck with a midfielder. It
-            counts each position&apos;s starting spots for your league, and the bench, which is positionless: it
-            takes the best players left across the league, at any position. So it changes when you change the
-            settings.
+            counts each position&apos;s starting spots for your league, any FLEX spots, and the interchange bench
+            (INT), which is positionless: it takes the best players left across the league, at any position. So it
+            changes when you change the settings.
+          </Term>
+          <Term term="VORP basis">
+            Per round (the default) measures a player by his expected points per remaining round, so the games he is
+            expected to miss through injury, rest or selection count as zero: 100 a game over 18 of 20 rounds is 90
+            a round. Per game played measures him only by his average when he plays, as if your interchange covers
+            every game he misses. Use per game played if your league has a deep bench and you swap players in each
+            week; otherwise per round is the honest number. Your own rankings in draft mode use the same choice.
           </Term>
           <Term term="League settings">
-            Number of teams (6 to 20), starting spots for defenders, midfielders, rucks and forwards, and bench
-            spots. The defaults are 10 teams, 2 DEF, 3 MID, 1 RUC, 2 FWD and 4 on the bench. A player who fits more
-            than one position is rostered at his scarcest open position, while his VORP is measured at whichever
-            eligible position gives him the most value.
+            Number of teams (6 to 20), starting spots for defenders, midfielders, rucks and forwards (any of them can
+            be 0), FLEX spots (0 to 4: a starting spot any player can fill, whatever his positions) and interchange
+            (INT) spots. The defaults are 10 teams, 2 DEF, 3 MID, 1 RUC, 2 FWD, no FLEX and 4 on the interchange. A
+            player fills a spot at one of his own positions first, then a FLEX spot, then the interchange. A player
+            who fits more than one position is rostered at his scarcest open position, while his VORP is measured at
+            whichever eligible position gives him the most value.
           </Term>
         </dl>
       </Section>

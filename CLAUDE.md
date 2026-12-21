@@ -16,7 +16,7 @@ This file provides full project context for Claude Code. Read this before making
 5. Live and historical fantasy scores
 6. Potentially more features down the line
 
-### Current Status (updated 2026-12-18)
+### Current Status (updated 2026-12-19)
 - Project scaffold complete. `frontend/` is still the default create-next-app page; `backend/` serves predictions (FastAPI)
 - R exploration script written and tested (`data_pipeline/exploreFitzRoy.R`). It writes `sample_*.csv` files (gitignored)
 - Elo engine: design spec and 6-task implementation plan written (see `docs/superpowers/`)
@@ -185,9 +185,46 @@ This file provides full project context for Claude Code. Read this before making
   - Page: "Inj" tags, a panel injury line, and "Inj" in the round strip.
   - Per-game range widening stays a separate job
   - API additions: `/api/fantasy/round` gains fixtures + team; `next_game` gains `start_time`/`opponent`/`expected_tog`;
-    games gain `opponent`. Planned, not built: draft mode (mark players taken / your team)
+    games gain `opponent`. Draft mode since built (below)
   - Checks: backend 77 tests; Vitest 328; lint/typecheck clean; Playwright fantasy e2e (desktop + phone). Impeccable finish
     review: fix (7 material) -> fixes -> 2 regressions fixed -> ship
+- Fantasy draft mode (`fantasy-draft-mode`; spec `docs/superpowers/specs/2026-12-19-fantasy-draft-mode-design.md`,
+  plan `docs/superpowers/plans/2026-12-19-fantasy-draft-mode.md`): live draft-day tool on `/fantasy` (Season view)
+  - Runs in the browser: `?draft=1` makes the page fetch the whole board (all positions) and render the client
+    `DraftBoard` (`components/draft/`); pure logic in `frontend/lib/draft/` (vorp, pool, team, state, storage, csv,
+    csv-import, csv-export). State per season in localStorage `btp-fantasy-draft-<season>` (ordered pick log with names,
+    settings, your rankings; versioned): no accounts, no backend writes. With `draft` absent the page is unchanged
+  - Rows: Taken / Draft buttons; taken hidden (Show taken (n): struck through in place, unranked); Undo, Clear draft.
+    VORP and tiers recompute on the remaining pool (taken and drafted players use league slots first, in pick order);
+    VORP basis (a league setting in and out of draft mode, `basis=game` in the URL and the API's `/api/fantasy/players`
+    `basis` param): Per round (avg x games / rounds left, default) | Per game played (avg; explained on `/about/fantasy`). Sorts Avg / Total / VORP only
+  - My team: position chips per slot, bench under an INT rule (own chips); slots placed automatically (maximum starter fill), pin to any slot his positions allow (swap with a
+    pinned occupant), Remove (un-draft any pick), needs, best available per open slot ("Best DEF" ink chip, never fluoro: it's VORP arithmetic,
+    not a model call), Over, drafted players no longer on the board listed by name. Sticky column from 1440px,
+    a strip above the board below that; phones fold the draft bar into "Draft settings"
+  - Your rankings (draft mode only): chooser on first entry (Model / Yours / Import a CSV). CSV `player` + `avg`
+    (aliases `name`, `average`), optional `team`/`club` (fan names and codes) and `games` (games left; else the model's);
+    names normalised, same-name split by team, "did you mean" suggestions, bad rows skipped and listed. Missing players:
+    Fill from model | Leave out (left-out picks still use slots). Imported `avg` = average for the rest of the season
+    (Export's `avg` is the season projection; the same pre-season, when import is used; decided 2026-12-19)
+  - FLEX (flex/utility, developer request 2026-12-19): league setting `flex` (0–4, default 0; `flex` in the URL and the API),
+    a starter slot any player with a position can fill; no player has FLEX as a position. Fill order: a slot at his own
+    position, else an open FLEX, else bench, else over. Replacement and VORP stay per real position (FLEX only changes
+    how many are rostered). Chip `--pos-flex` #d4d4d4 (slot chip only); "Best FLEX" = highest VORP at his best position
+  - Export CSV: always; exactly the board shown (`rank, player, team, positions, avg, games, total, vorp, tier`, plus
+    `status` in draft mode). Outside draft mode a route handler `app/fantasy/export/route.ts` (`/fantasy/export?...`)
+  - **VORP exists twice** (`backend/app/fantasy.py::vorp` and `frontend/lib/draft/vorp.ts`), kept identical by
+    `backend/tests/fixtures/vorp_cases.json` (run by pytest and Vitest). After changing the Python, port the change and
+    regenerate: `cd backend && PYTHONPATH=. python tests/fixtures/make_vorp_cases.py`
+  - League settings call the bench INT (interchange). About pages get `word-spacing: 0.08em` (Archivo's space is
+    narrow); JSX drops the space after `</strong>` when the following text holds an entity (`&apos;`), so write
+    `</strong>{" "}word` (`e2e/about-text.spec.ts` checks every About page)
+  - Checks: backend 101 tests; Vitest 472; lint/typecheck clean; Playwright `fantasy-draft` + `fantasy` (desktop + phone).
+    Impeccable design pass + finish review (fix, 3 material) -> fixed; `DESIGN.md` gained a Draft Mode section
+  - Row buttons 24px, under the club chip (developer's call). A sample import file: `sample-rankings-2027.csv` (repo root,
+    gitignored). Open (developer to decide): 1024–1279px board scrolls the Next game column; whether
+    the Draft mode switch reads as "on"; row header accessible name includes the button text; no cross-tab sync (last
+    write wins); the open player panel shows the server's VORP, not the draft pool's. Next: full mock draft
 - Lineup-aware tipping (`tips-experimental`, phase 1; spec `docs/superpowers/specs/2026-12-18-lineup-tipping-design.md`):
   a player's value = shrunk, recency-weighted rating points (from `player_matches`); a lineup's strength vs the team's own
   recent baseline gives a delta; `beta` Elo points per unit shifts each side's Elo before the margin model and probability
@@ -276,7 +313,7 @@ afl-analytics-hub/
 │   ├── pyproject.toml          # pytest config
 │   ├── app/                    # main.py (routes), db.py, queries.py (SQL), schemas.py (Pydantic), metrics.py,
 │   │                           # ratings.py (rating history slots), brownlow.py (count sheet shaping), fantasy.py (rankings, VORP)
-│   └── tests/                  # API tests (FastAPI TestClient on the test database)
+│   └── tests/                  # API tests (FastAPI TestClient on the test database); fixtures/vorp_cases.json (VORP parity, shared with Vitest)
 │
 ├── database/                   # Prisma: schema owner (Node package)
 │   ├── package.json            # prisma 7.10.1; scripts migrate:dev / migrate:deploy / migrate:deploy:test / studio
@@ -376,10 +413,12 @@ afl-analytics-hub/
 └── frontend/                   # Next.js application (no club logos: codes on club colours)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
     ├── app/                    # page.tsx (home), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
-    │                           # fantasy/ (scoresheet table + loading), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
+    │                           # fantasy/ (scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch,
-    │                           # fantasy-{board,settings,round-games,round-strip,player-panel,panel-shell,working,history-chart,range-bar} ...
-    ├── lib/                    # api.ts (typed client), fantasy.ts, teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts
+    │                           # fantasy-{board,settings,round-games,round-strip,player-panel,panel-shell,working,history-chart,range-bar} ...,
+    │                           # draft/ (draft-board, draft-bar, draft-my-team, draft-import, draft-source-chooser, use-draft)
+    ├── lib/                    # api.ts (typed client), fantasy.ts, teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts,
+    │                           # draft/ (vorp port, pool, team, state, storage, csv, csv-import, csv-export: pure)
     ├── __tests__/              # Vitest + React Testing Library
     ├── e2e/                    # Playwright smoke tests (need the API running)
     ├── public/                 # Static SVG assets (file, globe, next, vercel, window)
@@ -627,7 +666,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── fantasy-projections              ✅ merged (season projection, chance of playing, positions, draft-league rankings API)
 ├── fantasy-frontend                 ✅ merged (/fantasy scoresheet table, player panel, /about/fantasy, round API additions)
 ├── fantasy-polish                   ✅ merged (season positions from the yearly articles, position chip colours)
-├── tips-experimental                ← CURRENT: lineup-aware tipping
+├── tips-experimental                ✅ merged (lineup-aware tipping)
+├── fantasy-draft-mode               ← CURRENT: draft mode, your rankings CSV, export CSV
 └── ...
 ```
 
@@ -862,7 +902,7 @@ since `TUNED_CONFIG` itself was refitted on 2022–2026.
 - Note: umpire biases are significant (2026 was the first season umpires saw stats)
 
 ### AFL Fantasy / SuperCoach Projections
-- Spec 1 built (`fantasy-model`: lineups + per-game fantasy projection, backtest); spec 2 built (`fantasy-projections`: season projection, rankings API); spec 3 built (`fantasy-frontend`: `/fantasy` page, `/about/fantasy`); next: draft mode (mark taken / your team), model follow-ups (availability random effect, stats-based role, per-game range width)
+- Spec 1 built (`fantasy-model`: lineups + per-game fantasy projection, backtest); spec 2 built (`fantasy-projections`: season projection, rankings API); spec 3 built (`fantasy-frontend`: `/fantasy` page, `/about/fantasy`); draft mode built (`fantasy-draft-mode`: mark taken / your team, your rankings CSV, export); next: full mock draft (draft order, computer picks), model follow-ups (availability random effect, stats-based role, per-game range width)
 - Estimate per-player statistical output per game
 - Apply Fantasy/SuperCoach scoring formula to projected stats
 - Requires: player-level historical stats, opposition matchup data, team game plan model

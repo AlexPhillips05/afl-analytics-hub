@@ -36,7 +36,7 @@ export default function AboutPage() {
           </Link>{" "}
           page shows every club&apos;s rating after each game, as points against an average club: <strong>+13</strong>{" "}
           means the model expects that club to beat an average side by about 13 points at a neutral ground, and{" "}
-          <strong>−13</strong> to lose by about as much. It&apos;s the same conversion the tips use for predicted
+          <strong>−13</strong>{" "}to lose by about as much. It&apos;s the same conversion the tips use for predicted
           margins. Each new season starts with every rating pulled part of the way back towards 0 (see below), so
           before a season starts the ladder&apos;s ratings are smaller than where the clubs finished last season.
         </p>
@@ -75,7 +75,7 @@ export default function AboutPage() {
           Open <strong>Working</strong>{" "}on any game to see this. Each side&apos;s strength is its Elo rating plus its
           venue adjustment at that ground. The gap between the two strengths sets the win chance, and the margin
           comes from the same gap. When a club&apos;s lineup is stronger or weaker than the sides its rating was earned
-          with, a <strong>Lineup</strong> line adds or takes away Elo points. Under it, an &ldquo;Ins and outs&rdquo;
+          with, a <strong>Lineup</strong>{" "}line adds or takes away Elo points. Under it, an &ldquo;Ins and outs&rdquo;
           list names the biggest changes since the club&apos;s last game: who is out, who has left the club, who is
           back, who is new to the club, and regulars who have been out for a while, with the round they last played;
           the named changes don&apos;t add up to the Lineup line, which compares against a baseline (see Who&apos;s playing below). Here it is for Sydney v Geelong

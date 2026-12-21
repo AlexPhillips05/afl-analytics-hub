@@ -14,7 +14,7 @@ from app import queries
 from app.brownlow import PlayerGame, sheet_cells
 from app.db import get_conn
 from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
-                         STARTER_LIMITS, points_per_round, vorp)
+                         STARTER_LIMITS, BASES, points_per_game, points_per_round, vorp)
 from app.queries import FANTASY_ESTIMATE_STATS
 from app.metrics import match_bits, summarise, tip_correct
 from app.ratings import RatingRow, build_history
@@ -315,10 +315,13 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
                     mid: int = Query(DEFAULT_STARTERS["MID"], ge=STARTER_LIMITS["MID"][0], le=STARTER_LIMITS["MID"][1]),
                     ruc: int = Query(DEFAULT_STARTERS["RUC"], ge=STARTER_LIMITS["RUC"][0], le=STARTER_LIMITS["RUC"][1]),
                     fwd: int = Query(DEFAULT_STARTERS["FWD"], ge=STARTER_LIMITS["FWD"][0], le=STARTER_LIMITS["FWD"][1]),
+                    flex: int = Query(DEFAULT_STARTERS["FLEX"], ge=STARTER_LIMITS["FLEX"][0], le=STARTER_LIMITS["FLEX"][1]),
                     bench: int = Query(DEFAULT_BENCH, ge=BENCH_LIMITS[0], le=BENCH_LIMITS[1]),
-                    position: str | None = None, conn=Depends(get_conn)):
+                    position: str | None = None, basis: str = "round", conn=Depends(get_conn)):
     if league_size not in LEAGUE_SIZES:
         raise HTTPException(status_code=422, detail=f"league_size must be one of {list(LEAGUE_SIZES)}")
+    if basis not in BASES:
+        raise HTTPException(status_code=422, detail=f"basis must be one of {list(BASES)}")
     if sort not in FANTASY_SORTS:
         raise HTTPException(status_code=422, detail=f"sort must be one of {list(FANTASY_SORTS)}")
     if position is not None:
@@ -331,7 +334,7 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
         raise HTTPException(status_code=404, detail=f"No {season} projection after round {round_}")
     rows = queries.fantasy_board(conn, season, source, round_)
     injuries = queries.fantasy_injuries(conn, season, source == "live", round_)
-    starters = {"DEF": def_, "MID": mid, "RUC": ruc, "FWD": fwd}
+    starters = {"DEF": def_, "MID": mid, "RUC": ruc, "FWD": fwd, "FLEX": flex}
     players = []
     for r in rows:
         (pid, name, team, positions, fallback, games, avg, exp_games, rest_avg, season_avg, total, ap10, ap90,
@@ -343,7 +346,8 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
                         "season_avg_p10": ap10, "season_avg_p90": ap90, "season_total_p10": tp10,
                         "season_total_p90": tp90, "chance_next": chance, "af_proj_avg": af_avg,
                         "af_status": af_status, "injury": _injury(injuries.get(pid)),
-                        "ppr": points_per_round(rest_avg, exp_games, remaining, season_avg)})
+                        "ppr": points_per_round(rest_avg, exp_games, remaining, season_avg) if basis == "round"
+                        else points_per_game(rest_avg, remaining, season_avg)})
     values = vorp([(p["player_id"], p["ppr"], p["positions"]) for p in players], league_size, starters, bench)
     for p in players:
         p["vorp"], p["vorp_position"] = values[p["player_id"]]
@@ -357,7 +361,7 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
     remaining = rows[0][16] if rows else 0
     return {"season": season, "round": round_, "source": source, "remaining_rounds": remaining,
             "settings": {"league_size": league_size, "def": def_, "mid": mid, "ruc": ruc, "fwd": fwd,
-                         "bench": bench, "sort": sort}, "players": players}
+                         "flex": flex, "bench": bench, "sort": sort, "basis": basis}, "players": players}
 
 
 def _injury(row) -> dict | None:

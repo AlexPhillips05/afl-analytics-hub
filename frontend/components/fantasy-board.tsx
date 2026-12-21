@@ -12,8 +12,8 @@ import { FantasyPeriod } from "@/components/fantasy-settings";
 import type { FantasyBoard, FantasyPlayerRow, FantasySeason, Source } from "@/lib/api";
 import { isPale, readableTextOn } from "@/lib/color";
 import {
-  boardScale, fantasyHref, formatChance, formatVorp, PHONE_NAME_BUDGET, positionTags, roundLabel,
-  matchesSearch, shortName, sortRows, sortValue, tierCuts, TIERED_SORTS, type FantasyParams, type FantasySort, type Scale,
+  boardGroups, boardScale, fantasyHref, formatChance, formatVorp, PHONE_NAME_BUDGET, positionTags, roundLabel,
+  matchesSearch, mergeTaken, SORT_NAMES, shortName, sortRows, TIERED_SORTS, type FantasyParams, type FantasySort, type Scale,
 } from "@/lib/fantasy";
 import { team as clubFor } from "@/lib/teams";
 
@@ -31,11 +31,6 @@ export function fallbackMode(players: FantasyPlayerRow[]): "none" | "rows" | "se
   const ours = players.filter((p) => p.position_fallback).length;
   return ours === 0 ? "none" : ours === players.length ? "season" : "rows";
 }
-
-const SORT_NAMES: Record<FantasySort, string> = {
-  avg: "season average", total: "season total", vorp: "VORP", games: "expected games",
-  next: "chance of playing the next game",
-};
 
 /** How to use the Season board, under the title. */
 export const RANKINGS_HOW_TO = "Every listed player ranked by his projected season average. Sort by any column, filter "
@@ -138,24 +133,70 @@ const num = `${ruled} px-2 py-1 text-right text-sm whitespace-nowrap`;
 const headBase = "pb-2 align-bottom text-xs font-semibold tracking-wide uppercase whitespace-nowrap";
 // Phones: the whole range box and its scale fit beside the pinned name and average before any sideways scroll.
 const RANGE_WIDTH = "w-[6.875rem] min-w-[6.875rem] sm:w-36 sm:min-w-36 lg:w-80 lg:min-w-80";
+// Draft mode: narrower from 1024px (the row's buttons take the width), wider again beside My team from 1440px.
+const DRAFT_RANGE_WIDTH = "w-[6.875rem] min-w-[6.875rem] sm:w-36 sm:min-w-36 lg:w-44 lg:min-w-44 "
+  + "min-[90rem]:w-48 min-[90rem]:min-w-48";
 const RANGE_PAD = "px-2 sm:px-3";
 // On phones the scrolled columns start past the screen's right edge, so the first screen ends cleanly on the range.
 const PHONE_POS_PAD = "pr-2 pl-8 sm:pl-2";
 
-function PlayerCell({ row, rank, params, open }: {
-  row: FantasyPlayerRow; rank: number; params: FantasyParams; open: boolean;
+/** Draft mode's marks on the board (components/draft/draft-board.tsx). */
+export type BoardDraft = {
+  /** Rows shown struck through and unranked (the board's rows include them only when Show taken is on). */
+  taken: ReadonlySet<string>;
+  /** "Best DEF" and the like, per player. */
+  tags: ReadonlyMap<string, string[]>;
+  /** The Taken / Draft buttons, at the start of the pinned cell. */
+  actions: (row: FantasyPlayerRow) => ReactNode;
+};
+
+/** What a "Best DEF"-style tag means (its title and screen-reader text): the draft's own arithmetic, not the model. */
+export const BEST_TAG_TITLE = "Best available for an open slot in My team: highest VORP for that slot (FLEX: any position), from the "
+  + "rankings in use";
+
+/** A draft row's "Best DEF" tags: ink outlines, never fluoro (the pick is the draft's arithmetic, not a model call). */
+function BestTags({ tags }: { tags: string[] }) {
+  if (tags.length === 0) return null;
+  return (
+    // Below 1024px: under the name at the line's right, stacked; from 1024px: after the name, side by side.
+    <span className="col-[3/5] row-start-2 flex flex-col items-end gap-0.5 justify-self-end lg:flex-row lg:items-center
+      lg:gap-1">
+      {tags.map((t) => (
+        <span key={t} data-tag="" title={BEST_TAG_TITLE}
+              className="cond px-1 text-xs leading-4 tracking-wider whitespace-nowrap ring-[1.5px] ring-ink ring-inset">
+          {t}<span className="sr-only"> available for an open slot</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function PlayerCell({ row, rank, taken, tags, actions, params, open }: {
+  row: FantasyPlayerRow; rank: number | null; taken: boolean; tags: string[]; actions?: ReactNode;
+  params: FantasyParams; open: boolean;
 }) {
   const club = clubFor(row.team);
   const short = shortName(row.name);
+  const draft = actions !== undefined;
+  // Draft rows below 1024px are two lines: rank, chip, name and toggle, then the row's compact buttons with any
+  // Best tags at the right; on phones the pinned cell stays narrow enough that the average and the whole range are on
+  // the first screen. From 1024px everything sits on one line, buttons first, the name never wrapping.
+  const layout = draft
+    ? "grid w-[12.5rem] grid-cols-[1.5rem_2.25rem_minmax(0,1fr)_1.5rem] items-center gap-x-1.5 gap-y-1 "
+      + "sm:w-[15rem] sm:gap-x-2 lg:flex lg:w-auto lg:min-w-[15rem] lg:gap-2"
+    : "flex w-[11rem] items-center gap-1.5 sm:w-[13rem] sm:gap-2 lg:w-auto lg:min-w-[15rem]";
   return (
     <th scope="row"
         className={`${ruled} sticky left-0 z-[2] h-[2.125rem] bg-ground py-1 pr-2 pl-0 text-left font-normal
           sm:pr-3`}>
-      <span className="flex w-[11rem] items-center gap-1.5 sm:w-[13rem] sm:gap-2 lg:w-auto lg:min-w-[15rem]">
-        <span className="cond w-6 shrink-0 text-right text-lg leading-none text-muted sm:w-7">{rank}</span>
+      <span className={layout}>
+        {/* The buttons start under the club chip (the rank column stays clear), sized to the name line. */}
+        {draft ? <span className="col-[2/4] row-start-2 flex lg:contents">{actions}</span> : null}
+        <span className="cond w-6 shrink-0 text-right text-lg leading-none text-muted sm:w-7">{rank ?? ""}</span>
         <span
           aria-hidden="true"
-          className="cond inline-flex h-5 w-9 shrink-0 items-center justify-center text-xs leading-none"
+          className={`cond inline-flex h-5 w-9 shrink-0 items-center justify-center text-xs leading-none ${
+            taken ? "opacity-60" : ""}`}
           style={{
             background: club.colour,
             color: readableTextOn(club.colour),
@@ -166,7 +207,9 @@ function PlayerCell({ row, rank, params, open }: {
         </span>
         {/* One line: a long name shows as initial + surname ("J. Dawson"), never an ellipsis (whole in its title and to assistive tech). */}
         <span className="flex min-w-0 grow items-baseline gap-x-1.5">
-          <span title={row.name} className="min-w-0 text-sm leading-[1.125rem] font-semibold break-words">
+          <span title={row.name} className={`min-w-0 text-sm leading-[1.125rem] font-semibold break-words ${
+            draft ? "lg:whitespace-nowrap" : ""} ${
+            taken ? "text-muted line-through decoration-[1.5px]" : ""}`}>
             {/* Phones show the short form when the whole name won't fit; never an ellipsis. */}
             {short === row.name ? row.name : (
               <>
@@ -179,9 +222,11 @@ function PlayerCell({ row, rank, params, open }: {
               </>
             )}
             <span className="sr-only"> ({club.name})</span>
+            {taken ? <span className="sr-only">, taken</span> : null}
             {row.injury ? <InjuryTag note={row.injury} /> : null}
           </span>
         </span>
+        <BestTags tags={tags} />
         {/* The details toggle, at the pinned cell's right so it stays on screen when phones scroll the board. */}
         <FantasyPlayerToggle playerId={row.player_id} name={row.name} params={params} open={open}
                              className="-mr-2 sm:mr-0" />
@@ -190,62 +235,44 @@ function PlayerCell({ row, rank, params, open }: {
   );
 }
 
-function PlayerRow({ row, rank, index, scale, params, marks, open }: {
-  row: FantasyPlayerRow; rank: number; index: number; scale: Scale; params: FantasyParams; marks: boolean;
-  open: boolean;
+function PlayerRow({ row, rank, taken, tags, actions, index, scale, params, marks, open, rangeWidth }: {
+  row: FantasyPlayerRow; rank: number | null; taken: boolean; tags: string[]; actions?: ReactNode; index: number; scale: Scale; params: FantasyParams; marks: boolean;
+  open: boolean; rangeWidth: string;
 }) {
-  const totalRange = `10–90% outcome range ${whole(row.season_total_p10)} to ${whole(row.season_total_p90)}`;
+  const totalRange = row.season_total_p10 === row.season_total_p90
+    ? undefined
+    : `10–90% outcome range ${whole(row.season_total_p10)} to ${whole(row.season_total_p90)}`;
   return (
     // The open player's row: an 8% ink tint on every cell (the pinned one included), as This round's open row.
-    <tr data-player={row.name} aria-current={open ? "true" : undefined}
-        className={open ? "[&>*]:bg-[color-mix(in_srgb,var(--ink)_8%,var(--ground))]" : undefined}>
-      <PlayerCell row={row} rank={rank} params={params} open={open} />
+    <tr data-player={row.name} aria-current={open ? "true" : undefined} data-status={taken ? "taken" : undefined}
+        className={[open ? "[&>*]:bg-[color-mix(in_srgb,var(--ink)_8%,var(--ground))]" : "",
+          // A taken row is out of play: graphite figures, its range and club chip at half strength.
+          taken ? "[&>td]:text-muted" : "",
+          // Two-line draft rows (below 1024px): the figures sit level with the name, not between the lines.
+          actions ? "max-lg:[&>td]:pt-2.5 max-lg:[&>td]:align-top" : ""].join(" ").trim() || undefined}>
+      <PlayerCell row={row} rank={rank} taken={taken} tags={tags} actions={actions} params={params} open={open} />
       <td className={`${ruled} hidden px-2 py-1 lg:table-cell`}><PositionTags row={row} marks={marks} /></td>
       <td className={`${num} pl-2 sm:pl-3`}>
         <span className="cond text-lg leading-none">
           {row.expected_season_avg === null ? DASH : row.expected_season_avg.toFixed(1)}
         </span>
       </td>
-      <td className={`${ruled} ${RANGE_PAD} py-1 ${RANGE_WIDTH}`}>
-        <FantasyRangeBar row={row} scale={scale} index={index} />
+      <td className={`${ruled} ${RANGE_PAD} py-1 ${rangeWidth}`}>
+        <div className={taken ? "opacity-50" : undefined}>
+          <FantasyRangeBar row={row} scale={scale} index={index} />
+        </div>
       </td>
       {/* Below lg the tags follow the range in the scrolled part, so each row holds one line. */}
       <td className={`${ruled} ${PHONE_POS_PAD} py-1 lg:hidden`}><PositionTags row={row} marks={marks} /></td>
       <td className={num}>{row.expected_games_remaining.toFixed(1)}</td>
       <td className={num} title={totalRange}>
         {whole(row.expected_season_total)}
-        <span className="sr-only">, {totalRange}</span>
+        {totalRange ? <span className="sr-only">, {totalRange}</span> : null}
       </td>
       <td className={num}>{formatVorp(row.vorp)}</td>
       <td className={`${num} pr-0`}>{formatChance(row.chance_next)}</td>
     </tr>
   );
-}
-
-type Group = { label: string; rows: FantasyPlayerRow[]; start: number };
-
-/** The sorted rows split into tiers ("Tier 1", "Tier 2", ...) where the sort metric drops away; players without a value come last. */
-function groups(rows: FantasyPlayerRow[], sort: FantasySort): Group[] {
-  const values = rows.map((r) => sortValue(r, sort)).filter((v): v is number => v !== null);
-  // Games and next-game chance aren't tiered: one unlabelled group, then the players without a value.
-  if (!TIERED_SORTS.includes(sort)) {
-    const out: Group[] = [{ label: "", rows: rows.slice(0, values.length), start: 0 }];
-    if (values.length < rows.length) {
-      out.push({ label: `No ${SORT_NAMES[sort]}`, rows: rows.slice(values.length), start: values.length });
-    }
-    return out.filter((g) => g.rows.length > 0);
-  }
-  const out: Group[] = [];
-  let start = 0;
-  for (const end of [...tierCuts(values, sort).map((c) => c.index), values.length - 1]) {
-    if (end < start) continue;
-    out.push({ label: `Tier ${out.length + 1}`, rows: rows.slice(start, end + 1), start });
-    start = end + 1;
-  }
-  if (start < rows.length) {
-    out.push({ label: `No ${SORT_NAMES[sort]}`, rows: rows.slice(start), start });
-  }
-  return out;
 }
 
 /** A tier's head: its name on a heavy rule. */
@@ -291,13 +318,23 @@ function SortLink({ column, active, params, children }: {
  * average drawn on one board-wide scale, heavy rules where the sort metric drops away (tiers). The top 100 first, then
  * "Show all"; a position filter shows its whole pool. Phones pin the player column and scroll the rest sideways.
  */
-export function FantasyBoardTable({ board, params, detail }: {
+export function FantasyBoardTable({ board, params, detail, rows, draft }: {
   board: FantasyBoard; params: FantasyParams;
+  /** Rows to show instead of `board.players` (already filtered by position). */
+  rows?: FantasyPlayerRow[];
+  /** Draft mode's marks: taken rows in place, tags and row buttons. */
+  draft?: BoardDraft;
   /** The open player's details (`params.player`), or why there are none. */
   detail?: PanelDetail;
 }) {
   const sort: FantasySort = params.sort;
-  const sorted = sortRows(board.players, sort);
+  const source = rows ?? board.players;
+  const takenIds = draft?.taken ?? new Set<string>();
+  const available = sortRows(source.filter((r) => !takenIds.has(r.player_id)), sort);
+  const takenRows = source.filter((r) => takenIds.has(r.player_id));
+  const tiers = mergeTaken(boardGroups(available, sort), takenRows, sort);
+  const sorted = tiers.flatMap((g) => g.rows); // the rows in board order, taken ones in place
+  const rankOf = new Map(available.map((r, i) => [r.player_id, i + 1]));
   const marks = fallbackMode(board.players) === "rows";
   // An open player below the top 100 shows the whole board, so his row and panel are on show.
   const openBelowTop = sorted.findIndex((p) => p.player_id === params.player) >= BOARD_TOP;
@@ -310,12 +347,11 @@ export function FantasyBoardTable({ board, params, detail }: {
   const shown = capped ? BOARD_TOP : sorted.length;
   // The scale fits the rows on show, so the bars use the width the visible spread needs.
   const scale = boardScale(sorted.slice(0, shown).filter(visible));
-  const tiers = groups(sorted, sort);
   const preseason = board.round === -1;
   const asOf = preseason ? "before the season" : `after ${roundLabel(board.round)}`;
   // Remounts on any change of view, so the range bars draw in again.
   const key = [board.season, board.round, params.sort, params.position, params.leagueSize, params.def, params.mid,
-    params.ruc, params.fwd, params.bench].join("-");
+    params.ruc, params.fwd, params.flex, params.bench].join("-");
 
   // Number columns: right-aligned with 8px padding, as their cells.
   const head = (column: FantasySort | null) =>
@@ -326,7 +362,10 @@ export function FantasyBoardTable({ board, params, detail }: {
   const sortLink = (column: FantasySort, label: string) => (
     <SortLink column={column} active={sort === column} params={params}>{label}</SortLink>
   );
+  // Draft mode sorts only by avg, total or vorp, so its Games and Next game heads are plain text.
+  const unsortable = (column: FantasySort, label: string) => (params.draft ? label : sortLink(column, label));
   const mid = (scale.min + scale.max) / 2;
+  const rangeWidth = draft ? DRAFT_RANGE_WIDTH : RANGE_WIDTH;
 
   return (
     <div className="flex flex-col gap-3">
@@ -342,14 +381,15 @@ export function FantasyBoardTable({ board, params, detail }: {
           <thead>
             <tr>
               <th scope="col"
-                  className={`${ruled} ${headBase} sticky left-0 z-[2] bg-ground pl-[5.25rem] text-left text-muted`}>
+                  className={`${ruled} ${headBase} sticky left-0 z-[2] bg-ground text-left text-muted ${
+                    draft ? "pl-0" : "pl-[5.25rem]"}`}>
                 Player
               </th>
               <th scope="col" className={`${posHead} hidden px-2 lg:table-cell`}>Pos</th>
               <th scope="col" aria-sort={ariaSort("avg")} className={`${head("avg")} pl-2 sm:pl-3`}>
                 {sortLink("avg", "Avg")}
               </th>
-              <th scope="col" className={`${ruled} ${headBase} ${RANGE_PAD} text-left text-muted ${RANGE_WIDTH}`}>
+              <th scope="col" className={`${ruled} ${headBase} ${RANGE_PAD} text-left text-muted ${rangeWidth}`}>
                 <span className="block whitespace-normal">10–90% Outcome Range</span>
                 <span aria-hidden="true" data-scale={`${scale.min}-${scale.max}`}
                       className="relative mt-1 block h-4 font-normal tracking-normal normal-case">
@@ -361,12 +401,12 @@ export function FantasyBoardTable({ board, params, detail }: {
               <th scope="col" className={`${posHead} ${PHONE_POS_PAD} lg:hidden`}>Pos</th>
               <th scope="col" aria-sort={ariaSort("games")} className={head("games")}
                   title={preseason ? "Expected games this season" : "Expected games left this season"}>
-                {sortLink("games", preseason ? "Games" : "Games left")}
+                {unsortable("games", preseason ? "Games" : "Games left")}
               </th>
               <th scope="col" aria-sort={ariaSort("total")} className={head("total")}>{sortLink("total", "Total")}</th>
               <th scope="col" aria-sort={ariaSort("vorp")} className={head("vorp")}>{sortLink("vorp", "VORP")}</th>
               <th scope="col" aria-sort={ariaSort("next")} className={`${head("next")} pr-0`}>
-                {sortLink("next", "Next game")}
+                {unsortable("next", "Next game")}
               </th>
             </tr>
           </thead>
@@ -378,8 +418,10 @@ export function FantasyBoardTable({ board, params, detail }: {
                 const open = row.player_id === params.player;
                 return (
                   <Fragment key={row.player_id}>
-                    <PlayerRow row={row} rank={g.start + i + 1} index={g.start + i} scale={scale} params={params}
-                               marks={marks} open={open} />
+                    <PlayerRow row={row} rank={rankOf.get(row.player_id) ?? null}
+                               taken={takenIds.has(row.player_id)} tags={draft?.tags.get(row.player_id) ?? []}
+                               actions={draft?.actions(row)} index={g.start + i} scale={scale} params={params}
+                               marks={marks} open={open} rangeWidth={rangeWidth} />
                     {/* Renders only while he is open, opening (a placeholder until his details arrive) or closing. */}
                     <FantasyPanelRow playerId={row.player_id} name={row.name} columns={COLUMNS}
                                      shape={{ season: board.season, round: board.round, backtest: board.source === "backtest",
