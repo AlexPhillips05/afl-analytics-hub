@@ -236,8 +236,10 @@ export type FantasySettings = {
   mid: number;
   ruc: number;
   fwd: number;
+  flex?: number;
   bench: number;
   sort: string;
+  basis?: string; // "round" | "game"
 };
 
 export type FantasyPlayerRow = {

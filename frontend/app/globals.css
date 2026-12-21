@@ -86,6 +86,7 @@
   --pos-mid: #ebf0a0;
   --pos-ruc: #a7a5f5;
   --pos-fwd: #a2eac2;
+  --pos-flex: #d4d4d4;
   --pos-edge: light-dark(#141414, transparent);
 }
 
@@ -112,6 +113,7 @@
   --color-pos-mid: var(--pos-mid);
   --color-pos-ruc: var(--pos-ruc);
   --color-pos-fwd: var(--pos-fwd);
+  --color-pos-flex: var(--pos-flex);
   --color-pos-edge: var(--pos-edge);
 
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;

@@ -8,7 +8,8 @@ import { ChevronIcon, CrossIcon, SearchIcon } from "@/components/icons";
 import { Select } from "@/components/round-picker";
 import type { FantasySeason } from "@/lib/api";
 import {
-  FANTASY_LIMITS, POSITIONS, SEARCH_MAX, fantasyHref, roundLabel, type FantasyParams, type FantasySort,
+  FANTASY_LIMITS, POSITIONS, SEARCH_MAX, fantasyExportHref, fantasyHref, roundLabel, type FantasyParams, type FantasySort,
+  type VorpBasis,
 } from "@/lib/fantasy";
 
 const SORT_LABELS: Record<FantasySort, string> = {
@@ -98,8 +99,13 @@ export function FantasySettings({ params }: { params: FantasyParams }) {
   const go = useNavigate(params);
   const [open, setOpen] = useState(false);
   const panel = useId();
-  const { leagueSize, def, mid, ruc, fwd, bench } = params;
-  const league = `${leagueSize} teams, ${def}-${mid}-${ruc}-${fwd}, bench ${bench}`;
+  const { leagueSize, def, mid, ruc, fwd, flex, bench } = params;
+  const league = `${leagueSize} teams, ${def}-${mid}-${ruc}-${fwd}${flex > 0 ? ` +${flex} FLEX` : ""}, INT ${bench}`
+    + (params.basis === "game" ? ", VORP per game played" : "");
+  // Draft mode sorts only by avg, total or vorp: any other sort shows as vorp (what the board uses).
+  const draftSorts: FantasySort[] = ["avg", "total", "vorp"];
+  const sortOptions = params.draft ? draftSorts : (Object.keys(SORT_LABELS) as FantasySort[]);
+  const effectiveSort: FantasySort = params.draft && !draftSorts.includes(params.sort) ? "vorp" : params.sort;
 
   return (
     <div className="flex flex-wrap items-end gap-x-4 gap-y-3 border-y border-rule py-2.5 sm:gap-x-6">
@@ -149,6 +155,15 @@ export function FantasySettings({ params }: { params: FantasyParams }) {
       ) : null}
       {params.view === "rankings" ? (
         <>
+          <Link href={fantasyHref(params, {
+                  draft: !params.draft, all: false, player: undefined,
+                  sort: params.draft ? params.sort : "vorp",
+                })}
+                scroll={false}
+                aria-current={params.draft ? "true" : undefined}
+                className={`${segment} ${segmentState(params.draft)}`}>
+            Draft mode
+          </Link>
           <div role="group" aria-labelledby={`${panel}-position`} className="flex flex-col gap-1">
             <span id={`${panel}-position`} className="text-xs font-semibold text-muted">Position</span>
             <div className="flex">
@@ -164,14 +179,21 @@ export function FantasySettings({ params }: { params: FantasyParams }) {
             </div>
           </div>
           <div className="w-[10.5rem]">
-            <Select label="Sort" value={params.sort}
+            <Select label="Sort" value={effectiveSort}
                     onChange={(v) => go({ sort: v as FantasySort })}>
-              {(Object.keys(SORT_LABELS) as FantasySort[]).map((s) => (
+              {sortOptions.map((s) => (
                 <option key={s} value={s}>{SORT_LABELS[s]}</option>
               ))}
             </Select>
           </div>
           <PlayerSearch params={params} />
+          {params.draft ? null : (
+            <a href={fantasyExportHref(params)} download
+               className="flex h-10 items-center text-sm font-semibold text-muted underline transition-colors duration-150
+                 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              Export CSV
+            </a>
+          )}
           <button
             type="button"
             aria-expanded={open}
@@ -189,7 +211,7 @@ export function FantasySettings({ params }: { params: FantasyParams }) {
             id={panel}
             role="group"
             aria-label="League settings"
-            className={`${open ? "grid" : "hidden"} w-full grid-cols-3 gap-2 sm:grid-cols-6 lg:ml-auto lg:flex
+            className={`${open ? "grid" : "hidden"} w-full grid-cols-4 gap-2 sm:grid-cols-9 lg:ml-auto lg:flex
               lg:w-auto lg:gap-3`}
           >
             <LeagueSelect label="Teams" value={params.leagueSize} options={steps("leagueSize")}
@@ -198,8 +220,16 @@ export function FantasySettings({ params }: { params: FantasyParams }) {
             <LeagueSelect label="MID" value={params.mid} options={steps("mid")} onChange={(v) => go({ mid: v })} />
             <LeagueSelect label="RUC" value={params.ruc} options={steps("ruc")} onChange={(v) => go({ ruc: v })} />
             <LeagueSelect label="FWD" value={params.fwd} options={steps("fwd")} onChange={(v) => go({ fwd: v })} />
-            <LeagueSelect label="Bench" value={params.bench} options={steps("bench")}
+            <LeagueSelect label="FLEX" value={params.flex} options={steps("flex")} onChange={(v) => go({ flex: v })} />
+            <LeagueSelect label="INT" value={params.bench} options={steps("bench")}
                           onChange={(v) => go({ bench: v })} />
+            {/* VORP per remaining round counts the games a player will miss; per game played assumes your INT covers them. */}
+            <div className="col-span-4 sm:col-span-2 lg:w-[7.5rem]">
+              <Select label="VORP basis" value={params.basis} onChange={(v) => go({ basis: v as VorpBasis })}>
+                <option value="round">Per round</option>
+                <option value="game">Per game played</option>
+              </Select>
+            </div>
           </div>
         </>
       ) : null}

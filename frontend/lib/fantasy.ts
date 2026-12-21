@@ -17,6 +17,9 @@ export type FantasyView = (typeof VIEWS)[number];
 export const ROUND_LAYOUTS = ["players", "games"] as const;
 export type RoundLayout = (typeof ROUND_LAYOUTS)[number];
 
+export const BASES = ["round", "game"] as const;
+export type VorpBasis = (typeof BASES)[number];
+
 export type FantasyParams = {
   season?: number;
   round?: number;
@@ -32,11 +35,17 @@ export type FantasyParams = {
   mid: number;
   ruc: number;
   fwd: number;
+  /** FLEX starter slots per team (any position). */
+  flex: number;
   bench: number;
   player?: string;
   all: boolean;
   /** Rankings search: only players whose name contains it (case and accents ignored). */
   q?: string;
+  /** VORP basis: points per remaining round (counts missed games) or per game (assumes bench cover). */
+  basis: VorpBasis;
+  /** Draft mode (Season view): the whole pool in the browser. */
+  draft: boolean;
 };
 
 /** The longest search kept from the URL. */
@@ -52,17 +61,18 @@ export function matchesSearch(name: string, search: string | undefined): boolean
 }
 
 export const FANTASY_DEFAULTS = {
-  leagueSize: 10, def: 2, mid: 3, ruc: 1, fwd: 2, bench: 4, sort: "avg", position: "ALL", view: "rankings",
-  layout: "players",
+  leagueSize: 10, def: 2, mid: 3, ruc: 1, fwd: 2, flex: 0, bench: 4, sort: "avg", position: "ALL", view: "rankings",
+  layout: "players", basis: "round",
 } as const;
 
 /** Inclusive limits of each league setting; the league size also steps by 2. */
 export const FANTASY_LIMITS = {
   leagueSize: { min: 6, max: 20, step: 2 },
-  def: { min: 1, max: 6, step: 1 },
-  mid: { min: 1, max: 8, step: 1 },
-  ruc: { min: 1, max: 2, step: 1 },
-  fwd: { min: 1, max: 6, step: 1 },
+  def: { min: 0, max: 6, step: 1 },
+  mid: { min: 0, max: 8, step: 1 },
+  ruc: { min: 0, max: 2, step: 1 },
+  fwd: { min: 0, max: 6, step: 1 },
+  flex: { min: 0, max: 4, step: 1 },
   bench: { min: 0, max: 8, step: 1 },
 } as const;
 
@@ -110,10 +120,13 @@ export function parseFantasyParams(params: RawParams): FantasyParams {
     mid: setting(params, "mid", "mid"),
     ruc: setting(params, "ruc", "ruc"),
     fwd: setting(params, "fwd", "fwd"),
+    flex: setting(params, "flex", "flex"),
     bench: setting(params, "bench", "bench"),
     player: raw(params, "player") || undefined,
     all: raw(params, "all") === "1",
     q: raw(params, "q")?.trim().slice(0, SEARCH_MAX) || undefined,
+    draft: raw(params, "draft") === "1",
+    basis: BASES.find((b) => b === raw(params, "basis")) ?? FANTASY_DEFAULTS.basis,
   };
 }
 
@@ -131,12 +144,14 @@ export function fantasyHref(settings: FantasyParams, overrides: Partial<FantasyP
   if (s.sort !== FANTASY_DEFAULTS.sort) query.set("sort", s.sort);
   if (s.position !== FANTASY_DEFAULTS.position) query.set("position", s.position);
   if (s.leagueSize !== FANTASY_DEFAULTS.leagueSize) query.set("league_size", String(s.leagueSize));
-  for (const key of ["def", "mid", "ruc", "fwd", "bench"] as const) {
+  for (const key of ["def", "mid", "ruc", "fwd", "flex", "bench"] as const) {
     if (s[key] !== FANTASY_DEFAULTS[key]) query.set(key, String(s[key]));
   }
   if (s.player) query.set("player", s.player);
   if (s.all) query.set("all", "1");
   if (s.q) query.set("q", s.q);
+  if (s.draft) query.set("draft", "1");
+  if (s.basis !== FANTASY_DEFAULTS.basis) query.set("basis", s.basis);
   const text = query.toString();
   return text ? `/fantasy?${text}` : "/fantasy";
 }
@@ -232,12 +247,76 @@ export function tierBreaks(values: number[], sort: FantasySort): number[] {
   return tierCuts(values, sort).map((c) => c.index);
 }
 
+export const SORT_NAMES: Record<FantasySort, string> = {
+  avg: "season average", total: "season total", vorp: "VORP", games: "expected games",
+  next: "chance of playing the next game",
+};
+
+export type BoardGroup = { label: string; rows: FantasyPlayerRow[]; start: number };
+
+/** The sorted rows split into tiers ("Tier 1", "Tier 2", ...) where the sort metric drops away; players without a value come last. */
+export function boardGroups(rows: FantasyPlayerRow[], sort: FantasySort): BoardGroup[] {
+  const values = rows.map((r) => sortValue(r, sort)).filter((v): v is number => v !== null);
+  // Games and next-game chance aren't tiered: one unlabelled group, then the players without a value.
+  if (!TIERED_SORTS.includes(sort)) {
+    const out: BoardGroup[] = [{ label: "", rows: rows.slice(0, values.length), start: 0 }];
+    if (values.length < rows.length) {
+      out.push({ label: `No ${SORT_NAMES[sort]}`, rows: rows.slice(values.length), start: values.length });
+    }
+    return out.filter((g) => g.rows.length > 0);
+  }
+  const out: BoardGroup[] = [];
+  let start = 0;
+  for (const end of [...tierCuts(values, sort).map((c) => c.index), values.length - 1]) {
+    if (end < start) continue;
+    out.push({ label: `Tier ${out.length + 1}`, rows: rows.slice(start, end + 1), start });
+    start = end + 1;
+  }
+  if (start < rows.length) {
+    out.push({ label: `No ${SORT_NAMES[sort]}`, rows: rows.slice(start), start });
+  }
+  return out;
+}
+
+/**
+ * Draft mode's taken players shown in place: each goes into the tier his value falls in (the first tier whose lowest
+ * available value is at or below his; else the last), after available players of equal value. Tiers are cut on the
+ * available players only. `start` is recounted over the rows shown.
+ */
+export function mergeTaken(groups: BoardGroup[], taken: FantasyPlayerRow[], sort: FantasySort): BoardGroup[] {
+  if (taken.length === 0) return groups;
+  const out = groups.length > 0 ? groups.map((g) => ({ ...g, rows: [...g.rows] })) : [{ label: "", rows: [], start: 0 }];
+  const lows = out.map((g) => Math.min(...g.rows.map((r) => sortValue(r, sort)).filter((v): v is number => v !== null)));
+  for (const t of sortRows(taken, sort)) {
+    const v = sortValue(t, sort);
+    let gi = v === null ? -1 : lows.findIndex((low) => v >= low);
+    if (gi < 0) gi = out.length - 1;
+    const rows = out[gi].rows;
+    const at = v === null ? rows.length : rows.findIndex((r) => {
+      const rv = sortValue(r, sort);
+      return rv === null || rv < v;
+    });
+    rows.splice(at < 0 ? rows.length : at, 0, t);
+  }
+  let start = 0;
+  return out.map((g) => {
+    const group = { ...g, start };
+    start += g.rows.length;
+    return group;
+  });
+}
+
+/** The Export CSV link for the board's settings (no open player, no Show all: export has every row). */
+export function fantasyExportHref(params: FantasyParams): string {
+  return fantasyHref(params, { player: undefined, all: false }).replace(/^\/fantasy/, "/fantasy/export");
+}
+
 /** "drop 1.8" (whole points for totals). */
 export type BoardSort = "avg" | "total" | "vorp";
 export type BoardPosition = Exclude<FantasyPosition, "ALL">;
 export type BoardQuery = {
   sort: BoardSort; position?: BoardPosition; league_size: number;
-  def: number; mid: number; ruc: number; fwd: number; bench: number;
+  def: number; mid: number; ruc: number; fwd: number; flex?: number; bench: number; basis?: VorpBasis;
 };
 
 /**
@@ -245,11 +324,13 @@ export type BoardQuery = {
  * games and next-game chance itself, so it asks for the default order) and has no "ALL" position.
  */
 export function boardQuery(settings: FantasyParams): BoardQuery {
-  const { leagueSize, def, mid, ruc, fwd, bench } = settings;
+  const { leagueSize, def, mid, ruc, fwd, flex, bench, basis } = settings;
   const query: BoardQuery = {
     sort: settings.sort === "games" || settings.sort === "next" ? "avg" : settings.sort, league_size: leagueSize, def, mid, ruc, fwd, bench,
   };
+  if (flex > 0) query.flex = flex;
   if (settings.position !== "ALL") query.position = settings.position;
+  if (basis !== FANTASY_DEFAULTS.basis) query.basis = basis;
   return query;
 }
 

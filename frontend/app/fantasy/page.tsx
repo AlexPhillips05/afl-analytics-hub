@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   FantasyBoardTable, FantasyHeader, FantasyKey, linkClass, ROUND_GAMES_HOW_TO, ROUND_HOW_TO,
 } from "@/components/fantasy-board";
+import { DraftBoard } from "@/components/draft/draft-board";
 import { FantasyRoundGames } from "@/components/fantasy-round-games";
 import { FantasyRoundList } from "@/components/fantasy-round-list";
 import { FantasyRoundPeriod, FantasySettings } from "@/components/fantasy-settings";
@@ -78,6 +79,8 @@ async function roundView(season: FantasySeason, boardRound: number, game: number
 export default async function FantasyPage({ searchParams }: { searchParams: SearchParams }) {
   const params = parseFantasyParams(await searchParams);
 
+  const drafting = params.draft && params.view === "rankings";
+
   let seasons: FantasySeason[];
   let board: FantasyBoard | null = null;
   let detail: PanelDetail | undefined;
@@ -94,7 +97,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Sear
       const player = params.player;
       const boardRound = params.round ?? Math.max(...info.rounds);
       [board, detail, round] = await Promise.all([
-        getFantasyBoard({ season, round: params.round, ...boardQuery(params) }).catch((error) => {
+        getFantasyBoard({ season, round: params.round, ...boardQuery(drafting ? { ...params, position: "ALL" } : params) }).catch((error) => {
           if (error instanceof ApiError && error.status === 404) return null;
           throw error;
         }),
@@ -142,7 +145,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Sear
   );
 
   // An open player filtered out by position: say so (by name, from the whole board) with a way back to him.
-  const hidden = params.view === "rankings" && params.player && params.position !== "ALL"
+  const hidden = params.view === "rankings" && !drafting && params.player && params.position !== "ALL"
     && !board.players.some((p) => p.player_id === params.player)
     ? await hiddenPlayerName(board, params, params.player) : null;
 
@@ -197,8 +200,14 @@ export default async function FantasyPage({ searchParams }: { searchParams: Sear
             </p>
           ) : null}
           {/* The key sits above the board, so its marks are explained before the rows are read. */}
-          <FantasyKey board={board} />
-          <FantasyBoardTable board={board} params={params} detail={detail} />
+          {drafting ? (
+            <DraftBoard key={board.season} board={board} params={params} detail={detail} />
+          ) : (
+            <>
+              <FantasyKey board={board} />
+              <FantasyBoardTable board={board} params={params} detail={detail} />
+            </>
+          )}
         </>
       )}
     </Page>
