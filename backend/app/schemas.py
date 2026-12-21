@@ -299,8 +299,10 @@ class FantasySettings(BaseModel):
     mid: int
     ruc: int
     fwd: int
+    flex: int = 0
     bench: int
     sort: str
+    basis: str = "round"
 
 
 class InjuryNote(BaseModel):
