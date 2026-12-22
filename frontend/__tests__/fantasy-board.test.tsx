@@ -63,6 +63,18 @@ describe("FantasyBoardTable", () => {
     expect(screen.queryByText("Injured")).toBeNull();
   });
 
+  test("last season's average, headed by the year, a dash with no games", () => {
+    render(<FantasyBoardTable board={board([row(0, { last_season_avg: 107.46, last_season_games: 21 }), row(1)])}
+                              params={parseFantasyParams({})} />);
+    const head = screen.getByRole("columnheader", { name: /last season's average/ });
+    expect(head).toHaveTextContent("2026 avg");
+    expect(within(head).getByRole("link")).toHaveAttribute("href", "/fantasy?sort=last");
+    const [first, second] = bodyRows();
+    const cell = within(first).getByText("107.5").closest("td")!;
+    expect(cell).toHaveAttribute("title", "107.5 average from 21 games in 2026");
+    expect(within(second).getAllByText("—").length).toBeGreaterThan(0);
+  });
+
   test("the Pos heads are left-aligned over their tags", () => {
     render(<FantasyBoardTable board={board([row(0)])} params={parseFantasyParams({})} />);
     for (const head of screen.getAllByRole("columnheader", { name: "Pos" })) {
@@ -75,9 +87,9 @@ describe("FantasyBoardTable", () => {
     render(<FantasyBoardTable board={board([row(0, { position_fallback: true }), row(1)])}
                               params={parseFantasyParams({})} />);
     const rows = bodyRows();
-    // Beside his position chips: in the wide Pos cell and the phones' one (one shows at a time).
+    // Beside his position chips, in the Pos cell after the player (at every width).
     const marks = within(rows[0]).getAllByTitle(/team line-up/);
-    expect(marks).toHaveLength(2);
+    expect(marks).toHaveLength(1);
     for (const m of marks) expect(m.closest("td")).not.toBeNull();
     expect(within(rows[1]).queryByTitle(/team line-up/)).toBeNull();
   });
@@ -267,7 +279,7 @@ test("the sort select has no AF projection; an old ?sort=af link sorts by season
   render(<FantasySettings params={parseFantasyParams({ sort: "af" })} />);
   const sort = screen.getByRole("combobox", { name: "Sort" });
   expect(within(sort).getAllByRole("option").map((o) => o.textContent))
-    .toEqual(["Season average", "Total", "VORP", "Games", "Next game"]);
+    .toEqual(["Season average", "Total", "VORP", "Last season", "Games", "Next game"]);
   expect(sort).toHaveValue("avg");
 });
 
@@ -329,8 +341,8 @@ describe("fix round 1", () => {
     const list = [row(0, { position_fallback: true }), row(1)];
     render(<><FantasyKey board={board(list)} />
       <FantasyBoardTable board={board(list)} params={parseFantasyParams({})} /></>);
-    // Two in the row (wide and phone Pos cells), one in the key.
-    expect(screen.getAllByTitle(/team line-up/)).toHaveLength(3);
+    // One in the row's Pos cell, one in the key.
+    expect(screen.getAllByTitle(/team line-up/)).toHaveLength(2);
     expect(screen.queryByText(/positions from team line-ups/)).toBeNull();
   });
 
@@ -489,12 +501,16 @@ describe("draft rows", () => {
   });
 });
 
-test("Draft mode switches on with VORP sort and off keeping the sort", () => {
+test("Draft mode: On switches it on with VORP sort, Off switches it off keeping the sort", () => {
   const { unmount } = render(<FantasySettings params={parseFantasyParams({})} />);
-  expect(screen.getByRole("link", { name: "Draft mode" })).toHaveAttribute("href", "/fantasy?sort=vorp&draft=1");
+  const group = () => within(screen.getByRole("group", { name: "Draft mode" }));
+  expect(group().getByRole("link", { name: "On" })).toHaveAttribute("href", "/fantasy?sort=vorp&draft=1");
+  expect(group().getByRole("link", { name: "Off" })).toHaveAttribute("aria-current", "true");
   unmount();
   render(<FantasySettings params={parseFantasyParams({ draft: "1", sort: "total" })} />);
-  expect(screen.getByRole("link", { name: "Draft mode" })).toHaveAttribute("href", "/fantasy?sort=total");
+  expect(group().getByRole("link", { name: "Off" })).toHaveAttribute("href", "/fantasy?sort=total");
+  expect(group().getByRole("link", { name: "On" })).toHaveAttribute("aria-current", "true");
+  expect(screen.getByRole("navigation", { name: "View" })).toBeInTheDocument();
 });
 
 test("draft mode: Games and Next game heads are not sort links; Sort shows the effective sort", () => {

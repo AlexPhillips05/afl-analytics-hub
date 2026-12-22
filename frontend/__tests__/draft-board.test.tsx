@@ -54,6 +54,14 @@ test("the position filter applies in the browser; best tags show for open slots"
   expect(within(first).getByText("Best DEF")).toBeInTheDocument();
 });
 
+test("draft mode sorts by last season's average too", async () => {
+  const lasts = [80, 120, 60, null, 100];
+  const withLast = { ...board, players: list.map((r, i) => ({ ...r, last_season_avg: lasts[i] })) };
+  render(<DraftBoard board={withLast} params={{ ...params, sort: "last" }} />);
+  await screen.findByRole("button", { name: "Taken: Player 0" });
+  expect(names()).toEqual(["Player 1", "Player 4", "Player 0", "Player 2", "Player 3"]);
+});
+
 test("Draft marks a player as yours", async () => {
   const user = userEvent.setup();
   render(<DraftBoard board={board} params={params} />);

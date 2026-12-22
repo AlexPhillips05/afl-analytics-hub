@@ -74,7 +74,7 @@ test("import your rankings and export the board", async ({ page, request }) => {
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/-yours\.csv$/);
   const text = readFileSync(await file.path(), "utf8");
-  expect(text.split("\r\n")[0]).toBe("rank,player,team,positions,avg,games,total,vorp,tier,status");
+  expect(text.split("\r\n")[0]).toBe("rank,player,team,positions,avg,last_avg,games,total,vorp,tier,status");
 });
 
 test("Export CSV outside draft mode downloads the board", async ({ page }) => {

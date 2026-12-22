@@ -74,9 +74,11 @@ test("phones: the player name stays pinned when the table scrolls sideways, with
   await expect(link).toBeVisible();
   await link.scrollIntoViewIfNeeded(); // the draft switch above the board can push the first row below the fold
   const before = await link.boundingBox();
-  // The whole 10–90% range scale fits beside the pinned name and average before any sideways scroll.
-  const scale = await page.locator("[data-scale]:visible").boundingBox();
-  expect((scale?.x ?? 0) + (scale?.width ?? Infinity)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  // Positions and the average sit beside the pinned name before any sideways scroll.
+  for (const index of [1, 2]) { // Pos, then Avg (a sort link, so it has no accessible name of its own)
+    const head = (await page.locator("table:visible thead th").nth(index).boundingBox())!;
+    expect(head.x + head.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
 
   await page.locator("table:visible").evaluate((t) => {
     const box = t.parentElement as HTMLElement;
@@ -88,6 +90,10 @@ test("phones: the player name stays pinned when the table scrolls sideways, with
   await expect(link).toBeInViewport({ ratio: 1 });
   const after = await link.boundingBox();
   expect(Math.abs((after?.x ?? 0) - (before?.x ?? 0))).toBeLessThan(2);
+  // Nothing scrolled shows in the 16px strip left of the pinned cell: the pinned cell covers it.
+  const y = (after?.y ?? 0) + (after?.height ?? 0) / 2;
+  expect(await page.evaluate((y) => document.elementFromPoint(8, y)?.closest("th")?.getAttribute("scope") ?? null, y))
+    .toBe("row");
 
   const { scroll, width } = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth, width: window.innerWidth,

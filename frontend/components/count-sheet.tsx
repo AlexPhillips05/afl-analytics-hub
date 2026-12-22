@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 
 import { MedalIcon } from "@/components/icons";
+import { PIN_EDGE } from "@/components/pin-edge";
 import { RoundButton } from "@/components/brownlow-round-picker";
 import { RangeBar } from "@/components/range-bar";
 import { TopScrollbar } from "@/components/top-scrollbar";
@@ -314,7 +315,7 @@ function PlayerCell({ player, rank, medal }: { player: SheetPlayer; rank: number
   const club = clubFor(player.team);
   return (
     <th scope="row"
-        className={`${ruled} sticky left-0 z-[2] ${medal ? WINNER_ROW : "bg-ground"} py-0 pr-2 pl-0 text-left font-normal`}>
+        className={`${ruled} sticky left-0 z-[2] ${medal ? WINNER_ROW : "bg-ground"} py-0 pr-2 pl-0 text-left font-normal ${PIN_EDGE}`}>
       <span className="flex w-[9.5rem] items-center gap-2 sm:w-[12.5rem]">
         <span className="cond w-5 shrink-0 text-right text-base leading-none text-muted">{rank}</span>
         {/* The club as in the games list: its code on its colour (the club's name is for screen readers). */}
@@ -378,7 +379,7 @@ export function CountSheet({ sheet, projectedRounds, sort, games, player }: {
         <thead className="lg:[&_th]:sticky lg:[&_th]:top-0 lg:[&_th]:z-[3] lg:[&_th]:bg-ground
           lg:[&_th:first-child]:z-[4]">
           <tr>
-            <th scope="col" className={`${ruled} sticky left-0 z-[2] bg-ground pl-7 ${headBase} text-left`}>
+            <th scope="col" className={`${ruled} sticky left-0 z-[2] bg-ground pl-7 ${headBase} text-left ${PIN_EDGE}`}>
               Player
             </th>
             <SummaryHeads place="start" counted={counted} ctx={ctx} />

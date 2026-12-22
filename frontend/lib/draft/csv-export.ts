@@ -22,13 +22,13 @@ export function boardLines(groups: BoardGroup[], rankOf: Map<string, number>): E
 
 export function exportCsv(lines: ExportLine[]): string {
   const withStatus = lines.some((l) => l.status !== undefined);
-  const head = ["rank", "player", "team", "positions", "avg", "games", "total", "vorp", "tier"];
+  const head = ["rank", "player", "team", "positions", "avg", "last_avg", "games", "total", "vorp", "tier"];
   return toCsv([
     withStatus ? [...head, "status"] : head,
     ...lines.map(({ rank, tier, row, status }) => {
       const cells = [
         rank ?? "", row.name, team(row.team).name, row.positions.join("/"), one(row.expected_season_avg),
-        one(row.expected_games_remaining), one(row.expected_season_total), one(row.vorp), tier ?? "",
+        one(row.last_season_avg ?? null), one(row.expected_games_remaining), one(row.expected_season_total), one(row.vorp), tier ?? "",
       ];
       return withStatus ? [...cells, status ?? "available"] : cells;
     }),

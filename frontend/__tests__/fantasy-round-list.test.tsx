@@ -58,12 +58,12 @@ test("one ranked list across the round's games, each row with positions, tag and
     .toEqual(["Chad Warner", "Marcus Bontempelli", "Caleb Serong", "Max Holmes"]);
   const warner = rows()[0];
   expect(within(warner).getByText("1")).toBeInTheDocument();
-  // Positions and tag sit in the Pos cell after the player from lg, and after the range below it (one shows).
-  expect(within(warner).getAllByText("MID")).toHaveLength(2);
-  expect(within(warner).getAllByText("INT")).toHaveLength(2);
+  // Positions and tag sit in the Pos cell right after the player, at every width.
+  expect(within(warner).getAllByText("MID")).toHaveLength(1);
+  expect(within(warner).getAllByText("INT")).toHaveLength(1);
   const cells = within(warner).getAllByRole("cell");
-  expect(cells[0]).toHaveClass("lg:table-cell");
   expect(cells[0]).toHaveTextContent("MID");
+  expect(cells[0]).toHaveTextContent("INT");
   expect(within(warner).getByText(/^vs Geelong/)).toBeInTheDocument();
   expect(within(warner).getByRole("img", { name: "Expected 112, 10–90% outcome range 87 to 140" })).toBeInTheDocument();
   expect(within(rows()[3]).getByText(/^at Sydney/)).toBeInTheDocument();
