@@ -16,7 +16,7 @@ This file provides full project context for Claude Code. Read this before making
 5. Live and historical fantasy scores
 6. Potentially more features down the line
 
-### Current Status (updated 2026-12-19)
+### Current Status (updated 2026-12-23)
 - Project scaffold complete. `frontend/` is still the default create-next-app page; `backend/` serves predictions (FastAPI)
 - R exploration script written and tested (`data_pipeline/exploreFitzRoy.R`). It writes `sample_*.csv` files (gitignored)
 - Elo engine: design spec and 6-task implementation plan written (see `docs/superpowers/`)
@@ -138,7 +138,7 @@ This file provides full project context for Claude Code. Read this before making
 - Fantasy season projection (`fantasy-projections`, spec 2 of 3): club lists 2012–2027 from the AFL API (`club_lists`),
   AFL Fantasy positions (1–3 of DEF/MID/RUC/FWD, with history; benchmark stored once AFL Fantasy opens the season), a
   chance-of-playing model (half-life 8, validation log loss 0.4945), a season simulation of rest-of-season games (last
-  on-field named position; Elo frozen at each as-of point) and an age curve (b1 0.0043, b2 -0.00156: kept). Sigma 0.12
+  on-field named position; Elo frozen at each as-of point) and an age curve (b1 0.0043, b2 -0.00156: kept; refitted in spec 5). Sigma 0.12
   (coverage 80.4%). Replay 2022–2026 (look 1): rest-of-season average MAE 9.90 vs naive 10.30 (better in every bucket),
   games remaining MAE 2.49 vs 2.43 (no better), average coverage 77.0%, rank corr 0.92, pre-season top-50 overlap 32/50.
   Live 2027 pre-season top 3: Bailey Smith, Errol Gulden, Harry Sheezel. API: `/api/fantasy/seasons`, `/players`, `/player`,
@@ -175,7 +175,7 @@ This file provides full project context for Claude Code. Read this before making
     listed player's chance for the games his estimate covers. A list over 10 days old is ignored.
   - Chance of playing gains pre-season terms (design "v2"): pre-season log loss 0.590 -> 0.566. First games are
     calibrated (e.g. missed the last game: 54% predicted vs 56% actual; was 29%).
-  - Season simulation gains a per-player availability offset, tau 2.0 (mean-preserving).
+  - Season simulation gains a per-player availability offset, tau 2.0 (mean-preserving; 2.5 since spec 5).
   - Replay look 2 (2022–2026): total coverage 53.8% -> 80.1% (pre-season 37.6% -> 78.7%), games MAE 2.418 vs naive
     2.428. Averages unchanged.
   - In-season DPP/TPP position updates for 2022–2026 come from the AFL.com.au articles (`updates` map in
@@ -197,7 +197,7 @@ This file provides full project context for Claude Code. Read this before making
   - Rows: Taken / Draft buttons; taken hidden (Show taken (n): struck through in place, unranked); Undo, Clear draft.
     VORP and tiers recompute on the remaining pool (taken and drafted players use league slots first, in pick order);
     VORP basis (a league setting in and out of draft mode, `basis=game` in the URL and the API's `/api/fantasy/players`
-    `basis` param): Per round (avg x games / rounds left, default) | Per game played (avg; explained on `/about/fantasy`). Sorts Avg / Total / VORP only
+    `basis` param): Per round (avg x games / rounds left, default) | Per game played (avg; explained on `/about/fantasy`). Sorts Avg / Total / VORP / last season's average only
   - My team: position chips per slot, bench under an INT rule (own chips); slots placed automatically (maximum starter fill), pin to any slot his positions allow (swap with a
     pinned occupant), Remove (un-draft any pick), needs, best available per open slot ("Best DEF" ink chip, never fluoro: it's VORP arithmetic,
     not a model call), Over, drafted players no longer on the board listed by name. Sticky column from 1440px,
@@ -225,6 +225,68 @@ This file provides full project context for Claude Code. Read this before making
     gitignored). Open (developer to decide): 1024–1279px board scrolls the Next game column; whether
     the Draft mode switch reads as "on"; row header accessible name includes the button text; no cross-tab sync (last
     write wins); the open player panel shows the server's VORP, not the draft pool's. Next: full mock draft
+- Fantasy pre-season review (2026-12-22): the Season rankings gain a last season's average column (`2026 avg`; board rows
+  `last_season_avg`, `last_season_games`, home-and-away at any club), sortable on the page (`sort=last`; the API gets
+  the default order, as games and next) and in the CSV export (`last_avg`, after `avg`). Spec 5 built (`fantasy-improvements-2`):
+  `docs/superpowers/specs/2026-12-22-fantasy-preseason-design.md` (development adjustment by age x established, established
+  = 10+ games over the last two seasons, off-season form weighted by a straight line in age; ramp-up by club games missed)
+  - Development adjustment fitted but NOT adopted (G 3, ridge 0; gate vs the age curve: early −0.034 SE 0.027, late −0.018
+    SE 0.016; it learned ≤21 established +6.6%, ≤21 fringe −15%, 30–31/32+ established −4 to −6%, late-form weight about
+    −0.16 against the per-game model); the age curve stays (refitted b1 0.0037, b2 −0.00148)
+  - Ramp-up adopted (`fit_fantasy_ramp.py`, fit 2015–2018, gate 2019/2021: MAE diff −0.193, SE 0.026): first game of the
+    season ×0.967, short break (after a bye, or 1–2 club games missed) ×0.979, first game back after 3+ missed ×0.971,
+    second game back ×0.971, 3rd–5th games back none. Availability tau 2.0 -> 2.5 (look 3 pre-season total coverage 82%); sigma 0.12
+  - Replay 2022–2026 look 3: pre-season rest-of-season average MAE 10.65 (naive 11.03; look 2 10.88), all points 9.74 (naive
+    10.30; look 2 9.90), total coverage 82.8%, pre-season rank corr 0.76, top-50 overlap 32.2; pre-season ≤21 established bias
+    +3.6 (still under-projected), top-10 by projection −5.2 (SE 1.3). Per-game backtest re-seeded with the ramp-up (look 3):
+    MAE 16.53 / 16.44 / 16.50 / 16.49 / 16.32 for 2022–2026 (about 16.46; was 16.49). Live 2027 pre-season: 10 players at
+    100+; Murphy Reid 69.5, Max Gawn 94.7, Nick Daicos 104.3
+  - Addendum (2026-12-23): per-game ranges calibrated (`fit_fantasy_ranges.py`, `fantasy/ranges.py`): p10/p50/p90 =
+    expected + that percentile of 2015–2021 out-of-fold errors by expected-score band (<40, 40–50, ..., 100+; ramp
+    applied). The simulated ranges widened in proportion to the score; real errors don't (backtest 73% inside at 40–60,
+    83% at 100+). Check (fit 2015–2018, 2019/2021; set beforehand: 78–82% overall, every 1,000+ band 75–85%): 79.9%,
+    adopted. Per-game holdout look 4: coverage 75.7% -> 80.1% (79.6–83.5% per band); point predictions unchanged.
+    Every player in a band now gets the same range width. Season sims still use the simulated `score_sd`
+  - Tried and not adopted (2026-12-23, tested on 2015–2021 only): age curve flat for established under-25s (pre-season
+    diff −0.035, SE 0.021, z −1.7 under the project's per-row convention; z −3.3 only when weighted by games and
+    clustered by player; helps at every stage, bias +2.3 -> +1.1): re-check after 2027. A longer TOG window early in a
+    season (`tog_long` half-life 16 + early-season gap): first-3-games MAE +0.008 (worse); a late TOG dip carries over
+  - Projection vs 2026 average (replay 2022–2026): breakouts at 24+ fall further than projected (−5.7 vs −2.5), under-24
+    breakouts and hot finishes hold (model right); 24+ hot finishes fade (+1.9 projected, −1.4 actual): a possible fix
+- Player trends (`fantasy-improvements-2`; spec `docs/superpowers/specs/2026-12-23-fantasy-player-trends-design.md`, plan
+  `docs/superpowers/plans/2026-12-23-fantasy-player-trends.md`): `/fantasy/trends` shows who is moving: last N games vs
+  season average for points, TOG, CBA share, kick-in share, hitout share (CBAs and kick-ins exist only from 2021). Default
+  Biggest movers plus a Points | Role | Stats toggle; pre-season compares last season's final N games with last season's
+  average ("How they finished 2026"); "model agrees / doesn't" = the fantasy model's projected average on the trend's side
+  of his season average
+  - Window test (correlation of last N minus season average with next 5 minus that average; players with 11+ games):
+    2015–2021 points 3/5/8 = 0.079/0.088/0.070, TOG 0.103/0.107/0.091; 2021–2023 points 0.073/0.079/0.067, CBA share
+    0.409/0.379/0.310, kick-ins 0.358/0.360/0.284. 5 chosen (best for points and TOG; within noise for role). Window 3 passed the gate (z −2.8/−2.8) but by the pre-set rule windows 3 and 8 follow window 5: information only, not a reason to switch windows
+  - Persistence: top 20 risers each week by points keep ~9% of the gap over the next 5 games (2015–2021; ~19% in
+    2021–2023), fallers bounce back; CBA share risers keep ~50–60%, fallers ~40–55%; kick-ins 30–35% / 40–55%; TOG risers ~40%
+  - Round 2 (2026-12-23): listed from a player's 3rd game (`MIN_GAMES = 3`, season TOG ≥ 50%); recent = mean of last
+    `min(N, n)` games; season baseline = this season's games plus, while `n < N + 3`, his latest `N + 3 − n` games of
+    last season (`prior_games`; page notes "most meaningful once about 8 games"). Missed the club's last game stays
+    listed ("Last played Round 7": `last_round`, `games_missed`). Share gap SDs (CBA, kick-in, hitout) use only rows where
+    `max(season, recent) > 0.05`. Gaps shown as "Change (% points)" (37% → 64% is +27)
+  - Lasting-impact model (Ridge on the gaps, development 2021–2023, walk-forward folds 2022, 2023; gate on window 5 vs
+    "nothing changes" and "a share of the points gap"; SE clustered by player-season): round 1 (from the N+3rd game)
+    FAILED (z −1.6 / −2.4). Round 2 re-run: alpha 100, 12,419 rows, 984 player-seasons; vs nothing changes −0.236 (SE
+    0.081, z −2.91), vs points gap −0.169 (SE 0.069, z −2.47) -> PASS. Holdout look 1 (2024–2026, 19,605 rows): MAE
+    9.598 vs 9.897 / 9.900, z −5.27 / −6.73, windows 3 and 8 also pass; top-20 risers +10.0 vs +4.8 for the
+    points-gap pick -> **ADOPTED**, `TRENDS_HOLDOUT_LOOKS = 1`. Biggest movers ranks by `impact` in-season (size of
+    change pre-season). The impact includes regression toward typical scoring (mostly mid-season), so a mover is listed
+    only if its first driver is ≥ `MOVER_MIN_DRIVER` 1.0 point in the list's direction and `games_missed ≤
+    MOVER_MAX_MISSED` 1 (Points, Role, Stats show all; 2026 after R12: 104 risers of 374 with positive impact).
+    Drivers = slope × gap (zero gap, no driver); `unusual` follows the list's direction when the model is adopted
+  - Rows: backtest 2021–2026 every round (pre-season from 2022; 207,632 rows, 71,956 with last-season games in the baseline; 2021–2023 are in-sample), live from
+    `update_round.sh` (1,432 live 2027 pre-season). Files: `data_pipeline/trends/{measures,model,rows}.py`,
+    `train_trends.py`, `project_trends.py`, `seed_trends_backtest.py`, `db/trends.py`; `backend/app/trends.py`, routes
+    `/api/fantasy/trends`, `/api/fantasy/trends/seasons`; frontend `app/fantasy/layout.tsx`, `app/fantasy/trends/{page,loading}.tsx`,
+    `components/{sub-nav,fantasy-nav,trends-table,trends-controls}.tsx`, `lib/trends.ts`; table `player_trends`
+    (column `window_games`; migrations `20261222100259_player_trends`, `20261222105155_player_trends_recency`); `/about/fantasy#trends`
+  - Checks (round 2): data_pipeline 641 tests; backend 111; Vitest 498; lint/typecheck clean; Playwright trends + fantasy +
+    about-text 28 passed, 2 skipped. Search box shared with Rankings (`components/player-search.tsx`)
 - Lineup-aware tipping (`tips-experimental`, phase 1; spec `docs/superpowers/specs/2026-12-18-lineup-tipping-design.md`):
   a player's value = shrunk, recency-weighted rating points (from `player_matches`); a lineup's strength vs the team's own
   recent baseline gives a delta; `beta` Elo points per unit shifts each side's Elo before the margin model and probability
@@ -312,7 +374,7 @@ afl-analytics-hub/
 │   ├── requirements.txt        # Backend python dependencies (incl. pytest, httpx2 for TestClient)
 │   ├── pyproject.toml          # pytest config
 │   ├── app/                    # main.py (routes), db.py, queries.py (SQL), schemas.py (Pydantic), metrics.py,
-│   │                           # ratings.py (rating history slots), brownlow.py (count sheet shaping), fantasy.py (rankings, VORP)
+│   │                           # ratings.py (rating history slots), brownlow.py (count sheet shaping), fantasy.py (rankings, VORP), trends.py (player trends shaping)
 │   └── tests/                  # API tests (FastAPI TestClient on the test database); fixtures/vorp_cases.json (VORP parity, shared with Vitest)
 │
 ├── database/                   # Prisma: schema owner (Node package)
@@ -352,7 +414,12 @@ afl-analytics-hub/
 │   ├── train_elo_lineup.py     # Phase 2 lineup-aware Elo (shared β): CV + holdout -> data/elo_lineup_model.joblib, elo_lineup_report.json (not adopted)
 │   ├── train_lineup.py         # Lineup model: grid CV + single holdout + refit -> data/lineup_model.joblib, lineup_report.json
 │   ├── train_fantasy.py        # Fantasy model: CV + single holdout + final refit -> data/fantasy_*.joblib, fantasy_report.json
+│   ├── fit_fantasy_ramp.py     # Fantasy return ramp-up factors on out-of-fold scores -> data/fantasy_ramp.joblib
+│   ├── fit_fantasy_ranges.py   # Fantasy per-game 10/50/90% ranges from out-of-fold errors by band -> data/fantasy_ranges.joblib
 │   ├── seed_fantasy_backtest.py # honest 2022–2026 fantasy backtest rows -> fantasy_estimates
+│   ├── train_trends.py         # Player trends: gate of the lasting-impact model (adopted, holdout look 1) -> data/trends_*.joblib, trends_report.json
+│   ├── project_trends.py       # live player trends (pre-season or after a round) -> player_trends
+│   ├── seed_trends_backtest.py # 2021–2026 trends backtest rows -> player_trends
 │   ├── project_fantasy.py      # live fantasy projections for the next round (locked at first bounce) -> fantasy_estimates
 │   ├── fetch_squads.R          # R: AFL API club lists (latest season; --all 2012 on) -> raw_afl_squads
 │   ├── fetch_fantasy_players.R # R: AFL Fantasy player file (positions, status, projection) -> raw_afl_fantasy_players
@@ -367,7 +434,7 @@ afl-analytics-hub/
 │   ├── data/                   # Local outputs (gitignored): tuned_config.json, layer2_model.joblib, ladder_calibration.json,
 │   │                           # brownlow_model.joblib, brownlow_holdout_model.joblib, brownlow_report.json,
 │   │                           # brownlow_projection_report.json, lineup_model.joblib, lineup_report.json, elo_lineup_model.joblib, elo_lineup_report.json, fantasy_model.joblib, fantasy_holdout_model.joblib,
-│   │                           # fantasy_report.json, fantasy_projection_fit.joblib, fantasy_projection_live.joblib,
+│   │                           # fantasy_report.json, fantasy_projection_fit.joblib, fantasy_projection_live.joblib, fantasy_ramp.joblib, fantasy_ranges.joblib, trends_model.joblib, trends_holdout_model.joblib, trends_report.json,
 │   │                           # fantasy_projection_report.json
 │   ├── pyproject.toml          # pytest config (pythonpath=".", testpaths="tests")
 │   ├── requirements.R          # R package dependencies installer script
@@ -395,9 +462,10 @@ afl-analytics-hub/
 │   ├── brownlow/               # Brownlow vote model: names/load (linking), features, scaling/plackett_luce/ordinal,
 │   │                           # evaluate/training/artifact, estimates
 │   ├── fantasy/                # Fantasy projection (pure): scoring, load, features, tog, rates, direct, simulate,
-│   │                           # evaluate, artifact, training, roster, estimates
+│   │                           # evaluate, artifact, training, roster, estimates, ramp, ranges
 │   ├── fantasy_projection/     # season projection (pure): lists, upcoming, availability, simulate, aging, season, replay,
-│   │                           # calibration, position_lists, expected, injuries, injury_effect
+│   │                           # calibration, position_lists, expected, injuries, injury_effect, development, ramp_season
+│   ├── trends/                 # player trends (pure): measures.py (windows, gaps), model.py (movers ranking, gate), rows.py
 │   ├── brownlow_projection/    # count projection: form.py, simulate.py, season.py, eligibility.py (INELIGIBLE),
 │   │                           # calibration.py (SETTINGS), debias.py, replay.py, run.py
 │   ├── lineups/                # lineup-aware tipping (pure except run.py, which reads the database): values, strength (sub weight), baseline, model (beta, folds, artifact), elo_link.py + elo_model.py (phase 2, not adopted),
@@ -413,7 +481,7 @@ afl-analytics-hub/
 └── frontend/                   # Next.js application (no club logos: codes on club colours)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
     ├── app/                    # page.tsx (home), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
-    │                           # fantasy/ (scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
+    │                           # fantasy/ (layout.tsx sub-nav; trends/ page + loading; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch,
     │                           # fantasy-{board,settings,round-games,round-strip,player-panel,panel-shell,working,history-chart,range-bar} ...,
     │                           # draft/ (draft-board, draft-bar, draft-my-team, draft-import, draft-source-chooser, use-draft)
@@ -518,10 +586,15 @@ python data_pipeline/replay_brownlow.py --fit  # by hand: fit projection form se
 python data_pipeline/replay_brownlow.py --fit-sigma # by hand: fit the strength-offset sigma (~13 min)
 python data_pipeline/replay_brownlow.py        # by hand: 2022–2026 projection replay + report (~12 min)
 Rscript data_pipeline/fetch_lineups.R          # next round's team sheets -> raw_afl_lineups (Thu 4:20pm / Fri AWST)
+python data_pipeline/train_trends.py          # by hand, once a season: trends gate; a run that passes scores the 2024–2026 holdout (look 1 done; a re-run is look 2)
+python data_pipeline/seed_trends_backtest.py   # by hand: 2021–2026 trends backtest rows -> player_trends
+python data_pipeline/project_trends.py         # live player trends (run by update_round.sh)
 python data_pipeline/project_fantasy.py        # live fantasy projections for the next round (locked at first bounce)
 python data_pipeline/train_lineup.py           # by hand: lineup model CV + holdout + refit (minutes); a re-run re-scores the 2022+ holdout, so bump HOLDOUT_LOOKS and treat it as a new look; update_round/update_lineups/update_injuries re-run predict_round.py (and project_brownlow.py) so tips use lineups
 python data_pipeline/train_elo_lineup.py      # by hand: phase 2 lineup-aware Elo (shared β) CV + holdout; not adopted; re-running re-scores the holdout (a new lineup look)
 python data_pipeline/train_fantasy.py          # by hand, once a season: fantasy CV + holdout + final model (~45 min: ranges are fitted out-of-fold)
+python data_pipeline/fit_fantasy_ramp.py         # by hand, after train_fantasy.py, before replay_fantasy_season.py --fit: return ramp-up on out-of-fold scores (fit 2015-2018, gate 2019/2021) -> data/fantasy_ramp.joblib (several minutes)
+python data_pipeline/fit_fantasy_ranges.py       # by hand, after fit_fantasy_ramp.py, before seed_fantasy_backtest.py: per-game ranges from out-of-fold errors (fit 2015-2018, check 2019/2021) -> data/fantasy_ranges.joblib (~25 min)
 python data_pipeline/seed_fantasy_backtest.py  # by hand: 2022–2026 fantasy backtest rows (~1 min)
 Rscript data_pipeline/fetch_squads.R           # AFL API club lists, latest season (--all: 2012 on)
 Rscript data_pipeline/fetch_fantasy_players.R  # AFL Fantasy player file -> raw_afl_fantasy_players
@@ -594,6 +667,7 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `fantasy_season_projections` | `project_fantasy_season.py`, `replay_fantasy_season.py` | Per player per after-round (−1 = pre-season) x source: expected season average and total, 10–90% ranges, games, chance of playing; home-and-away games only |
 | `fantasy_round_projections` | `project_fantasy_season.py` | Live per-round projections for the rest of the season (replaced each run); a bye has no fixture |
 | `brownlow_estimates` | `estimate_brownlow.py`, `seed_brownlow_backtest.py` | One per player per home-and-away game per source (`live` / `backtest`): p3/p2/p1, expected votes; keyed by fixture (not match) so rebuilding matches keeps locked live rows; a live row is written once and never changed |
+| `player_trends` | `project_trends.py`, `seed_trends_backtest.py` | Per season x after-round (−1 = pre-season) x window (`window_games`) x source (`live` / `backtest`) x listed player: games, season/recent fantasy points, every measure's season and recent values (`measures` jsonb), `unusual` (largest standardised gap, signed; in the impact's direction when the model is used), `drivers` (jsonb), `impact` (lasting impact; filled in-season, null pre-season), `prior_games` (last-season games in the baseline), `last_round`, `games_missed`; the "model agrees" cue is computed in `frontend/lib/trends.ts` (`agrees`), not stored; live re-run replaces that round only |
 
 R and Python never create or alter tables. R must never use `dbWriteTable(overwrite = TRUE)`.
 
@@ -667,7 +741,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── fantasy-frontend                 ✅ merged (/fantasy scoresheet table, player panel, /about/fantasy, round API additions)
 ├── fantasy-polish                   ✅ merged (season positions from the yearly articles, position chip colours)
 ├── tips-experimental                ✅ merged (lineup-aware tipping)
-├── fantasy-draft-mode               ← CURRENT: draft mode, your rankings CSV, export CSV
+├── fantasy-draft-mode               ✅ merged (draft mode, your rankings CSV, export CSV)
+├── fantasy-improvements-2           ← CURRENT: spec 5 (ramp-up; development adjustment not adopted), last-season column
 └── ...
 ```
 
