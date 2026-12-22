@@ -96,3 +96,10 @@ export const SearchIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M10 10l3.5 3.5" />
   </Icon>
 );
+
+/** Three bars, as the goal and behind posts laid flat: opens the site menu on narrow screens. */
+export const MenuIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M2 3.5h12M2 8h12M2 12.5h12" />
+  </Icon>
+);

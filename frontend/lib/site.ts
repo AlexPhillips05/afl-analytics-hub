@@ -2,3 +2,5 @@
 export const SITE_NAME = "Behind the Posts";
 export const SITE_DESCRIPTION =
   "AFL analysis from an Elo rating model: tips with win chances and margins, a projected ladder, and the working behind every number.";
+// Contact address shown in the footer and the narrow-screen menu. A placeholder until the site has its own domain.
+export const CONTACT_EMAIL = "placeholder@gmail.com";
