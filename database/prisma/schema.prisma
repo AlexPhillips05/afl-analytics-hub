@@ -22,6 +22,7 @@ model Team {
   ladderProjections LadderProjection[]
   eloSeasonRatings EloSeasonRating[]
   playerMatches PlayerMatch[]
+  playerTrends PlayerTrend[]
   brownlowProjections BrownlowProjection[]
   clubLists                ClubList[]
   fantasySeasonProjections FantasySeasonProjection[]
@@ -437,6 +438,7 @@ model Player {
   fantasySeasonProjections FantasySeasonProjection[]
   fantasyRoundProjections  FantasyRoundProjection[]
   injuryReports            InjuryReport[]
+  playerTrends             PlayerTrend[]
 
   @@map("players")
 }
@@ -776,4 +778,34 @@ model InjuryReport {
   @@id([updatedDate, playerId])
   @@index([season, updatedDate])
   @@map("injury_reports")
+}
+
+// Player trends (spec 2026-12-23-fantasy-player-trends): one row per season x after-round x window x source x
+// listed player. after_round -1 = pre-season (measures from the previous season as it finished). Written by
+// project_trends.py (live: one season x round replaced) and seed_trends_backtest.py (every backtest row replaced).
+model PlayerTrend {
+  season       Int
+  afterRound   Int      @map("after_round")
+  windowGames  Int      @map("window_games") // "window" is reserved in PostgreSQL
+  source       String // live / backtest
+  playerId     String   @map("player_id")
+  teamId       Int      @map("team_id")
+  games        Int
+  priorGames   Int      @default(0) @map("prior_games") // last season's games in the season baseline (early season)
+  lastRound    Int?     @map("last_round") // round number of his last game in the season the measures come from
+  gamesMissed  Int      @default(0) @map("games_missed") // his club's games after his last game, up to the as-of round
+  seasonFp     Float    @map("season_fp")
+  recentFp     Float    @map("recent_fp")
+  impact       Float? // expected lasting change in points; null pre-season or without an adopted model
+  unusual      Float // the largest standardised gap, signed; in the impact's direction when the model is used (the fallback ranking)
+  drivers      Json // up to 2 of {measure, season, recent, contribution}
+  measures     Json // {measure: [season, recent]}
+  modelVersion String   @map("model_version")
+  generatedAt  DateTime @default(now()) @map("generated_at") @db.Timestamptz(6)
+  player       Player   @relation(fields: [playerId], references: [id])
+  team         Team     @relation(fields: [teamId], references: [id])
+
+  @@id([season, afterRound, windowGames, source, playerId])
+  @@index([season, source, afterRound, windowGames])
+  @@map("player_trends")
 }

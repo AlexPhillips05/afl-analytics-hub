@@ -54,6 +54,8 @@ STEPS=(
   "Project fantasy season|python data_pipeline/project_fantasy_season.py"
   "Tip again with lineups (expected from the round projections)|python data_pipeline/predict_round.py"
   "Project Brownlow count (lineup-aware tips)|python data_pipeline/project_brownlow.py"
+  # Last, so a trends failure can't block the lineup re-tip above
+  "Project player trends|python data_pipeline/project_trends.py"
 )
 
 if $DRY_RUN; then
