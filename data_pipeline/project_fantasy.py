@@ -22,6 +22,8 @@ from fantasy.artifact import load
 from fantasy.estimates import LIVE, build_estimates
 from fantasy.features import build_features
 from fantasy.load import combine, games_frame, upcoming_frame
+from fantasy.ramp import RAMP_PATH, apply_ramp, load_ramp, ramp_buckets
+from fantasy.ranges import apply_ranges, load_ranges
 from fantasy.roster import build_roster, lineup_frame
 from fantasy_projection.calibration import LIVE_PATH, load as load_calibration
 from fantasy_projection.expected import expected_players
@@ -69,13 +71,25 @@ def main() -> int:
             return 0
         rows = rows.assign(fixture_id=rows["game_key"])
         preds = model.predict(rows)
-        written, deleted = write_live_estimates(conn, build_estimates(rows, preds, LIVE, model.version), open_ids,
-                                                now)
+        ramp = load_ramp()
+        if not RAMP_PATH.exists():
+            print("No ramp-up fit (data/fantasy_ramp.joblib): run fit_fantasy_ramp.py; projecting without it.",
+                  file=sys.stderr)
+        preds = apply_ramp(preds, ramp.multipliers(ramp_buckets(f).loc[rows.index]))
+        ranges = load_ranges()
+        if ranges is None:
+            print("No range fit (data/fantasy_ranges.joblib): run fit_fantasy_ranges.py; using the simulated ranges.",
+                  file=sys.stderr)
+        else:
+            preds = apply_ranges(preds, ranges)
+        version = (model.version + ("+ramp" if ramp.adopted else "")
+                   + ("+ranges" if ranges is not None and ranges.adopted else ""))
+        written, deleted = write_live_estimates(conn, build_estimates(rows, preds, LIVE, version), open_ids, now)
         top = read_top_estimates(conn, open_ids)
     named = sorted(set(lineups["team"])) if len(lineups) else []
     first = fixtures.iloc[0]
     print(f"{first['season']} round {first['round_number']}: {len(fixtures)} fixtures, {written} rows written, "
-          f"{deleted} removed ({model.version}); team sheets for {len(named)} clubs"
+          f"{deleted} removed ({version}); team sheets for {len(named)} clubs"
           + ("" if named else " (none yet: projecting each club's listed players most likely to play)"))
     for rank, (given, surname, status, score, p10, p90) in enumerate(top, start=1):
         print(f"  {rank:>2}. {given} {surname:<20} {score:5.1f} ({p10:.0f}-{p90:.0f}) {status}")

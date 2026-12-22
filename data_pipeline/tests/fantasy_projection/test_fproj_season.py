@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from fantasy.artifact import FantasyModel
+from fantasy.ramp import RampTable
 from fantasy.direct import fit_direct
 from fantasy.features import FeatureSettings, build_features
 from fantasy.rates import fit_rate
@@ -45,6 +46,8 @@ def world():
                                schedule, positions={"NEW": ["RUC"]}, injuries=injured_out("A2"))
     full = projection_inputs(model, availability, games, lists, dob, 2025, 5, as_of,
                              schedule, positions={"NEW": ["RUC"]}, injuries=injured_out("A2"))
+    inputs.full_args = {"pos": (model, availability, games, lists, dob, 2025, 5, as_of, schedule),
+                        "kw": {"positions": {"NEW": ["RUC"]}, "injuries": injured_out("A2")}}
     inputs.full = full
     return inputs
 
@@ -61,12 +64,12 @@ def test_inputs_shape_byes_and_new_player(world):
 
 
 def test_summary_rows(world):
-    rows = summarise(world, sigma=0.1, age_curve=IDENTITY, n_sims=500).set_index("player_id")
+    rows = summarise(world, sigma=0.1, adjust=IDENTITY, n_sims=500).set_index("player_id")
     assert list(rows.reset_index().columns) == list(SEASON_ROW_COLUMNS)
     a1 = rows.loc["A1"]
     assert 1.9 < a1["expected_games_remaining"] <= 2 and a1["season_total_p10"] <= a1["expected_season_total"]
     assert a1["season_avg_p10"] <= a1["expected_season_avg"] <= a1["season_avg_p90"]
-    older = summarise(world, sigma=0.1, age_curve=AgeCurve(b1=-0.05), n_sims=500).set_index("player_id")
+    older = summarise(world, sigma=0.1, adjust=AgeCurve(b1=-0.05), n_sims=500).set_index("player_id")
     assert older.loc["A1", "expected_rest_avg"] < a1["expected_rest_avg"]    # age 25.3 > 25: multiplier < 1
     assert len(round_rows(world, IDENTITY)) == len(world.rounds)
 
@@ -91,3 +94,47 @@ def test_matrix_rows_align_with_round_table(world):
         rounds = world.rounds[(world.rounds["player_id"] == pid) & world.rounds["game_key"].notna()]
         row = world.expected[i]
         np.testing.assert_allclose(row[~np.isnan(row)], rounds.sort_values("round_number")["expected_score"].to_numpy())
+
+
+def test_ramp_scales_games_after_a_short_break(world):
+    plain = world.full
+    args = world.full_args
+    ramped = projection_inputs(*args["pos"], **args["kw"], ramp=RampTable({"short": 0.5}))
+    ids = plain.players["player_id"].tolist()
+    a1, a4, b1 = ids.index("A1"), ids.index("A4"), ids.index("B1")
+    # A1 played round 5: s6 untouched; s8 follows A's bye, a short break whether or not he plays s6
+    assert ramped.expected[a1, 0] == plain.expected[a1, 0]
+    assert abs(ramped.expected[a1, 1] - 0.5 * plain.expected[a1, 1]) < 1e-9
+    assert abs(ramped.sd[a1, 1] - 0.5 * plain.sd[a1, 1]) < 1e-9
+    # A4 missed rounds 4 and 5: his next game is a short break
+    assert abs(ramped.expected[a4, 0] - 0.5 * plain.expected[a4, 0]) < 1e-9
+    # B plays every week and B1 played round 5: his first remaining game is untouched
+    assert ramped.expected[b1, 0] == plain.expected[b1, 0]
+    r = ramped.rounds.set_index(["player_id", "round_number"])["expected_score"]
+    q = plain.rounds.set_index(["player_id", "round_number"])["expected_score"]
+    assert abs(r[("A1", 8)] - 0.5 * q[("A1", 8)]) < 1e-9
+
+
+def test_no_or_unadopted_ramp_changes_nothing(world):
+    args = world.full_args
+    off = projection_inputs(*args["pos"], **args["kw"], ramp=RampTable({"short": 0.5}, adopted=False))
+    np.testing.assert_array_equal(np.nan_to_num(off.expected), np.nan_to_num(world.full.expected))
+
+
+def test_players_carry_development_columns(world):
+    p = world.full.players
+    assert {"established", "form_gap"} <= set(p.columns)
+    assert p["established"].dtype == bool and p["form_gap"].notna().all()
+
+
+def test_summarise_takes_any_adjustment(world):
+    class Half:
+        def for_players(self, players):
+            return np.full(len(players), 0.5)
+    plain = summarise(world.full, 0.0, IDENTITY, n_sims=50)
+    half = summarise(world.full, 0.0, Half(), n_sims=50)
+    ok = plain["expected_rest_avg"].notna()
+    np.testing.assert_allclose(half.loc[ok, "expected_rest_avg"], 0.5 * plain.loc[ok, "expected_rest_avg"])
+    r = round_rows(world.full, Half())
+    q = round_rows(world.full, IDENTITY)
+    np.testing.assert_allclose(r["expected_score"].dropna(), 0.5 * q["expected_score"].dropna())
