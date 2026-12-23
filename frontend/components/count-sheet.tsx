@@ -376,14 +376,16 @@ export function CountSheet({ sheet, projectedRounds, sort, games, player }: {
           {sheet.players.length} players by projected total, their expected votes each round, then votes so far,
           expected total, win and top 3 chances{counted ? " and actual votes" : ""}.
         </caption>
+        {/* Head cells stick on wide screens, later ones painting over earlier: the first round's head (it carries the
+            buttons' title, which overhangs the rounds after it) sits above them, the pinned Player head above all. */}
         <thead className="lg:[&_th]:sticky lg:[&_th]:top-0 lg:[&_th]:z-[3] lg:[&_th]:bg-ground
-          lg:[&_th:first-child]:z-[4]">
+          lg:[&_th[data-title]]:z-[4] lg:[&_th:first-child]:z-[5]">
           <tr>
             <th scope="col" className={`${ruled} sticky left-0 z-[2] bg-ground pl-7 ${headBase} text-left ${PIN_EDGE}`}>
               Player
             </th>
             <SummaryHeads place="start" counted={counted} ctx={ctx} />
-            {rounds.map((r) => {
+            {rounds.map((r, i) => {
               const chosen = r === asOf;
               return (
                 <th
@@ -392,14 +394,22 @@ export function CountSheet({ sheet, projectedRounds, sort, games, player }: {
                   aria-label={roundName(r)}
                   data-round={r}
                   data-after={chosen ? "true" : undefined}
+                  data-title={i === 0 ? "true" : undefined}
                   className={`${ruled} relative h-14 w-[26px] min-w-[26px] p-0 pb-2 align-bottom lg:h-[3.75rem] ${
-                    chosen ? afterRule : ""
+                    chosen ? `${afterRule} lg:after:top-6` : ""   // wide screens: the rule starts below the title
                   }`}
                 >
+                  {i === 0 ? (
+                    // The buttons' title (wide screens, where the round heads are buttons; phones pick in a select).
+                    <span aria-hidden="true" className={`absolute top-1 left-0 hidden lg:block ${headBase} pb-0`}>
+                      After round
+                    </span>
+                  ) : null}
                   {chosen ? (
+                    // Beside the rule below lg; on wide screens the title holds this space and the rule marks the round.
                     <span
                       aria-hidden="true"
-                      className={`absolute top-1 text-xs leading-4 font-semibold tracking-wide whitespace-nowrap
+                      className={`absolute top-1 text-xs lg:hidden leading-4 font-semibold tracking-wide whitespace-nowrap
                         uppercase ${
                         labelLeft ? "right-full mr-2.5" : "left-full ml-2.5"
                       }`}
