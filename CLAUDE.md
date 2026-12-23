@@ -57,6 +57,22 @@ This file provides full project context for Claude Code. Read this before making
     at every round of 2010–2026 (`calibrate_ladder.py`; constants in `ladder/calibration.py`). Fit on 2010–2021: holdout
     2022–2026 log loss 0.3341 vs 0.3681 fixed-strength (adopted). Pre-season top five: 86% projected vs 87% actual for
     the top 10 (was 94–98%)
+  - Lineup refit (2026-12-23, `calibrate_ladder_lineups.py`, spec `2026-12-23-ladder-sigma-lineups-design.md`; ladder look 2 on
+    2022–2026): each calibration checkpoint's tips shifted by the lineups it could have expected (next round: the sides that
+    played; later games: expected lineups from the fantasy replay's chances, centred per round; lineup `holdout_beta`).
+    Leave one season out chose sigma 120–150 (k 0), not smaller. Log loss per row: live (lineups, 110) 0.3360, refit 0.3366,
+    no lineups 0.3339; refit vs live +0.0006 (SE 0.0031, z +0.20, 90 club-season clusters, G/(G−1)) -> **KEEP SIGMA 110**.
+    Lineups don't measurably change the ladder's calibration (live vs no lineups +0.0021, z +0.49). Pre-season top five,
+    top 10: 81% projected (live) vs 84% actual. Caveats: no no-lineups leave-one-season-out fit was run, so 120–150 may be
+    what these seasons prefer rather than an effect of lineups; the backtest gives each player one flat chance across the
+    games left (live uses a chance per fixture); a game of the next round played weeks later (2025 Opening Round
+    Brisbane v Geelong, Gold Coast v Essendon) got its actual side: 4 of 2,052 sheet sides, too few to move the result. On any
+    re-run (ladder look 3), use the sheet only for next-round games within about 6 days of the round's first game
+- Ladder sorting and replays (`model-tweaks`; specs/plans 2026-12-23): Part A: every ladder heading sorts (`sort`/`dir` in the URL; default
+  pre-season `projpts`, else ladder order; projected columns Proj Pts · Proj % · Proj W after Pts and %). Part B: `ladder_projections` keyed by `after_round` (−1 pre-season, 0 Opening Round, 1–24) and `source`;
+  `seed_ladder_backtest.py` writes 2022–2026 backtest rows (2,196 rows; Stage A Elo frozen per round, Stage A margin line, no lineups, 10,000 runs,
+  fixed seed; not a holdout look); live rounds are kept from 2027 (a live run replaces only its round). `/api/ladder?round=`, `/api/ladder/rounds`;
+  the page has an "After round" select at every width (a complete season ends with "Round 24 (final ladder)", from `final_round` in `/api/ladder`), a Finished column (actual final place) and a "Reconstructed" line on backtest rounds; a replay's Rating is each club's rating as at that round; sigma refit with lineups done 2026-12-23: kept 110 (see Projected ladder, Lineup refit)
 - Frontend polish (`frontend-polish`): fluoro warmed to #edff33 (the limit before it clashes with Richmond, Delta E
   30.4); dark mode is a charcoal ground (#1d1d1a) under the same #141414 band as light mode; fluoro blocks and the seam
   edged in marker-ink in both modes; only white club fields (`isPale`) get the ink edge, in light mode only; a round's
@@ -329,14 +345,28 @@ This file provides full project context for Claude Code. Read this before making
     to interact with lineups (`outcome_scale`, `k_early`, `tau`, `carryover`) re-tuned with lineups on (more
     overfit chances, bigger rating change); (b) a full re-run of the two-stage `tune_elo.py` search with lineup-aware
     updates (most compute, most holdout risk). Spec `docs/superpowers/specs/2026-12-19-lineup-elo-design.md`
-  - Follow-ups: recheck the ladder's strength-offset sigma (injuries are now
-    partly explained); finals excluded from the baseline (CV only). Re-running `train_lineup.py` re-scores a holdout that now includes
+  - Follow-ups: finals excluded from the baseline (CV only). Ladder sigma check (2026-12-23, one-off): re-simulating the live 2027 pre-season ladder
+    with each tip's lineup term removed (the counterfactual dropped it from both the probability, an Elo logistic on the gap without lineups, and the margin, lineup Elo × `MARGIN_SLOPE`) moved finals chances by mean 4.39 pp, max 13.3 pp (GWS −13.3, Brisbane −11.4,
+    Melbourne −10.9, West Coast +8.8) against the pre-set threshold (any club ≥ 5 pp or mean ≥ 2 pp): a sigma refit was worth testing.
+    Refit done (see Projected ladder, Lineup refit): KEEP SIGMA 110 (the refit, with lineups on, chose larger sigmas, 120–150, and scored no better). Re-running `train_lineup.py` re-scores a holdout that now includes
     newer seasons: bump `HOLDOUT_LOOKS` and treat it as a new look (adoption was decided on look 1)
   - Watch (2027): if the first team sheets name a substitute, sheet sides read about −20 Elo against the 23-player baseline in
     mixed (sheet vs expected) games; check when sheets arrive
   - Run order: `update_round.sh` tips right after `load_player_matches.py` (needs `player_matches`); `predict_round.py` skips lineups
     (plain Elo, `lineup_source` null, no `+lineup` in `model_version`, warning on stderr) if `player_matches` is empty or older than
     the latest match, or if computing them fails. A side with no adjustment has source none; a game is labelled by its adjusted sides
+- Attack/defence ratings (`model-tweaks`, experiment, 2026-12-23; spec `docs/superpowers/specs/2026-12-23-offdef-ratings-design.md`,
+  plan `docs/superpowers/plans/2026-12-23-offdef-ratings.md`): per-team attack and defence ratings in points (`offdef/`:
+  expected score = league average + attack − opponent's defence ± home points; updated from scoring shots + score, variant B
+  also inside 50s), blended into Elo + lineups (margin: linear on elo_diff, vai_diff, lineup_diff, od_margin; probability:
+  the live gap shifted by the blend's margin change in Elo points, via the baseline's points per Elo). **Not adopted**:
+  variant A chosen (B vs A MAE +0.012, SE 0.016); CV (1,426 games) vs Elo + lineups: MAE 28.327 -> 28.296 (−0.031,
+  SE 0.058, z −0.53), bits 0.1541 -> 0.1512 -> CV gate FAIL; holdout not scored (no look used; lineup looks stay 2).
+  od_margin correlates 0.94 with the baseline margin; on its own (linear margin on od_margin, probability from a fitted margin curve) MAE 28.75, bits 0.1355; bits by phase vs baseline:
+  R0–5 +0.002, R6–12 −0.002, R13–18 −0.005, R19+ −0.007 (no help with the mid-season gap); tips flipped 2.7%. Per-fold
+  tuning hit no grid edges. `data/offdef_model.joblib` has `adopted=False` (its `blend_beta` is not a lineup beta; baseline coefficients stored for `shifted_prob`); nothing reads it. Design note: shifting the
+  gap by γ·od_margin with γ = od coef / elo coef of the blend fit double-counts Elo when the extra input is correlated
+  with it (first run: bits 0.066); it worked for lineups only because lineup_diff is nearly independent of Elo
 ---
 
 ## Tech Stack
@@ -412,6 +442,7 @@ afl-analytics-hub/
 │   ├── tune_elo.py             # Two-stage constant tuning (Stage A holdout gate, Stage B refit)
 │   ├── fetch_lineups.R         # R: next round's team sheets (AFL API) -> raw_afl_lineups (fully replaced)
 │   ├── train_elo_lineup.py     # Phase 2 lineup-aware Elo (shared β): CV + holdout -> data/elo_lineup_model.joblib, elo_lineup_report.json (not adopted)
+│   ├── train_offdef.py         # Attack/defence ratings blended with Elo + lineups: CV + holdout (only if CV passes) + refit -> data/offdef_model.joblib, offdef_report.json (not adopted)
 │   ├── train_lineup.py         # Lineup model: grid CV + single holdout + refit -> data/lineup_model.joblib, lineup_report.json
 │   ├── train_fantasy.py        # Fantasy model: CV + single holdout + final refit -> data/fantasy_*.joblib, fantasy_report.json
 │   ├── fit_fantasy_ramp.py     # Fantasy return ramp-up factors on out-of-fold scores -> data/fantasy_ramp.joblib
@@ -430,12 +461,14 @@ afl-analytics-hub/
 │   ├── project_fantasy_season.py # live season projection (pre-season or after a round) -> fantasy_season/round_projections
 │   ├── replay_fantasy_season.py # projection fit (--fit) and 2022–2026 replay -> data/fantasy_projection_report.json
 │   ├── project_ladder.py       # ladder projection for the latest fixtured season -> ladder_projections
+│   ├── seed_ladder_backtest.py # 2022–2026 ladder replays (backtest rows in ladder_projections)
 │   ├── calibrate_ladder.py     # ladder strength-offset fit: backtest 2010–2026 -> data/ladder_calibration.json
-│   ├── data/                   # Local outputs (gitignored): tuned_config.json, layer2_model.joblib, ladder_calibration.json,
+│   ├── calibrate_ladder_lineups.py # ladder sigma refit with lineup-adjusted tips, 2022–2026 (not adopted) -> data/ladder_lineup_calibration.json
+│   ├── data/                   # Local outputs (gitignored): tuned_config.json, layer2_model.joblib, ladder_calibration.json, ladder_lineup_calibration.json,
 │   │                           # brownlow_model.joblib, brownlow_holdout_model.joblib, brownlow_report.json,
 │   │                           # brownlow_projection_report.json, lineup_model.joblib, lineup_report.json, elo_lineup_model.joblib, elo_lineup_report.json, fantasy_model.joblib, fantasy_holdout_model.joblib,
 │   │                           # fantasy_report.json, fantasy_projection_fit.joblib, fantasy_projection_live.joblib, fantasy_ramp.joblib, fantasy_ranges.joblib, trends_model.joblib, trends_holdout_model.joblib, trends_report.json,
-│   │                           # fantasy_projection_report.json
+│   │                           # fantasy_projection_report.json, offdef_model.joblib, offdef_report.json
 │   ├── pyproject.toml          # pytest config (pythonpath=".", testpaths="tests")
 │   ├── requirements.R          # R package dependencies installer script
 │   ├── requirements.txt        # Python data processing & modeling dependencies (incl. pytest)
@@ -470,9 +503,10 @@ afl-analytics-hub/
 │   │                           # calibration.py (SETTINGS), debias.py, replay.py, run.py
 │   ├── lineups/                # lineup-aware tipping (pure except run.py, which reads the database): values, strength (sub weight), baseline, model (beta, folds, artifact), elo_link.py + elo_model.py (phase 2, not adopted),
 │   │                           # live (sheet/expected sides, centring), notes, run (live adjustments)
+│   ├── offdef/                 # attack/defence ratings (pure, not adopted): config, engine, tuning, blend (shifted_prob), artifact
 │   ├── predictions/            # prediction rows from Elo + margin model (build.py); rating_scale.py (points per Elo)
 │   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), runner (run.py),
-│   │                           # strength-offset calibration (calibration.py, backtest.py, fitting.py)
+│   │                           # strength-offset calibration (calibration.py, backtest.py, fitting.py); lineup refit (lineup_checkpoints.py, lineup_gate.py; not adopted)
 │   └── tests/                  # pytest: elo/ and features/ (pure), db/ (integration; needs TEST_DATABASE_URL)
 │
 ├── docs/superpowers/           # Design specs (specs/) and implementation plans (plans/)
@@ -592,6 +626,7 @@ python data_pipeline/project_trends.py         # live player trends (run by upda
 python data_pipeline/project_fantasy.py        # live fantasy projections for the next round (locked at first bounce)
 python data_pipeline/train_lineup.py           # by hand: lineup model CV + holdout + refit (minutes); a re-run re-scores the 2022+ holdout, so bump HOLDOUT_LOOKS and treat it as a new look; update_round/update_lineups/update_injuries re-run predict_round.py (and project_brownlow.py) so tips use lineups
 python data_pipeline/train_elo_lineup.py      # by hand: phase 2 lineup-aware Elo (shared β) CV + holdout; not adopted; re-running re-scores the holdout (a new lineup look)
+python data_pipeline/train_offdef.py          # by hand: attack/defence ratings CV (~4 min); scores the 2022+ holdout only if CV passes (that would be attack/defence look 1, lineup look 3); not adopted
 python data_pipeline/train_fantasy.py          # by hand, once a season: fantasy CV + holdout + final model (~45 min: ranges are fitted out-of-fold)
 python data_pipeline/fit_fantasy_ramp.py         # by hand, after train_fantasy.py, before replay_fantasy_season.py --fit: return ramp-up on out-of-fold scores (fit 2015-2018, gate 2019/2021) -> data/fantasy_ramp.joblib (several minutes)
 python data_pipeline/fit_fantasy_ranges.py       # by hand, after fit_fantasy_ramp.py, before seed_fantasy_backtest.py: per-game ranges from out-of-fold errors (fit 2015-2018, check 2019/2021) -> data/fantasy_ranges.joblib (~25 min)
@@ -607,7 +642,9 @@ python data_pipeline/replay_fantasy_season.py --final # by hand: only each repla
 Rscript data_pipeline/fetch_injury_list.R      # AFL.com.au injury list -> raw_afl_injury_list (--backfill 2020: Wayback, ~3.5 h)
 python data_pipeline/load_injury_list.py       # injury list snapshots -> injury_reports (seconds)
 python data_pipeline/project_ladder.py         # optional: ladder only (predict_round.py already runs it)
+python data_pipeline/seed_ladder_backtest.py  # by hand: 2022-2026 ladder replays (backtest rows; re-run after load_matches.py)
 python data_pipeline/calibrate_ladder.py       # optional: re-fit the ladder's strength spread (several minutes)
+python data_pipeline/calibrate_ladder_lineups.py # by hand: ladder sigma refit with lineups (2022-2026, ~2 min; look 2 done, a re-run is look 3)
 python data_pipeline/tune_elo.py               # optional: re-run tuning (~1 min)
 ```
 Integration tests use `afl_analytics_test` and empty it on each run. After adding a migration, also run
@@ -646,7 +683,7 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `fixtures` | `load_fixture.py` | Upserted, never deleted; AFL Tables names; `match_id` links played games (nulled when matches are rebuilt, re-linked by `load_fixture.py`) |
 | `predictions` | `predict_round.py`, `seed_backtest.py` | One per fixture per source (`live` / `backtest`); a live row locks at first bounce (or when its result arrives) and never changes; also lineup adjustment per side (`home_lineup`/`away_lineup`, Elo points), `lineup_source` (sheet/expected/none) and `lineup_notes` (live only) |
 | `elo_current` | `predict_round.py` | Each team's Elo rating (TUNED_CONFIG) after the latest match |
-| `ladder_projections` | `predict_round.py`, `project_ladder.py` | One row per club for the latest fixtured season: expected wins/points/percentage, finals/top-4/first chances, finishing-place shares |
+| `ladder_projections` | `predict_round.py`, `project_ladder.py`, `seed_ladder_backtest.py` | One row per season × `after_round` (−1 pre-season) × `source` (`live` / `backtest`) × club: expected wins/points/percentage, finals/top-4/first chances, finishing-place shares; a live run replaces only its round; `seed_ladder_backtest.py` replaces every backtest row |
 | `rating_scale` | `predict_round.py` | One row: points of predicted margin per Elo point (margin model's `elo_diff` slope, or Elo's own scale) |
 | `elo_season_ratings` | `predict_round.py` | Each club's rating for its next game in the latest fixtured season (carried over before it starts) |
 | `raw_afl_player_stats` | `fetch_player_stats_afl.R` | AFL API player stats per player per match, 2012 onwards; values untouched apart from renaming; fully replaced each fetch; no FKs |
@@ -742,7 +779,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── fantasy-polish                   ✅ merged (season positions from the yearly articles, position chip colours)
 ├── tips-experimental                ✅ merged (lineup-aware tipping)
 ├── fantasy-draft-mode               ✅ merged (draft mode, your rankings CSV, export CSV)
-├── fantasy-improvements-2           ← CURRENT: spec 5 (ramp-up; development adjustment not adopted), last-season column
+├── fantasy-improvements-2           ✅ merged (spec 5 ramp-up; development adjustment not adopted; last-season column; player trends)
+├── model-tweaks                     ← CURRENT: Squiggle comparison; mid-season K, margin shrink and attack/defence ratings tried (none adopted)
 └── ...
 ```
 
@@ -829,6 +867,22 @@ predictions; the Tier-0 sections below document the reasoned baseline (`EloConfi
 **Reading it:** the data prefers softer outcomes (`outcome_scale` 18) with a big early-season K that decays fast
 (`k_early` 88, `tau` 2): ratings re-sort hard in the first rounds, then settle. The winner-side autocorrelation
 correction adds nothing on bits (`mov_correction` → 0), and scoring shots deserve even more weight (80/20).
+
+**Against the Squiggle leaderboard (2026-12-23; backtest vs live models, all games incl. finals):** bits rank 1, 2, 10,
+16, 23 for 2022–2026 (ours 45.9 / 34.5 / 28.8 / 46.0 / 45.9; field median 36.4 / 27.5 / 27.5 / 46.7 / 49.6); MAE ranks
+1, 13, 13, 15, 17; 2026 tips 161 (rank 4) vs 153.8 expected from our own probabilities (luck). Probabilities are well
+calibrated (best pooled temperature 1.06: +0.5 bits over five seasons, not worth fitting). The 2026 bits gap to the
+Aggregate (−5.5, SE 3.0) came mostly from games where we were more confident than the field (−4.3 bits on 55 games,
+rounds 6–18). Bookmakers (Squiggle "Punters") over 2022–2026: bits 210.6 vs ours 201.0 (we led 2022–23, they led
+2025–26); a 50/50 blend 209.3. Odds stay excluded (model independence).
+
+**Tried and not adopted (2026-12-23, walk-forward CV on the usual 1,426 games, K settings re-tuned per fold):**
+- Higher mid-season K: a second, slower decay `k_mid·exp(−r/tau_mid)` added to the curve. Training data chose
+  `k_mid` = 0 in 6 of 7 folds; CV bits −0.0005/game (z −2.4, worse), MAE +0.003. A full grid (k_mid 8–32, tau_mid
+  6–40, `k_late` re-tuned) made rounds 6–18 worse even in-sample (−0.002 to −0.005 bits/game). Elo already reacts to
+  results about as well as it can; the field's mid-season edge is information beyond results
+- Margin shrink: out-of-fold actual-on-predicted slope 0.91 in CV (0.79–1.02 by season; holdout 0.88–0.97), but a
+  shrink fitted on earlier folds only gives MAE −0.022 (SE 0.061). Not adopted
 
 ### Season Carryover — Tier-0
 ```python
