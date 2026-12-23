@@ -1,4 +1,7 @@
 """SQL for the API. Every function takes an open connection and only reads."""
+from datetime import date
+
+
 
 # One row per predicted game for a source, with its result once played.
 _GAMES = """
@@ -96,9 +99,10 @@ def ladder_seasons(conn) -> list[int]:
     return [s for (s,) in _all(conn, "SELECT season FROM matches UNION SELECT season FROM fixtures ORDER BY 1 DESC")]
 
 
-def ladder_rows(conn, season: int) -> list[tuple]:
+def ladder_rows(conn, season: int, through: date | None = None) -> list[tuple]:
     """(team, played, wins, losses, draws, points_for, points_against) for every club with a home-and-away result or
-    fixture in the season. Unordered: main.py applies the ladder order."""
+    fixture in the season. Unordered: main.py applies the ladder order. `through` counts only results on or before
+    that date (None: every result)."""
     return _all(conn, """
         WITH clubs AS (
             SELECT home_team_id AS team_id FROM matches WHERE season = %(s)s AND NOT is_final
@@ -107,16 +111,16 @@ def ladder_rows(conn, season: int) -> list[tuple]:
             UNION SELECT away_team_id FROM fixtures WHERE season = %(s)s AND NOT is_final
         ), games AS (
             SELECT home_team_id AS team_id, home_goals * 6 + home_behinds AS pf, away_goals * 6 + away_behinds AS pa
-            FROM matches WHERE season = %(s)s AND NOT is_final
+            FROM matches WHERE season = %(s)s AND NOT is_final AND (%(t)s::date IS NULL OR date <= %(t)s)
             UNION ALL
             SELECT away_team_id, away_goals * 6 + away_behinds, home_goals * 6 + home_behinds
-            FROM matches WHERE season = %(s)s AND NOT is_final
+            FROM matches WHERE season = %(s)s AND NOT is_final AND (%(t)s::date IS NULL OR date <= %(t)s)
         )
         SELECT t.name, count(g.team_id), coalesce(sum((g.pf > g.pa)::int), 0), coalesce(sum((g.pf < g.pa)::int), 0),
                coalesce(sum((g.pf = g.pa)::int), 0), coalesce(sum(g.pf), 0), coalesce(sum(g.pa), 0)
         FROM clubs c JOIN teams t ON t.id = c.team_id LEFT JOIN games g ON g.team_id = c.team_id
         GROUP BY t.name
-    """, {"s": season})
+    """, {"s": season, "t": through})
 
 
 def ladder_meta(conn, season: int) -> tuple:
@@ -131,15 +135,33 @@ def ladder_meta(conn, season: int) -> tuple:
     return as_of, latest[0][0] if latest else None, unplayed
 
 
-def ladder_projection_rows(conn, season: int) -> list[tuple]:
+def ladder_final_round(conn, season: int) -> int | None:
+    """The season's last home-and-away round number (from played matches), or None before any result."""
+    return _all(conn, "SELECT max(round_number) FROM matches WHERE season = %s AND NOT is_final", (season,))[0][0]
+
+
+def ladder_projection_rounds(conn, season: int) -> tuple[str | None, list[int]]:
+    """(source, rounds ascending) of the season's stored projections: live if it has any, else backtest."""
+    found = _all(conn, """
+        SELECT source, array_agg(DISTINCT after_round ORDER BY after_round) FROM ladder_projections
+        WHERE season = %s GROUP BY source
+    """, (season,))
+    by_source = dict(found)
+    for source in ("live", "backtest"):
+        if source in by_source:
+            return source, list(by_source[source])
+    return None, []
+
+
+def ladder_projection_rows(conn, season: int, after_round: int, source: str) -> list[tuple]:
     """(team, simulations, generated_at, expected_wins, expected_points, expected_percentage, p_finals, p_top4,
-    p_first, positions) for a projected season."""
+    p_first, positions, as_of) for one stored projection."""
     return _all(conn, """
         SELECT t.name, p.simulations, p.generated_at, p.expected_wins, p.expected_points, p.expected_percentage,
-               p.p_finals, p.p_top4, p.p_first, p.positions
+               p.p_finals, p.p_top4, p.p_first, p.positions, p.as_of
         FROM ladder_projections p JOIN teams t ON t.id = p.team_id
-        WHERE p.season = %s
-    """, (season,))
+        WHERE p.season = %s AND p.after_round = %s AND p.source = %s
+    """, (season, after_round, source))
 
 
 RATINGS_RUN = "tuned"   # run_elo_history.py's TUNED_CONFIG run: the ratings the tips use
@@ -218,6 +240,21 @@ def ladder_ratings(conn, season: int) -> dict[str, float]:
         WHERE m.season = %(s)s
         ORDER BY s.team_id, m.date DESC, m.afltables_game DESC
     """, {"run": RATINGS_RUN, "s": season}))
+
+
+def ladder_ratings_as_of(conn, season: int, as_of: date | None) -> dict[str, float]:
+    """Each club's rating as it stood after the games dated `as_of`: the rating going into its first game of the
+    season after that date (None: its first game, the carried-over rating), else its last rating on or before it."""
+    cut = as_of or date.min
+    return dict(_all(conn, f"""
+        SELECT DISTINCT ON (s.team_id) t.name,
+               CASE WHEN m.date > %(cut)s THEN s.rating_pre ELSE s.rating_post END
+        {_SIDES}
+        JOIN teams t ON t.id = s.team_id
+        WHERE m.season = %(s)s
+        ORDER BY s.team_id, (m.date > %(cut)s) DESC,
+                 CASE WHEN m.date > %(cut)s THEN m.date END ASC, m.date DESC, m.afltables_game DESC
+    """, {"run": RATINGS_RUN, "s": season, "cut": cut}))
 
 
 def brownlow_seasons(conn) -> list[tuple[int, str, list[int]]]:

@@ -6,6 +6,7 @@ projection does, then plays on. No checkpoint can see a later result. Pure: no d
 """
 import itertools
 from dataclasses import dataclass
+from datetime import date
 
 from elo.config import EloConfig
 from elo.engine import EloEngine
@@ -35,6 +36,9 @@ class Checkpoint:
     remaining: list[Remaining]
     teams: list[str]               # name order (as the live projection)
     ratings: dict[str, float]      # each club's rating at the checkpoint (VAI excluded)
+    as_of: date | None = None      # date of the last result included
+    games: tuple[MatchResult, ...] = ()          # the remaining games (same order as `remaining`)
+    pres: tuple[dict[str, float], ...] = ()      # EloEngine.predict output for each remaining game
 
     @property
     def share_remaining(self) -> float:
@@ -79,7 +83,8 @@ def season_checkpoints(engine: EloEngine, season_matches: list[MatchResult], mar
             season=season, after_round=after_round, played=[_game(x) for x in home_away[:cut]],
             remaining=[Remaining(x.home_team, x.away_team, float(p["expected_home_win_prob"]), float(margin(p)))
                        for x, p in zip(rest, pres)],
-            teams=teams, ratings=ratings,
+            teams=teams, ratings=ratings, as_of=home_away[cut - 1].date if cut else None,
+            games=tuple(rest), pres=tuple(pres),
         ))
     engine.process_matches(home_away[done:] + finals)
     return points

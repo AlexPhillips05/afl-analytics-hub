@@ -99,11 +99,13 @@ def coordinate_search(
     grids: Mapping[str, Sequence[float]] = TUNABLE_GRIDS,
     max_passes: int = 10,
     min_improvement: float = 1e-4,
+    setter: Callable[[object, str, float], object] = with_value,
 ) -> SearchResult:
     """Tune one setting at a time over its grid (others fixed), repeating passes until nothing changes.
 
     `evaluate` scores a config; higher is better. A new value is adopted only if it beats the
     current best by more than `min_improvement`, so noise can't cause churn.
+    `setter(config, name, value)` returns a changed copy (default `with_value`, for EloConfig).
     """
     best = start
     best_score = start_score = evaluate(start)
@@ -116,11 +118,11 @@ def coordinate_search(
         changed = False
         sensitivity = {}
         for name, grid in grids.items():
-            scores = {value: evaluate(with_value(best, name, value)) for value in grid}
+            scores = {value: evaluate(setter(best, name, value)) for value in grid}
             sensitivity[name] = (min(scores.values()), max(scores.values()))
             top_value = max(scores, key=scores.get)
             if scores[top_value] > best_score + min_improvement:
-                best, best_score, changed = with_value(best, name, top_value), scores[top_value], True
+                best, best_score, changed = setter(best, name, top_value), scores[top_value], True
         if not changed:
             converged = True
             break

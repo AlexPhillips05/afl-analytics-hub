@@ -307,6 +307,8 @@ model EloCurrent {
 model LadderProjection {
   season             Int
   teamId             Int       @map("team_id")
+  afterRound         Int       @map("after_round") // -1 pre-season, 0 Opening Round, 1-24: latest round with a result included
+  source             String // "live" or "backtest"
   asOf               DateTime? @map("as_of") @db.Date // date of the last result included; null before the season
   simulations        Int
   generatedAt        DateTime  @map("generated_at") @db.Timestamptz(6)
@@ -319,7 +321,7 @@ model LadderProjection {
   positions          Float[] // share of runs finishing in each place, 1st first
   team               Team      @relation(fields: [teamId], references: [id])
 
-  @@id([season, teamId])
+  @@id([season, afterRound, source, teamId])
   @@map("ladder_projections")
 }
 

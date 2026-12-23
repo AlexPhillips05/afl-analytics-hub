@@ -14,6 +14,7 @@ class LadderRun:
     clubs: int
     remaining: int
     as_of: date | None
+    after_round: int        # -1 before the season
     sigma: float            # per-club strength spread used (Elo points); 0 = fixed-strength
     top: list[Projection]   # the three clubs most likely to play finals
 
@@ -26,15 +27,17 @@ def project_season(conn, team_ids: dict[str, int], now: datetime) -> LadderRun |
     sigma = stage_sigma(share_remaining(len(inputs.played), len(inputs.remaining)), SIGMA0, SIGMA_K)
     projections = simulate(inputs.played, inputs.remaining, inputs.teams, finals_spots(season),
                            mean_total(conn, season), sigma=sigma, slope=MARGIN_SLOPE)
-    replace_projections(conn, season, projections, team_ids, inputs.as_of, SIMULATIONS, now)
+    replace_projections(conn, season, projections, team_ids, inputs.as_of, SIMULATIONS, now,
+                        inputs.after_round)
     top = sorted(projections, key=lambda p: (-p.finals, -p.expected_points))[:3]
-    return LadderRun(season, len(projections), len(inputs.remaining), inputs.as_of, sigma, top)
+    return LadderRun(season, len(projections), len(inputs.remaining), inputs.as_of, inputs.after_round, sigma, top)
 
 
 def describe(run: LadderRun | None) -> str:
     if run is None:
         return "Ladder: no fixtures, nothing to project"
+    after = f"round {run.after_round}" if run.after_round >= 0 else "pre-season"
     leaders = ", ".join(f"{p.team} {p.finals:.0%}" for p in run.top)
     return (f"Ladder {run.season}: {SIMULATIONS:,} simulations of {run.remaining} remaining games for {run.clubs} "
-            f"clubs, strength spread ±{run.sigma:.0f} Elo (results to {run.as_of or 'none yet'}); "
+            f"clubs, strength spread ±{run.sigma:.0f} Elo (after {after}; results to {run.as_of or 'none yet'}); "
             f"most likely finalists: {leaders}")

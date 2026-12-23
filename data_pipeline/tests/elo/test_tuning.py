@@ -132,3 +132,19 @@ def test_coordinate_search_stops_at_max_passes_without_converging():
     assert result.passes == 1
     assert result.converged is False
     assert result.best_config.k_early == 40.0
+
+
+def test_coordinate_search_uses_a_custom_setter_for_other_config_types():
+    from dataclasses import dataclass, replace
+
+    @dataclass(frozen=True)
+    class Toy:
+        x: float = 0.0
+
+    result = coordinate_search(
+        lambda c: -abs(c.x - 3.0), Toy(), grids={"x": (0.0, 1.0, 2.0, 3.0, 4.0)},
+        setter=lambda c, name, value: replace(c, **{name: value}),
+    )
+
+    assert result.best_config.x == 3.0
+    assert result.converged

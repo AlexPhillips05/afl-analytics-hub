@@ -25,7 +25,7 @@ export default function AboutLadderPage() {
         </p>
         <p>
           The table itself follows the real ladder: points, then percentage. Before the first game every club is
-          level, so until then clubs are listed in projected order, by expected points and then expected percentage.
+          level, so until then clubs are listed in projected order, by expected points and then expected percentage. Every column heading sorts the table; the dividers and rank stay with the real ladder.
         </p>
         <p>
           A rating is only the model&apos;s best guess, and early in a season it can be well off. So each run also
@@ -42,6 +42,17 @@ export default function AboutLadderPage() {
           the nudges the projection was too sure of itself: before 2027 it put the five top-rated clubs at 94 to 98%
           to make the top 10, yet from 2010 to 2026 such clubs made it 87% of the time (65 of 75).
           Run back over those same seasons with the nudges, the projection gives them about 86%.
+        </p>
+      </Section>
+
+      <Section id="past-seasons" title="Past seasons">
+        <p>
+          From 2022, any season can be replayed round by round with the &ldquo;After round&rdquo; menu above the ladder: the table shows
+          the ladder as it stood after that round and the projection made from it, with each club&apos;s actual finish
+          beside it and each club&apos;s rating as it stood at that round. For 2022 to 2026 these projections are reconstructed: ratings are frozen at each round from a
+          version of the model that never saw those seasons, and team selections are left out, since past expected
+          line-ups can&apos;t be rebuilt. From 2027 the ladder keeps each round&apos;s live projection exactly as it was
+          shown.
         </p>
       </Section>
 

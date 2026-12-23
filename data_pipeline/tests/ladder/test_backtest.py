@@ -99,3 +99,20 @@ def test_mean_totals_average_home_and_away_totals_per_season():
     totals = mean_totals(season(2010))
 
     assert totals[2010] == pytest.approx(sum(x.home_score + x.away_score for x in season(2010)[:5]) / 5)
+
+
+def test_checkpoints_carry_the_date_of_the_last_result_included():
+    points = backtest_checkpoints(season(2010) + season(2011), EloConfig(), {2011}, ZERO_MARGIN)[2011]
+    assert [(cp.after_round, cp.as_of) for cp in points] == [(None, None), (0, date(2011, 3, 1)), (1, date(2011, 3, 9))]
+
+
+def test_checkpoints_keep_remaining_games_and_pre_game_inputs():
+    matches = season(2010)
+    points = season_checkpoints(EloEngine(EloConfig()), matches, ZERO_MARGIN)
+    for cp in points:
+        assert len(cp.games) == len(cp.pres) == len(cp.remaining)
+        for game, pre, rem in zip(cp.games, cp.pres, cp.remaining):
+            assert (game.home_team, game.away_team) == (rem.home, rem.away)
+            assert rem.home_win_prob == float(pre["expected_home_win_prob"])
+    assert points[0].games[0] == matches[0]
+    assert all(not g.is_final for cp in points for g in cp.games)

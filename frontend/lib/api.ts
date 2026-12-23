@@ -80,6 +80,7 @@ export type LadderTeam = {
   points: number;
   rating: number | null; // Elo (lib/ratings.ts shows it as points vs average); null if not rated this season
   projection: LadderProjection | null;
+  finished: number | null; // final place, once the season is over (replays of past seasons)
 };
 
 export type Ladder = {
@@ -90,6 +91,9 @@ export type Ladder = {
   status: "pre-season" | "in-progress" | "final";
   projection_run: { simulations: number; generated_at: string } | null;
   points_per_elo: number | null; // points of predicted margin per Elo point
+  after_round: number | null; // -1 pre-season, 0 Opening Round, 1-24; null when unknown
+  source: "live" | "backtest" | null;
+  final_round?: number | null; // a complete season's last home-and-away round (its button opens the final ladder)
   teams: LadderTeam[];
 };
 
@@ -146,7 +150,8 @@ export const getRounds = (p: { season?: number; source?: Source }) => get<RoundI
 export const getTips = (p: { season?: number; round?: number; source?: Source }) => get<RoundTips>("/api/tips", p);
 export const getAccuracy = (p: { season?: number; source?: Source }) => get<Accuracy>("/api/accuracy", p);
 export const getLadderSeasons = () => get<number[]>("/api/ladder/seasons");
-export const getLadder = (p: { season?: number }) => get<Ladder>("/api/ladder", p);
+export const getLadder = (p: { season?: number; round?: number }) => get<Ladder>("/api/ladder", p);
+export const getLadderRounds = (season: number) => get<number[]>("/api/ladder/rounds", { season });
 export const getRatingSeasons = () => get<number[]>("/api/ratings/seasons");
 export const getRatingHistory = (p: { season?: number }) => get<RatingHistory>("/api/ratings/history", p);
 

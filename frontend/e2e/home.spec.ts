@@ -155,7 +155,7 @@ test("the focus colour is ink in both colour modes, never fluoro", async ({ page
 
 test("ladder: the Elo switch changes the Rating column, and Ratings remembers it", async ({ page }) => {
   await page.goto("/ladder");
-  const rating = page.locator("tr[data-club]").first().locator("td").nth(2);   // Pts, %, Rating
+  const rating = page.locator("tr[data-club]").first().locator("td").nth(5);   // Pts, %, Proj Pts, Proj %, Proj W, Rating
   await expect(rating).toHaveText(/^[+−]\d+\.\d/);
 
   await page.getByRole("radio", { name: "Elo" }).check();
