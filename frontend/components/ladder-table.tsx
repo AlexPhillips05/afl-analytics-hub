@@ -5,11 +5,13 @@ import { FinishStrip, finishStripWidth } from "@/components/finish-strip";
 import { PIN_EDGE } from "@/components/pin-edge";
 import { LadderRating } from "@/components/ladder-rating";
 import type { Ladder, LadderTeam } from "@/lib/api";
-import { chance, ordinal } from "@/lib/ladder";
+import {
+  chance, defaultSortKey, ladderHref, nextLadderSort, ordinal, type LadderSort, type LadderSortKey,
+} from "@/lib/ladder";
 import { team as clubFor } from "@/lib/teams";
 
 const num = "px-2 py-2.5 text-right whitespace-nowrap";
-const headBase = "px-2 pb-2 align-bottom text-xs font-semibold tracking-wide text-muted uppercase whitespace-nowrap";
+const headBase = "px-2 pb-2 align-bottom text-xs font-semibold tracking-wide uppercase whitespace-nowrap";
 const head = `${headBase} text-right`;
 const headLeft = `${headBase} text-left`;
 
@@ -47,16 +49,40 @@ function Divider({ label, columns, heavy }: { label: string; columns: number; he
   );
 }
 
+function SortHead({ label, sortKey, sort, ladder, round, left = false, sticky = false, title, children }: {
+  label: string; sortKey: LadderSortKey; sort: LadderSort; ladder: Ladder; round?: number; left?: boolean; sticky?: boolean;
+  title?: string; children?: React.ReactNode;
+}) {
+  const active = sort.key === sortKey;
+  const href = ladderHref({ season: ladder.season, round, sort: nextLadderSort(sort, sortKey), defaultKey: defaultSortKey(ladder) });
+  const cls = sticky
+    ? `sticky left-0 z-[1] bg-ground pb-2 text-left text-xs font-semibold tracking-wide uppercase ${PIN_EDGE}`
+    : left ? headLeft : head;
+  return (
+    <th scope="col" className={`${cls} ${active ? "text-ink" : "text-muted"}`} title={title}
+        aria-sort={active ? (sort.dir === "desc" ? "descending" : "ascending") : "none"}>
+      <Link href={href} scroll={false} className="underline-offset-2 hover:text-ink hover:underline">
+        {children ?? label}
+      </Link>
+      {active ? <span aria-hidden="true" className="ml-0.5">{sort.dir === "desc" ? "▼" : "▲"}</span> : null}
+    </th>
+  );
+}
+
 /**
  * The ladder as a ruled table: rank and club (pinned when the table scrolls sideways on phones), then points and
- * percentage, the club's rating (points vs average or Elo, per the Points | Elo switch), the rest of the actual
- * record, and, when the season is projected, the projection and each club's finish strip. A heavy rule marks the
- * finals line (the Wildcard round counts as finals); a dashed one the top 4.
+ * percentage; when the season is projected, projected points and percentage (matching them), then projected wins; the club's rating (points vs average or
+ * Elo, per the Points | Elo switch); the finals, top-4 and first chances and each club's finish strip; then the rest
+ * of the actual record. Every heading but the strip sorts (the page reads `sort` from the URL and passes the rows
+ * already sorted); only the sorted column has the condensed voice. A heavy rule marks the finals line (the Wildcard
+ * round counts as finals) and a dashed one the top 4, in the default order only.
  */
-export function LadderTable({ ladder }: { ladder: Ladder }) {
+export function LadderTable({ ladder, sort, round }: { ladder: Ladder; sort: LadderSort; round?: number }) {
   const projected = ladder.teams.some((t) => t.projection);
-  const columns = projected ? 15 : 9;
+  const finishedCol = ladder.teams.some((t) => t.finished !== null);
+  const columns = (projected ? 16 : 9) + (finishedCol ? 1 : 0);
   const carried = ladder.status === "pre-season";
+  const h = { sort, ladder, round };
   return (
     <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <table className="w-full border-collapse text-sm">
@@ -65,26 +91,34 @@ export function LadderTable({ ladder }: { ladder: Ladder }) {
         </caption>
         <thead>
           <tr className="border-b">
-            <th scope="col" className={`sticky left-0 z-[1] bg-ground pb-2 text-left text-xs font-semibold tracking-wide text-muted uppercase ${PIN_EDGE}`}>
-              Club
-            </th>
-            <th scope="col" className={head}>Pts</th>
-            <th scope="col" className={head}>%</th>
-            <th
-              scope="col"
-              className={head}
-              title={carried ? `Carried into ${ladder.season}: last season's rating, pulled part of the way back to average` : undefined}
-            >
-              <Link href="/ratings" className="underline-offset-2 hover:text-ink hover:underline">Rating</Link>
-            </th>
+            <SortHead {...h} sticky sortKey="club" label="Club" />
+            <SortHead {...h} sortKey="pts" label="Pts" />
+            <SortHead {...h} sortKey="pct" label="%" />
             {projected ? (
               <>
-                <th scope="col" className={head}>Finals</th>
-                <th scope="col" className={head}>Top 4</th>
-                <th scope="col" className={head}>1st</th>
-                <th scope="col" className={head}><abbr title="Projected wins" className="no-underline">Proj W</abbr></th>
-                <th scope="col" className={head}><abbr title="Projected percentage" className="no-underline">Proj %</abbr></th>
-                <th scope="col" className={headLeft}>
+                <SortHead {...h} sortKey="projpts" label="Proj Pts">
+                  <abbr title="Projected points" className="no-underline">Proj Pts</abbr>
+                </SortHead>
+                <SortHead {...h} sortKey="projpct" label="Proj %">
+                  <abbr title="Projected percentage" className="no-underline">Proj %</abbr>
+                </SortHead>
+                <SortHead {...h} sortKey="projw" label="Proj W">
+                  <abbr title="Projected wins" className="no-underline">Proj W</abbr>
+                </SortHead>
+              </>
+            ) : null}
+            <SortHead
+              {...h}
+              sortKey="rating"
+              label="Rating"
+              title={carried ? `Carried into ${ladder.season}: last season's rating, pulled part of the way back to average` : undefined}
+            />
+            {projected ? (
+              <>
+                <SortHead {...h} sortKey="finals" label="Finals" />
+                <SortHead {...h} sortKey="top4" label="Top 4" />
+                <SortHead {...h} sortKey="first" label="1st" />
+                <th scope="col" className={`${headLeft} text-muted`}>
                   Finishing position %
                   <span
                     aria-hidden="true"
@@ -97,16 +131,17 @@ export function LadderTable({ ladder }: { ladder: Ladder }) {
                 </th>
               </>
             ) : null}
-            <th scope="col" className={head}>P</th>
-            <th scope="col" className={head}>W</th>
-            <th scope="col" className={head}>L</th>
-            <th scope="col" className={head}>D</th>
+            {finishedCol ? <SortHead {...h} sortKey="finished" label="Finished" /> : null}
+            <SortHead {...h} sortKey="p" label="P" />
+            <SortHead {...h} sortKey="w" label="W" />
+            <SortHead {...h} sortKey="l" label="L" />
+            <SortHead {...h} sortKey="d" label="D" />
             <th scope="col" className="w-full" aria-hidden="true" />
           </tr>
         </thead>
         <tbody>
           {ladder.teams.map((row) => (
-            <Rows key={row.team} row={row} ladder={ladder} projected={projected} columns={columns} />
+            <Rows key={row.team} row={row} ladder={ladder} projected={projected} finishedCol={finishedCol} columns={columns} sort={sort} />
           ))}
         </tbody>
       </table>
@@ -114,42 +149,49 @@ export function LadderTable({ ladder }: { ladder: Ladder }) {
   );
 }
 
-function Rows({ row, ladder, projected, columns }: {
-  row: LadderTeam; ladder: Ladder; projected: boolean; columns: number;
+function Rows({ row, ladder, projected, finishedCol, columns, sort }: {
+  row: LadderTeam; ladder: Ladder; projected: boolean; finishedCol: boolean; columns: number; sort: LadderSort;
 }) {
   const p = row.projection;
+  const loud = (k: LadderSortKey) => (sort.key === k ? " cond text-lg" : "");
   return (
     <>
       <tr data-club={row.team} className="border-b">
         <ClubCell row={row} />
-        <td className={`${num} cond text-lg`}>{row.points}</td>
-        <td className={num}>{row.played === 0 ? "–" : row.percentage.toFixed(1)}</td>
+        <td className={`${num}${loud("pts")}`}>{row.points}</td>
+        <td className={`${num}${loud("pct")}`}>{row.played === 0 ? "–" : row.percentage.toFixed(1)}</td>
+        {projected ? (
+          <>
+            <td className={`${num}${loud("projpts")}`}>{p ? p.expected_points.toFixed(1) : "–"}</td>
+            <td className={`${num}${loud("projpct")}`}>{p ? p.expected_percentage.toFixed(1) : "–"}</td>
+            <td className={`${num}${loud("projw")}`}>{p ? p.expected_wins.toFixed(1) : "–"}</td>
+          </>
+        ) : null}
         <LadderRating
-          className={num}
+          className={`${num}${loud("rating")}`}
           rating={row.rating}
           pointsPerElo={ladder.points_per_elo}
           carriedInto={ladder.status === "pre-season" ? ladder.season : null}
         />
         {projected ? (
           <>
-            <td className={`${num} cond text-lg`}>{p ? chance(p.finals) : "–"}</td>
-            <td className={num}>{p ? chance(p.top4) : "–"}</td>
-            <td className={num}>{p ? chance(p.first) : "–"}</td>
-            <td className={num}>{p ? p.expected_wins.toFixed(1) : "–"}</td>
-            <td className={num}>{p ? p.expected_percentage.toFixed(1) : "–"}</td>
+            <td className={`${num}${loud("finals")}`}>{p ? chance(p.finals) : "–"}</td>
+            <td className={`${num}${loud("top4")}`}>{p ? chance(p.top4) : "–"}</td>
+            <td className={`${num}${loud("first")}`}>{p ? chance(p.first) : "–"}</td>
             <td className="px-2 py-2.5">
               {p ? <FinishStrip positions={p.positions} finalsSpots={ladder.finals_spots} row={row.rank - 1} /> : null}
             </td>
           </>
         ) : null}
-        <td className={`${num} text-muted`}>{row.played}</td>
-        <td className={num}>{row.wins}</td>
-        <td className={num}>{row.losses}</td>
-        <td className={num}>{row.draws}</td>
+        {finishedCol ? <td className={`${num}${loud("finished")}`}>{row.finished ? ordinal(row.finished) : "–"}</td> : null}
+        <td className={`${num} text-muted${loud("p")}`}>{row.played}</td>
+        <td className={`${num}${loud("w")}`}>{row.wins}</td>
+        <td className={`${num}${loud("l")}`}>{row.losses}</td>
+        <td className={`${num}${loud("d")}`}>{row.draws}</td>
         <td />
       </tr>
-      {row.rank === 4 && ladder.finals_spots > 4 ? <Divider label="Top 4" columns={columns} heavy={false} /> : null}
-      {row.rank === ladder.finals_spots ? <Divider label="Finals line" columns={columns} heavy /> : null}
+      {sort.isDefault && row.rank === 4 && ladder.finals_spots > 4 ? <Divider label="Top 4" columns={columns} heavy={false} /> : null}
+      {sort.isDefault && row.rank === ladder.finals_spots ? <Divider label="Finals line" columns={columns} heavy /> : null}
     </>
   );
 }

@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { FINAL, LadderRoundPicker } from "@/components/ladder-round-picker";
 import { LadderTable } from "@/components/ladder-table";
 import { LocalDate } from "@/components/local-date";
 import { Notice } from "@/components/notice";
 import { ScaleSwitch } from "@/components/scale-switch";
 import { SeasonSelect } from "@/components/season-select";
-import { ApiError, getLadder, getLadderSeasons } from "@/lib/api";
+import { ApiError, getLadder, getLadderRounds, getLadderSeasons } from "@/lib/api";
 import { parseTipsQuery } from "@/lib/home";
-import { statusLabel } from "@/lib/ladder";
+import { afterChip, defaultSortKey, parseLadderRound, parseLadderSort, sortLadder, statusLabel } from "@/lib/ladder";
 
 export const metadata: Metadata = {
   title: "Ladder",
@@ -26,13 +27,29 @@ function Page({ children }: { children: React.ReactNode }) {
 }
 
 export default async function LadderPage({ searchParams }: { searchParams: SearchParams }) {
-  const { season } = parseTipsQuery(await searchParams);
+  const params = await searchParams;
+  const { season } = parseTipsQuery(params);
+  const round = parseLadderRound(params.round);
 
-  let seasons, ladder;
+  let seasons, ladder, rounds: number[];
   try {
-    [seasons, ladder] = await Promise.all([getLadderSeasons(), getLadder({ season })]);
+    [seasons, ladder] = await Promise.all([getLadderSeasons(), getLadder({ season, round })]);
+    rounds = await getLadderRounds(ladder.season);
   } catch (error) {
     const missing = error instanceof ApiError && error.status === 404;
+    if (missing && round !== undefined) {
+      return (
+        <Page>
+          <Notice title="No projection for that round">
+            That round has no stored ladder projection.{" "}
+            <Link href={season === undefined ? "/ladder" : `/ladder?season=${season}`} className="font-semibold text-ink underline">
+              Go to the season&apos;s ladder
+            </Link>
+            .
+          </Notice>
+        </Page>
+      );
+    }
     return (
       <Page>
         <Notice title={missing ? "No ladder for that season" : "The ladder is unavailable right now"}>
@@ -52,6 +69,9 @@ export default async function LadderPage({ searchParams }: { searchParams: Searc
     );
   }
 
+  const sort = parseLadderSort(params, ladder);
+  // The round selected in the picker: the one asked for, else the live round on show, else the final ladder.
+  const shownRound = round ?? (ladder.source === "live" ? ladder.after_round : null);
   const run = ladder.projection_run;
   return (
     <Page>
@@ -60,11 +80,13 @@ export default async function LadderPage({ searchParams }: { searchParams: Searc
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <h1 className="cond text-[1.75rem] leading-none sm:text-[2rem]">Ladder · {ladder.season}</h1>
             <span className="cond px-1.5 py-0.5 text-xs tracking-wider ring-[1.5px] ring-ink ring-inset">
-              {statusLabel(ladder)}
+              {round !== undefined ? afterChip(round) : statusLabel(ladder)}
             </span>
           </div>
           <p className="max-w-[70ch] text-sm leading-6 text-muted">
-            {run ? (
+            {ladder.source === "backtest" ? (
+              "Reconstructed: past projections use ratings frozen at each round, without team selections."
+            ) : run ? (
               <>
                 Projected from {run.simulations.toLocaleString("en-AU")}{" "}
                 simulations of the remaining games, using
@@ -83,11 +105,15 @@ export default async function LadderPage({ searchParams }: { searchParams: Searc
         </div>
         <div className="flex flex-wrap items-end gap-4">
           <SeasonSelect seasons={seasons} season={ladder.season} />
+          {rounds.length > 0 ? (
+            <LadderRoundPicker season={ladder.season} round={shownRound ?? FINAL}
+                               rounds={rounds} finalRound={ladder.final_round ?? null} sort={sort} defaultKey={defaultSortKey(ladder)} />
+          ) : null}
           <ScaleSwitch pointsAvailable={ladder.points_per_elo !== null} />
         </div>
       </div>
       {/* Keyed by season so the finish strips grow in again when the season changes. */}
-      <LadderTable key={ladder.season} ladder={ladder} />
+      <LadderTable key={ladder.season} ladder={{ ...ladder, teams: sortLadder(ladder.teams, sort) }} sort={sort} round={round} />
     </Page>
   );
 }
