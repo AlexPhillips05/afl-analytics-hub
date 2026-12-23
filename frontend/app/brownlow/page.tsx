@@ -17,7 +17,7 @@ import {
   getBrownlowSeasons,
   getBrownlowSheet,
 } from "@/lib/api";
-import { parseSheetSort, sheetSubline, statusLabel } from "@/lib/brownlow";
+import { awaitingVotes, parseSheetSort, sheetSubline, statusLabel } from "@/lib/brownlow";
 import { parseTipsQuery } from "@/lib/home";
 
 export const metadata: Metadata = {
@@ -121,6 +121,7 @@ export default async function BrownlowPage({ searchParams }: { searchParams: Sea
   }
 
   const status = statusLabel(sheet);
+  const awaiting = awaitingVotes(sheet);
   const stored = seasons.find((s) => s.season === sheet.season)?.rounds ?? [sheet.round];
   return (
     <Page>
@@ -159,17 +160,24 @@ export default async function BrownlowPage({ searchParams }: { searchParams: Sea
         </div>
       </div>
       {/* The key comes first, so the marks are explained before the sheet is read. */}
-      <SheetKey counted={sheet.counted} />
+      <SheetKey counted={sheet.counted} awaiting={awaiting} />
       {/* Keyed by season and round so the vote cells fill in again when the round changes. */}
       <CountSheet key={`${sheet.season}-${sheet.round}`} sheet={sheet} projectedRounds={stored} sort={sort} games={gamesRound}
         player={player} />
+      {awaiting ? (
+        <p className="max-w-[70ch] text-sm leading-6 text-muted">
+          Dotted boxes are games whose coaches votes aren&apos;t out yet. They usually arrive the Monday after the
+          round, but the coaches hold back their votes for the last few rounds until their awards night in late August.
+          Until then those games are projected from each player&apos;s form.
+        </p>
+      ) : null}
       {games ? <BrownlowGames data={games} asOf={sheet.round} picked={player} /> : null}
     </Page>
   );
 }
 
 /** What the cells mean, in the cells' own marks; shown above the sheet. */
-function SheetKey({ counted }: { counted: boolean }) {
+function SheetKey({ counted, awaiting }: { counted: boolean; awaiting: boolean }) {
   // Each swatch and its label wrap as one unit.
   const item = "flex items-center gap-2 whitespace-nowrap";
   const swatch = "inline-block h-4 w-[18px] shrink-0";
@@ -217,6 +225,12 @@ function SheetKey({ counted }: { counted: boolean }) {
         <span aria-hidden="true" className={`${swatch} ${edge} hatch-wash`} style={{ backgroundColor: washColour(2) }} />
         Projected per game left
       </li>
+      {awaiting ? (
+        <li className={item}>
+          <span aria-hidden="true" className="h-4 w-[18px] shrink-0 border-[1.5px] border-dotted border-ink" />
+          Coaches votes not out yet
+        </li>
+      ) : null}
       <li className={item}>
         <span aria-hidden="true" className="size-2 ring-[1.5px] ring-muted ring-inset" />
         Didn&apos;t play

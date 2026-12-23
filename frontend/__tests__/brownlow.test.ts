@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { BrownlowPlayer, BrownlowSheet } from "@/lib/api";
 import {
-  formatChance, nextSheetSort, parseSheetSort, rangeGeometry, rangeScale, sheetHref, sheetSubline, sortPlayers, statusLabel, voteStep,
+  awaitingVotes, formatChance, nextSheetSort, parseSheetSort, rangeGeometry, rangeScale, sheetHref, sheetSubline, sortPlayers, statusLabel, voteStep,
 } from "@/lib/brownlow";
 
 const sheet = (over: Partial<BrownlowSheet> = {}): BrownlowSheet => ({
@@ -38,6 +38,18 @@ describe("rangeGeometry", () => {
   });
   test("no actual votes", () => {
     expect(rangeGeometry({ low: 0, high: 5, expected_total: 2, actual_votes: null }, 10).actual).toBeNull();
+  });
+});
+
+describe("awaitingVotes", () => {
+  const player = (statuses: string[]) => ({ cells: statuses.map((status, i) => ({
+    round: i + 1, status, expected_votes: null, actual_votes: null, fixture_id: null })) });
+  test("true only when some played game still awaits its coaches votes", () => {
+    expect(awaitingVotes(sheet())).toBe(false);
+    expect(awaitingVotes(sheet({ players: [player(["played", "dnp", "projected"])] as BrownlowSheet["players"] })))
+      .toBe(false);
+    expect(awaitingVotes(sheet({ players: [player(["played"]), player(["played", "awaiting"])] as BrownlowSheet["players"] })))
+      .toBe(true);
   });
 });
 

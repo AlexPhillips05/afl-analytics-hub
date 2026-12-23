@@ -36,6 +36,11 @@ export function statusLabel(sheet: Pick<BrownlowSheet, "source">): "LIVE" | "BAC
   return sheet.source === "live" ? "LIVE" : "BACKTEST";
 }
 
+/** True when some played game on the sheet is still waiting for its coaches votes (no estimate yet). */
+export function awaitingVotes(sheet: Pick<BrownlowSheet, "players">): boolean {
+  return sheet.players.some((p) => p.cells.some((c) => c.status === "awaiting"));
+}
+
 export function sheetSubline(sheet: Pick<BrownlowSheet, "season" | "round" | "simulations" | "counted">): string {
   const round = sheet.round === 0 ? "the Opening Round" : `Round ${sheet.round}`;
   const runs = sheet.simulations.toLocaleString("en-AU");
