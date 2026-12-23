@@ -2,11 +2,12 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 
+import pandas as pd
 from psycopg2.extras import execute_values
 
 from ladder.simulate import Projection, Remaining
 from ladder.standings import Game
-from predictions.build import LIVE
+from predictions.build import BACKTEST, LIVE
 
 
 @dataclass(frozen=True)
@@ -15,6 +16,7 @@ class LadderInputs:
     remaining: list[Remaining]   # unplayed home-and-away fixtures with their live prediction
     teams: list[str]             # every club in the season, in name order
     as_of: date | None           # date of the last result; None before the season starts
+    after_round: int             # latest home-and-away round with a result; -1 before the season
 
 
 def _all(conn, sql: str, params: tuple = ()) -> list[tuple]:
@@ -54,11 +56,14 @@ def read_ladder_inputs(conn, season: int) -> LadderInputs:
             UNION SELECT away_team_id FROM matches WHERE season = %s AND NOT is_final)
         ORDER BY t.name COLLATE "C"
     """, (season,) * 4)
+    latest = _all(conn, "SELECT coalesce(max(round_number), -1) FROM matches WHERE season = %s AND NOT is_final",
+                  (season,))[0][0]
     return LadderInputs(
         played=[Game(h, a, hs, as_) for h, a, hs, as_, _ in played],
         remaining=[Remaining(h, a, prob, margin) for _, h, a, prob, margin in remaining],
         teams=[name for (name,) in clubs],
         as_of=played[-1][4] if played else None,
+        after_round=latest,
     )
 
 
@@ -73,15 +78,49 @@ def mean_total(conn, before_season: int) -> float:
     return value
 
 
+_INSERT = """
+    INSERT INTO ladder_projections (season, after_round, source, team_id, as_of, simulations, generated_at,
+        expected_wins, expected_points, expected_percentage, p_finals, p_top4, p_first, positions) VALUES %s
+"""
+
+
+def _rows(season, after_round, source, projections, team_ids, as_of, simulations, generated_at):
+    return [(season, after_round, source, team_ids[p.team], as_of, simulations, generated_at, p.expected_wins,
+             p.expected_points, p.expected_percentage, p.finals, p.top4, p.first, list(p.positions))
+            for p in projections]
+
+
 def replace_projections(conn, season: int, projections: list[Projection], team_ids: dict[str, int],
-                        as_of: date | None, simulations: int, generated_at: datetime) -> int:
-    """Replace the season's projection rows in one transaction. Returns rows written."""
-    rows = [(season, team_ids[p.team], as_of, simulations, generated_at, p.expected_wins, p.expected_points,
-             p.expected_percentage, p.finals, p.top4, p.first, list(p.positions)) for p in projections]
+                        as_of: date | None, simulations: int, generated_at: datetime, after_round: int,
+                        source: str = LIVE) -> int:
+    """Replace one round's projection rows (season, after_round, source) in one transaction. Returns rows written."""
+    rows = _rows(season, after_round, source, projections, team_ids, as_of, simulations, generated_at)
     with conn, conn.cursor() as cur:
-        cur.execute("DELETE FROM ladder_projections WHERE season = %s", (season,))
-        execute_values(cur, """
-            INSERT INTO ladder_projections (season, team_id, as_of, simulations, generated_at, expected_wins,
-                expected_points, expected_percentage, p_finals, p_top4, p_first, positions) VALUES %s
-        """, rows)
+        cur.execute("DELETE FROM ladder_projections WHERE season = %s AND after_round = %s AND source = %s",
+                    (season, after_round, source))
+        execute_values(cur, _INSERT, rows)
     return len(rows)
+
+
+def replace_backtest_projections(conn, runs: list[tuple[int, int, date | None, list[Projection]]],
+                                 team_ids: dict[str, int], simulations: int, generated_at: datetime) -> int:
+    """Replace every backtest projection row with `runs` = (season, after_round, as_of, projections)."""
+    if not runs:
+        raise ValueError("no backtest runs to write")
+    rows = [r for season, after_round, as_of, projections in runs
+            for r in _rows(season, after_round, BACKTEST, projections, team_ids, as_of, simulations, generated_at)]
+    with conn, conn.cursor() as cur:
+        cur.execute("DELETE FROM ladder_projections WHERE source = %s", (BACKTEST,))
+        execute_values(cur, _INSERT, rows)
+    return len(rows)
+
+
+def read_fantasy_backtest_rows(conn, seasons: list[int]) -> pd.DataFrame:
+    """Backtest fantasy season-projection rows (each player's expected games left after each round) for `seasons`."""
+    rows = _all(conn, """
+        SELECT f.season, f.after_round, t.name, f.player_id, f.expected_games_remaining
+        FROM fantasy_season_projections f JOIN teams t ON t.id = f.team_id
+        WHERE f.source = 'backtest' AND f.season = ANY(%s)
+        ORDER BY f.season, f.after_round, t.name, f.player_id
+    """, (list(seasons),))
+    return pd.DataFrame(rows, columns=["season", "after_round", "team", "player_id", "expected_games_remaining"])

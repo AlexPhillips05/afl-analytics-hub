@@ -19,6 +19,6 @@ def test_stage_sigma_is_sigma0_before_the_season_and_zero_at_the_end():
 
 
 def test_describe_reports_the_strength_spread():
-    run = LadderRun(season=2027, clubs=18, remaining=207, as_of=None, sigma=64.0, top=[])
+    run = LadderRun(season=2027, clubs=18, remaining=207, as_of=None, after_round=-1, sigma=64.0, top=[])
 
     assert "±64 Elo" in describe(run)

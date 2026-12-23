@@ -1,11 +1,15 @@
 from datetime import date, datetime, timedelta, timezone
 
+import pandas as pd
 import pytest
 
+from db.fantasy_projections import replace_backtest_projections as replace_fantasy_backtest
 from db.fixtures import link_matches
-from db.ladder import latest_fixture_season, mean_total, read_ladder_inputs, replace_projections
+from db.ladder import latest_fixture_season, mean_total, read_fantasy_backtest_rows, read_ladder_inputs, \
+    replace_backtest_projections, replace_projections
 from db.matches import replace_matches
 from db.predictions import upsert_live
+from fantasy_projection.season import SEASON_ROW_COLUMNS
 from ladder.simulate import Projection, Remaining
 from ladder.standings import Game
 from predictions.build import LIVE, Prediction
@@ -60,8 +64,62 @@ def test_projections_replace_the_seasons_rows(db_conn):
     first = [Projection("Sydney", 15.0, 60.0, 110.0, 0.9, 0.5, 0.2, (0.2, 0.8))]
     second = [Projection("Geelong", 12.0, 48.0, 101.5, 0.6, 0.3, 0.1, (0.1, 0.9))]
 
-    replace_projections(db_conn, 2027, first, team_ids, date(2027, 3, 17), 10_000, NOW)
-    assert replace_projections(db_conn, 2027, second, team_ids, date(2027, 3, 17), 10_000, NOW) == 1
+    replace_projections(db_conn, 2027, first, team_ids, date(2027, 3, 17), 10_000, NOW, after_round=1)
+    assert replace_projections(db_conn, 2027, second, team_ids, date(2027, 3, 17), 10_000, NOW, after_round=1) == 1
 
     assert rows(db_conn, "SELECT t.name, p.season, p.p_finals, p.positions, p.simulations FROM ladder_projections p "
                          "JOIN teams t ON t.id = p.team_id") == [("Geelong", 2027, 0.6, [0.1, 0.9], 10_000)]
+
+
+def test_inputs_carry_the_latest_round_with_a_result(db_conn):
+    _setup(db_conn)
+    assert read_ladder_inputs(db_conn, 2027).after_round == 1          # played_match is round 1
+
+
+def test_a_re_run_replaces_only_its_round(db_conn):
+    team_ids = _setup(db_conn)
+    pre = [Projection("Sydney", 15.0, 60.0, 110.0, 0.9, 0.5, 0.2, (0.2, 0.8))]
+    r1 = [Projection("Sydney", 14.0, 56.0, 108.0, 0.8, 0.4, 0.1, (0.1, 0.9))]
+    replace_projections(db_conn, 2027, pre, team_ids, None, 10_000, NOW, after_round=-1)
+    replace_projections(db_conn, 2027, r1, team_ids, date(2027, 3, 17), 10_000, NOW, after_round=1)
+    replace_projections(db_conn, 2027, r1, team_ids, date(2027, 3, 17), 10_000, NOW, after_round=1)
+
+    assert rows(db_conn, "SELECT after_round, source, p_finals FROM ladder_projections ORDER BY after_round") == [
+        (-1, "live", 0.9), (1, "live", 0.8)]
+
+
+def test_backtest_rows_replace_all_backtest_rows_and_leave_live(db_conn):
+    team_ids = _setup(db_conn)
+    p = [Projection("Sydney", 14.0, 56.0, 108.0, 0.8, 0.4, 0.1, (0.1, 0.9))]
+    replace_projections(db_conn, 2027, p, team_ids, None, 10_000, NOW, after_round=-1)
+    replace_backtest_projections(db_conn, [(2026, -1, None, p), (2026, 1, date(2026, 3, 19), p)], team_ids, 10_000, NOW)
+    replace_backtest_projections(db_conn, [(2026, 1, date(2026, 3, 19), p)], team_ids, 10_000, NOW)
+
+    assert rows(db_conn, "SELECT season, after_round, source, as_of FROM ladder_projections ORDER BY source, season") == [
+        (2026, 1, "backtest", date(2026, 3, 19)), (2027, -1, "live", None)]
+
+
+def test_replace_backtest_projections_refuses_no_runs(db_conn):
+    team_ids = _setup(db_conn)
+    p = [Projection("Sydney", 14.0, 56.0, 108.0, 0.8, 0.4, 0.1, (0.1, 0.9))]
+    replace_backtest_projections(db_conn, [(2026, 1, date(2026, 3, 19), p)], team_ids, 10_000, NOW)
+
+    with pytest.raises(ValueError, match="no backtest runs to write"):
+        replace_backtest_projections(db_conn, [], team_ids, 10_000, NOW)
+    assert rows(db_conn, "SELECT count(*) FROM ladder_projections WHERE source = 'backtest'") == [(1,)]
+
+
+def test_reads_fantasy_backtest_rows_for_the_seasons_asked(db_conn):
+    team_ids = _setup(db_conn)
+    with db_conn, db_conn.cursor() as cur:
+        cur.execute("INSERT INTO players (id, given_name, surname) VALUES ('a', 'Errol', 'Gulden')")
+    base = {"player_id": "a", "team": "Sydney", "games_so_far": 0, "avg_so_far": None,
+            "expected_games_remaining": 20.5, "expected_rest_avg": 95.0, "expected_season_avg": 95.0,
+            "expected_season_total": 1947.5, "season_avg_p10": 80.0, "season_avg_p90": 108.0,
+            "season_total_p10": 1500.0, "season_total_p90": 2300.0, "chance_next": 0.9, "remaining_rounds": 24}
+    frame = pd.DataFrame([base, {**base, "expected_games_remaining": 7.0}])
+    frame = frame.assign(season=[2025, 2026], after_round=[-1, 3])[["season", "after_round", *SEASON_ROW_COLUMNS]]
+    replace_fantasy_backtest(db_conn, frame, team_ids, 2000, "bt")
+    got = read_fantasy_backtest_rows(db_conn, [2026])
+    assert got.to_dict("records") == [{"season": 2026, "after_round": 3, "team": "Sydney", "player_id": "a",
+                                       "expected_games_remaining": 7.0}]
