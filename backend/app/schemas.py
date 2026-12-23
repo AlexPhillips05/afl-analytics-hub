@@ -158,6 +158,7 @@ class LadderTeam(BaseModel):
     points: int
     rating: float | None            # Elo (see queries.ladder_ratings); None if not rated in the season
     projection: LadderProjection | None
+    finished: int | None = None   # actual final home-and-away place; replays of completed seasons only
 
 
 class LadderRun(BaseModel):
@@ -173,6 +174,9 @@ class Ladder(BaseModel):
     status: Literal["pre-season", "in-progress", "final"]
     projection_run: LadderRun | None
     points_per_elo: float | None
+    after_round: int | None = None   # the stored projection shown: -1 pre-season, 0 Opening Round, 1-24
+    source: Source | None = None
+    final_round: int | None = None   # once the season is complete, its last home-and-away round (the final ladder)
     teams: list[LadderTeam]
 
 

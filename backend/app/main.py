@@ -2,7 +2,7 @@
 
 Run (backend venv active, from backend/):  uvicorn app.main:app --reload
 """
-from datetime import timezone
+from datetime import date, timezone
 from itertools import groupby
 
 import psycopg2
@@ -152,22 +152,63 @@ def ladder_seasons(conn=Depends(get_conn)):
     return queries.ladder_seasons(conn)
 
 
+def _ladder_key(t: dict):
+    return (-t["points"], -t["percentage"], -t["points_for"], t["team"])
+
+
+def _final_places(rows) -> dict[str, int]:
+    teams = [dict(team=n, points=4 * w + 2 * d, percentage=_percentage(pf, pa), points_for=pf)
+             for n, _p, w, _l, d, pf, pa in rows]
+    return {t["team"]: i for i, t in enumerate(sorted(teams, key=_ladder_key), start=1)}
+
+
+@app.get("/api/ladder/rounds", response_model=list[int])
+def ladder_rounds(season: int, conn=Depends(get_conn)):
+    return queries.ladder_projection_rounds(conn, season)[1]
+
+
 @app.get("/api/ladder", response_model=Ladder)
-def ladder(season: int | None = None, conn=Depends(get_conn)):
+def ladder(season: int | None = None, round: int | None = None, conn=Depends(get_conn)):
     """Actual standings for any season with results or fixtures, plus the stored projection when there is one.
 
     Order: points, percentage, points for, club name (the same rules as data_pipeline/ladder/standings.py). Before
     a game is played every club is level, so clubs are ordered by projected points then projected percentage.
+
+    `round` replays the stored projection made after that round (-1 pre-season, 0 Opening Round, 1-24; 404 if none):
+    standings count only results up to that projection's date, and when the season is complete each club's actual
+    final home-and-away place is returned as `finished`. Without `round`, the live projection (if any) is shown.
     """
     if season is None:
         seasons = queries.ladder_seasons(conn)
         season = seasons[0] if seasons else None
-    rows = queries.ladder_rows(conn, season) if season is not None else []
+    source, rounds = (None, []) if season is None else queries.ladder_projection_rounds(conn, season)
+    if round is not None and round not in rounds:
+        raise HTTPException(404, f"No ladder projection for {season} after round {round}")
+    if season is not None:
+        as_of, latest_round, unplayed = queries.ladder_meta(conn, season)
+    else:
+        as_of, latest_round, unplayed = None, None, 0
+    in_progress = as_of is None or unplayed > 0
+    chosen = round if round is not None else (rounds[-1] if source == "live" and rounds and in_progress else None)
+    proj_rows = queries.ladder_projection_rows(conn, season, chosen, source) if chosen is not None else []
+    projected = {r[0]: r for r in proj_rows}
+    complete = as_of is not None and unplayed == 0
+    finished: dict[str, int] = {}
+    cut = None
+    if season is None:
+        rows = []
+    elif round is not None:
+        cut = proj_rows[0][10] if proj_rows else None
+        rows = queries.ladder_rows(conn, season, through=cut or date.min)
+        if complete:
+            finished = _final_places(queries.ladder_rows(conn, season))
+        as_of, latest_round = cut, None
+    else:
+        rows = queries.ladder_rows(conn, season)
     if not rows:
         raise HTTPException(404, f"No ladder for {season}")
-    as_of, latest_round, unplayed = queries.ladder_meta(conn, season)
-    projected = {r[0]: r for r in queries.ladder_projection_rows(conn, season)}
-    ratings = queries.ladder_ratings(conn, season)
+    ratings = (queries.ladder_ratings_as_of(conn, season, cut) if round is not None
+               else queries.ladder_ratings(conn, season))
 
     teams = []
     for name, played, wins, losses, draws, pf, pa in rows:
@@ -179,19 +220,22 @@ def ladder(season: int | None = None, conn=Depends(get_conn)):
             rating=ratings.get(name),
             projection=LadderProjection(expected_wins=p[3], expected_points=p[4], expected_percentage=p[5],
                                         finals=p[6], top4=p[7], first=p[8], positions=p[9]) if p else None,
+            finished=finished.get(name),
         ))
     if as_of is None and projected:
         teams.sort(key=lambda t: (-t["projection"].expected_points if t["projection"] else 0,
                                   -t["projection"].expected_percentage if t["projection"] else 0, t["team"]))
     else:
-        teams.sort(key=lambda t: (-t["points"], -t["percentage"], -t["points_for"], t["team"]))
+        teams.sort(key=_ladder_key)
 
     any_run = next(iter(projected.values()), None)
     return Ladder(
         season=season, finals_spots=10 if season >= 2026 else 8, as_of=as_of, latest_round=latest_round,
-        status="pre-season" if as_of is None else "in-progress" if unplayed else "final",
+        status="pre-season" if as_of is None else "in-progress" if (unplayed or round is not None) else "final",
         projection_run=LadderRun(simulations=any_run[1], generated_at=any_run[2]) if any_run else None,
         points_per_elo=queries.points_per_elo(conn),
+        after_round=chosen, source=source if chosen is not None else None,
+        final_round=queries.ladder_final_round(conn, season) if complete else None,
         teams=[LadderTeam(rank=i, **t) for i, t in enumerate(teams, start=1)],
     )
 
