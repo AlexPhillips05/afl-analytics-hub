@@ -17,7 +17,7 @@ import type { DraftState } from "@/lib/draft/types";
 import { boardGroups, type FantasyParams, matchesSearch, mergeTaken, sortRows } from "@/lib/fantasy";
 
 export type DraftView = {
-  pool: DraftPool; team: DraftTeam; best: BestAvailable; shown: FantasyPlayerRow[]; sort: "avg" | "total" | "vorp";
+  pool: DraftPool; team: DraftTeam; best: BestAvailable; shown: FantasyPlayerRow[]; sort: "avg" | "total" | "vorp" | "last";
 };
 
 /** Everything the draft board shows, from the whole board, the page settings and the draft state. Pure. */
@@ -39,7 +39,7 @@ export function draftView(board: FantasyBoard, params: FantasyParams, state: Dra
   const shown = pool.rows.filter(showStatus)
     .filter((r) => params.position === "ALL" || r.positions.includes(params.position));
   // Draft mode sorts by average, total or VORP only (games and next-game chance stay outside it).
-  const sort = params.sort === "avg" || params.sort === "total" ? params.sort : "vorp";
+  const sort = params.sort === "avg" || params.sort === "total" || params.sort === "last" ? params.sort : "vorp";
   return { pool, team, best, shown, sort };
 }
 

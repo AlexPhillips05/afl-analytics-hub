@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
 
 import { DeviceIcon, MoonIcon, SunIcon } from "@/components/icons";
 import { applyTheme, isThemeChoice, THEME_STORAGE_KEY, type ThemeChoice } from "@/lib/theme";
@@ -48,6 +48,7 @@ function choose(choice: ThemeChoice) {
  */
 export function ThemeSwitcher() {
   const current = useSyncExternalStore(subscribe, readChoice, () => "system" as const);
+  const name = useId(); // its own radio group: the header and the narrow-screen menu each render one
   return (
     <fieldset className="flex">
       <legend className="sr-only">Colour mode</legend>
@@ -59,7 +60,7 @@ export function ThemeSwitcher() {
         >
           <input
             type="radio"
-            name="colour-mode"
+            name={name}
             value={value}
             checked={current === value}
             onChange={() => choose(value)}

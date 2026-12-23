@@ -40,7 +40,12 @@ HOLDOUT_MODEL_PATH = DATA_DIR / "fantasy_holdout_model.joblib"
 REPORT_PATH = DATA_DIR / "fantasy_report.json"
 # Times the 2022-2026 holdout has been scored. Look 2 (2026-12-15): ranges refitted out-of-fold (spec 2); point
 # predictions unchanged.
-HOLDOUT_LOOKS = 2
+# Look 3 (2026-12-22): seed_fantasy_backtest.py re-scored 2022-2026 with the spec 5 ramp-up (point predictions x ramp
+# factors; this script's model unchanged).
+# Look 4 (2026-12-23): seed_fantasy_backtest.py re-scored 2022-2026 with ranges from fit_fantasy_ranges.py (10/50/90%
+# from 2015-2021 out-of-fold errors by expected-score band; point predictions unchanged): coverage 75.7% -> 80.1%.
+# A next run of this script is look 5.
+HOLDOUT_LOOKS = 4
 HOLDOUT_DRAWS = 1000
 
 

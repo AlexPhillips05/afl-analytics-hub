@@ -22,7 +22,6 @@ import sys
 from contextlib import closing
 from datetime import date
 
-import numpy as np
 import pandas as pd
 
 from db.connection import connect
@@ -32,14 +31,16 @@ from db.injuries import read_injury_reports
 from db.player_matches import read_player_matches
 from fantasy.artifact import load as load_model
 from fantasy.load import games_frame
+from fantasy.ramp import load_ramp
 from fantasy_projection.aging import IDENTITY, fit_age_curve, keep_age_curve
 from fantasy_projection.availability import (AvailabilityModel, _estimator, as_of_points, club_games, design,
                                              final_point, fit_availability, player_states, training_frame)
-from fantasy_projection.calibration import FIT_PATH, LIVE_PATH, Calibration, load, save
+from fantasy_projection.calibration import FIT_PATH, LIVE_PATH, Calibration, adjustment, load, save
+from fantasy_projection.development import choose_development, gate_development
 from fantasy_projection.injury_effect import MAX_H, evaluate, fit_table, injury_input, table_rows
 from fantasy_projection.replay import (AGE_FIT, AGE_GATE, AVAILABILITY_FIT, AVAILABILITY_VAL, FIT_SEASONS,
-                                       MIN_REST_GAMES, REPLAY_SEASONS, FrozenElo, actuals, choose_sigma, choose_tau,
-                                       metrics, naive, season_schedule)
+                                       REPLAY_SEASONS, FrozenElo, actuals, choose_sigma, choose_tau,
+                                       metrics, naive, preseason_breakdown, rest_frame, season_schedule)
 from fantasy_projection.season import projection_inputs, summarise
 from db.matches import read_matches
 from elo.tuned import STAGE_A_CONFIG
@@ -48,7 +49,10 @@ from train_fantasy import HOLDOUT_MODEL_PATH, win_probabilities
 REPORT_PATH = FIT_PATH.parent / "fantasy_projection_report.json"
 # Times the 2022-2026 replay has been scored. A second look must be recorded here with the reason in the spec.
 # Look 2 (spec 4, 2026-12-16): availability fixes (pre-season terms, injury list, availability offset tau).
-REPLAY_LOOKS = 2
+# Look 3 (spec 5, 2026-12-22): return ramp-up; age curve refitted (the development adjustment was fitted, failed its
+# gate and is not used); tau 2.0 -> 2.5.
+# The replay rows were also examined on 2026-12-22 for the spec 5 diagnosis.
+REPLAY_LOOKS = 3
 SIMULATIONS = 2000
 TERMS = "v2"
 INJURY_FIT = tuple(range(2020, 2024))
@@ -56,7 +60,7 @@ INJURY_TEST = tuple(range(2024, 2027))
 INJURY_LOOKS = 1          # times the injury table's 2024-2026 test has been scored
 
 
-def _records(model, availability, games, lists, dob, seasons, elo, reports=None, table=None):
+def _records(model, availability, games, lists, dob, seasons, elo, reports=None, table=None, ramp=None):
     """(SeasonInputs, actuals, naive) for every as-of point of `seasons`, with as-of data only (Elo frozen at as_of;
     the injury list as it stood: the latest snapshot on or before as_of, if fresh)."""
     cg = club_games(games)
@@ -67,7 +71,7 @@ def _records(model, availability, games, lists, dob, seasons, elo, reports=None,
             schedule["home_win_prob"] = schedule["game_key"].map(elo.probs(as_of, schedule)).astype(float)
             injuries = None if reports is None else injury_input(reports, as_of, season, table)
             inputs = projection_inputs(model, availability, games, lists, dob, season, after_round, as_of,
-                                       schedule, positions={}, injuries=injuries)
+                                       schedule, positions={}, injuries=injuries, ramp=ramp)
             states = player_states(games[games["date"] <= as_of], lists, dob, season, as_of, availability.half_life)
             out.append((inputs, actuals(games, season, as_of), naive(games, season, as_of, states, model.debut_mean)))
         print(f"  {season}: {len(as_of_points(cg, season))} as-of points")
@@ -83,7 +87,7 @@ def _final_rows(model, cal, games, lists, dob, seasons) -> pd.DataFrame:
         after_round, as_of = final_point(cg, season)
         inputs = projection_inputs(model, cal.availability, games, lists, dob, season, after_round, as_of,
                                    season_schedule(games, season, as_of, {}), positions={}, injuries=None)
-        parts.append(summarise(inputs, cal.sigma, cal.age_curve, SIMULATIONS, tau=getattr(cal, "tau", 0.0))
+        parts.append(summarise(inputs, cal.sigma, adjustment(cal), SIMULATIONS, tau=getattr(cal, "tau", 0.0))
                      .assign(season=season, after_round=after_round))
     return pd.concat(parts, ignore_index=True)
 
@@ -120,21 +124,6 @@ def _injury_frame(reports, games, lists, dob, availability) -> pd.DataFrame:
     return rows.merge(base, on=["updated_date", "player_id", "game_key"], how="inner")
 
 
-def _rest_frame(records, age_curve):
-    """One row per player x as-of point: age, projected rest average (chance-weighted, age-adjusted), actual."""
-    parts = []
-    for inputs, act, _ in records:
-        p = inputs.players
-        mult = age_curve.multiplier(p["age"].fillna(25.0).to_numpy())
-        games = inputs.chance.sum(axis=1)
-        pts = (inputs.chance * np.nan_to_num(inputs.expected)).sum(axis=1) * mult
-        frame = p[["player_id", "age"]].assign(season=inputs.season, projected=np.where(games > 0, pts / games, np.nan))
-        parts.append(frame.merge(act, on="player_id", how="left"))
-    fr = pd.concat(parts, ignore_index=True)
-    fr = fr[(fr["rest_games"] >= MIN_REST_GAMES) & fr["projected"].notna()]
-    return fr.assign(actual=fr["rest_points"] / fr["rest_games"])
-
-
 def fit(games, lists, dob, elo, reports) -> int:
     model = load_model(HOLDOUT_MODEL_PATH)
     availability, avail_report = fit_availability(games, lists, dob, AVAILABILITY_FIT, AVAILABILITY_VAL, TERMS)
@@ -147,27 +136,38 @@ def fit(games, lists, dob, elo, reports) -> int:
           f"{json.dumps({k: v for k, v in injury_test.items() if k != 'buckets'}, default=float)}")
     for b in injury_test.get("buckets", []):
         print(f"    {b}")
-    records = _records(model, availability, games, lists, dob, FIT_SEASONS, elo, reports, table)
-    rest = _rest_frame(records, IDENTITY)
+    ramp = load_ramp()
+    print(f"Ramp-up: {'adopted ' + str(ramp.factors) if ramp.adopted else 'none (fit_fantasy_ramp.py not run or not adopted)'}")
+    records = _records(model, availability, games, lists, dob, FIT_SEASONS, elo, reports, table, ramp)
+    rest = rest_frame(records)
     fit_rows, gate_rows = rest[rest["season"].isin(AGE_FIT)], rest[rest["season"].isin(AGE_GATE)]
     curve = fit_age_curve(fit_rows["age"], fit_rows["projected"], fit_rows["actual"], fit_rows["rest_games"])
     keep = keep_age_curve(curve, gate_rows["age"], gate_rows["projected"], gate_rows["actual"])
     age_curve = curve if keep else IDENTITY
     print(f"Age curve b1={curve.b1:.4f} b2={curve.b2:.5f}: {'kept' if keep else 'not kept (identity)'}")
+    dev, dev_choice = choose_development(fit_rows)
+    dev_pass, dev_gate = gate_development(dev, age_curve, gate_rows)
+    development = dev if dev_pass else None
+    print(f"Development {dev_choice['chosen']} (G/ridge), a={dev.a}, w0={dev.w0:.3f}, w1={dev.w1:.4f}: "
+          f"{'adopted' if dev_pass else 'NOT adopted (age curve kept)'}; gate {dev_gate}")
+    adjust = development or age_curve
     pairs = [(r[0], r[1]) for r in records]
-    sigma0, coverage0 = choose_sigma(pairs, age_curve)
+    sigma0, coverage0 = choose_sigma(pairs, adjust)
     print(f"Sigma (tau 0) {sigma0} (average coverage by sigma {coverage0})")
-    tau, tau_coverage = choose_tau(pairs, age_curve, sigma0)
+    tau, tau_coverage = choose_tau(pairs, adjust, sigma0)
     print(f"Tau {tau} (total coverage by tau {tau_coverage})")
-    sigma, coverage = choose_sigma(pairs, age_curve, tau=tau)
+    sigma, coverage = choose_sigma(pairs, adjust, tau=tau)
     print(f"Sigma (tau {tau}) {sigma} (average coverage by sigma {coverage})")
     save(Calibration(availability, sigma, age_curve, f"fit {date.today().isoformat()}",
                      {"availability": avail_report, "age_curve": {"b1": curve.b1, "b2": curve.b2, "kept": keep},
+                      "development": {"a": dev.a, "w0": dev.w0, "w1": dev.w1, "fade_games": dev.fade_games,
+                                      "choice": dev_choice, "gate": dev_gate, "adopted": dev_pass},
+                      "ramp": {"adopted": ramp.adopted, "factors": ramp.factors},
                       "sigma_coverage_tau0": coverage0, "tau_coverage": tau_coverage, "sigma_coverage": coverage,
                       "injury_table": {"rates": table.rates, "counts": table.counts,
                                        "fit": list(INJURY_FIT), "test": list(INJURY_TEST), "looks": INJURY_LOOKS,
                                        "test_result": injury_test}},
-                     tau=tau, injury_table=table), FIT_PATH)
+                     tau=tau, injury_table=table, development=development), FIT_PATH)
     print(f"Saved {FIT_PATH.name}")
     return 0
 
@@ -175,16 +175,23 @@ def fit(games, lists, dob, elo, reports) -> int:
 def replay(games, lists, dob, elo, team_ids, reports) -> int:
     model = load_model(HOLDOUT_MODEL_PATH)
     cal = load(FIT_PATH)
-    records = _records(model, cal.availability, games, lists, dob, REPLAY_SEASONS, elo, reports, cal.injury_table)
+    ramp = load_ramp()
+    records = _records(model, cal.availability, games, lists, dob, REPLAY_SEASONS, elo, reports, cal.injury_table,
+                       ramp)
     parts = []
     for inputs, act, nv in records:
-        rows = summarise(inputs, cal.sigma, cal.age_curve, SIMULATIONS, tau=cal.tau)
+        rows = summarise(inputs, cal.sigma, adjustment(cal), SIMULATIONS, tau=cal.tau)
         parts.append(rows.merge(act, on="player_id", how="left").merge(nv, on="player_id", how="left")
-                     .assign(season=inputs.season, after_round=inputs.after_round))
+                     .assign(season=inputs.season, after_round=inputs.after_round,
+                             age=inputs.players["age"].to_numpy(),
+                             established=inputs.players["established"].to_numpy()))
     rows = pd.concat(parts, ignore_index=True).fillna({"rest_games": 0, "rest_points": 0.0, "season_games": 0,
                                                        "season_points": 0.0})
     report = {"replay_looks": REPLAY_LOOKS, "replayed": date.today().isoformat(), "seasons": list(REPLAY_SEASONS),
               "sigma": cal.sigma, "tau": cal.tau, "age_curve": vars(cal.age_curve), "fit_report": cal.report,
+              "development_adopted": getattr(cal, "development", None) is not None,
+              "ramp": {"adopted": ramp.adopted, "factors": ramp.factors},
+              "preseason_breakdown": preseason_breakdown(rows),
               "metrics": metrics(rows),
               "per_season": {int(s): metrics(g)["all"] for s, g in rows.groupby("season")}}
     REPORT_PATH.write_text(json.dumps(report, indent=2, default=float))
@@ -206,7 +213,7 @@ def replay(games, lists, dob, elo, team_ids, reports) -> int:
     save(Calibration(availability, cal.sigma, cal.age_curve, f"live {date.today().isoformat()}",
                      {**cal.report, "live_availability": avail_report,
                       "live_injury_table": {"rates": table.rates, "counts": table.counts}},
-                     tau=cal.tau, injury_table=table), LIVE_PATH)
+                     tau=cal.tau, injury_table=table, development=getattr(cal, "development", None)), LIVE_PATH)
     print(f"Saved {LIVE_PATH.name} (availability refitted on 2013-2026, injury table on every snapshot)")
     return 0
 

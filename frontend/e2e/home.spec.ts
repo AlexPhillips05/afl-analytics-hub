@@ -1,6 +1,20 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 // Needs the API running with the real database (fixtures 2022-2027 and predictions loaded).
+
+/** Colour mode: in the band from 1024px; below that it is inside the Menu, so open it first. */
+async function colourMode(page: Page) {
+  const menu = page.getByRole("button", { name: "Menu" });
+  if (await menu.isVisible()) await menu.click();
+  return page.getByRole("group", { name: "Colour mode" });
+}
+
+/** The main navigation: inline from 1024px; below that it is inside the Menu, so open it first. */
+async function mainNav(page: Page) {
+  const menu = page.getByRole("button", { name: "Menu" });
+  if (await menu.isVisible()) await menu.click();
+  return page.getByRole("navigation", { name: "Main" });
+}
 
 test("home shows the current round's tips", async ({ page }) => {
   await page.goto("/");
@@ -60,11 +74,11 @@ test("about explains how accuracy is measured", async ({ page }) => {
 test("colour mode: forcing dark survives a reload", async ({ page }) => {
   await page.goto("/about");
 
-  await page.getByRole("radio", { name: "Dark" }).check();
+  await (await colourMode(page)).getByRole("radio", { name: "Dark" }).check();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect((await colourMode(page)).getByRole("radio", { name: "Dark" })).toBeChecked();
 });
 
 for (const [label, path, title] of [
@@ -73,11 +87,12 @@ for (const [label, path, title] of [
   test(`${label} is in the menu and opens its page`, async ({ page }) => {
     await page.goto("/about");
 
-    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: label }).click();
+    await (await mainNav(page)).getByRole("link", { name: label, exact: true }).first().click();
 
     await expect(page).toHaveURL(path);
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-    await expect(page.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
+    await expect((await mainNav(page)).getByRole("link", { name: label, exact: true }).first())
+      .toHaveAttribute("aria-current", "page");
   });
 }
 
@@ -112,10 +127,10 @@ test("ladder: choosing 2025 shows its final ladder", async ({ page }) => {
 test("ladder: the menu link opens it", async ({ page }) => {
   await page.goto("/about");
 
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Ladder" }).click();
+  await (await mainNav(page)).getByRole("link", { name: "Ladder", exact: true }).first().click();
 
   await expect(page).toHaveURL("/ladder");
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Ladder", exact: true }))
+  await expect((await mainNav(page)).getByRole("link", { name: "Ladder", exact: true }).first())
     .toHaveAttribute("aria-current", "page");
 });
 
@@ -131,9 +146,10 @@ test("the focus colour is ink in both colour modes, never fluoro", async ({ page
       return colour;
     });
 
-  await page.getByRole("radio", { name: "Light" }).check();
+  const mode = await colourMode(page);
+  await mode.getByRole("radio", { name: "Light" }).check();
   await expect.poll(focusColour).toBe("rgb(20, 20, 20)");     // ink, #141414
-  await page.getByRole("radio", { name: "Dark" }).check();
+  await mode.getByRole("radio", { name: "Dark" }).check();
   await expect.poll(focusColour).toBe("rgb(236, 236, 230)");  // ink in dark mode, #ecece6
 });
 
@@ -158,8 +174,9 @@ test("about: the sub-navigation moves between the About pages", async ({ page })
   await about.getByRole("link", { name: "Ladder" }).click();
   await expect(page).toHaveURL("/about/ladder");
   await expect(page.getByRole("heading", { level: 1, name: "About the projected ladder" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "About" }))
-    .toHaveAttribute("aria-current", "page");
+  // Desktop marks the About section as the page; the narrow-screen menu marks it "true" (its sub-page is the page).
+  await expect((await mainNav(page)).getByRole("link", { name: "About", exact: true }))
+    .toHaveAttribute("aria-current", /^(page|true)$/);
 
   await about.getByRole("link", { name: "Brownlow" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "About the Brownlow predictor" })).toBeVisible();

@@ -6,6 +6,7 @@ from scipy.stats import spearmanr
 
 from elo.engine import EloEngine
 from fantasy_projection.availability import club_games
+from fantasy_projection.development import BAND_LABELS, age_band
 from fantasy_projection.simulate import simulate_season
 
 AVAILABILITY_FIT = tuple(range(2013, 2019))
@@ -100,7 +101,7 @@ def metrics(rows: pd.DataFrame) -> dict[str, dict]:
     return out
 
 
-def choose_sigma(records: list[tuple], age_curve, grid=SIGMA_GRID, seed: int = 0, tau: float = 0.0
+def choose_sigma(records: list[tuple], adjust, grid=SIGMA_GRID, seed: int = 0, tau: float = 0.0
                  ) -> tuple[float, dict]:
     """records: (SeasonInputs, actuals frame) per as-of point. The sigma whose pooled 10-90% coverage of the actual
     season average (players with >= MIN_SEASON_GAMES) is closest to TARGET_COVERAGE (with availability offset tau)."""
@@ -109,7 +110,7 @@ def choose_sigma(records: list[tuple], age_curve, grid=SIGMA_GRID, seed: int = 0
         hit = n = 0
         for inputs, act in records:
             p = inputs.players
-            mult = age_curve.multiplier(p["age"].fillna(25.0).to_numpy())[:, None]
+            mult = adjust.for_players(p)[:, None]
             sim = simulate_season(p["points_so_far"].to_numpy(), p["games_so_far"].to_numpy(),
                                   inputs.expected * mult, inputs.sd * mult, inputs.chance, sigma, 500, seed, tau)
             a = p[["player_id"]].merge(act, on="player_id", how="left")
@@ -122,7 +123,7 @@ def choose_sigma(records: list[tuple], age_curve, grid=SIGMA_GRID, seed: int = 0
     return best, coverage
 
 
-def choose_tau(records: list[tuple], age_curve, sigma: float, grid=TAU_GRID, seed: int = 0) -> tuple[float, dict]:
+def choose_tau(records: list[tuple], adjust, sigma: float, grid=TAU_GRID, seed: int = 0) -> tuple[float, dict]:
     """The availability offset tau whose pooled 10-90% coverage of the actual season total (players with a game) is
     closest to TARGET_COVERAGE; coverage reported for every point and pre-season alone."""
     coverage = {}
@@ -130,7 +131,7 @@ def choose_tau(records: list[tuple], age_curve, sigma: float, grid=TAU_GRID, see
         hit = n = pre_hit = pre_n = 0
         for inputs, act in records:
             p = inputs.players
-            mult = age_curve.multiplier(p["age"].fillna(25.0).to_numpy())[:, None]
+            mult = adjust.for_players(p)[:, None]
             sim = simulate_season(p["points_so_far"].to_numpy(), p["games_so_far"].to_numpy(),
                                   inputs.expected * mult, inputs.sd * mult, inputs.chance, sigma, 500, seed, tau)
             a = p[["player_id"]].merge(act, on="player_id", how="left")
@@ -178,3 +179,43 @@ class FrozenElo:
 def frozen_win_probs(matches, config, as_of, games: pd.DataFrame) -> dict[str, float]:
     """game_key -> home win probability for `games` from Elo built on matches dated <= as_of only."""
     return FrozenElo(matches, config).probs(as_of, games)
+
+
+TOP_NS = (10, 20, 40)
+
+
+def rest_frame(records) -> pd.DataFrame:
+    """One row per player x as-of point (records: (SeasonInputs, actuals, ...)): the projected rest-of-season average
+    before any player adjustment (chance-weighted), the columns the adjustments read, and the actual rest average.
+    Only players with >= MIN_REST_GAMES games after the point."""
+    parts = []
+    for rec in records:
+        inputs, act = rec[0], rec[1]
+        p = inputs.players
+        games = inputs.chance.sum(axis=1)
+        pts = (inputs.chance * np.nan_to_num(inputs.expected)).sum(axis=1)
+        frame = p[["player_id", "age", "established", "form_gap", "games_so_far"]].assign(
+            season=inputs.season, after_round=inputs.after_round,
+            projected=np.where(games > 0, pts / np.maximum(games, 1e-12), np.nan))
+        parts.append(frame.merge(act, on="player_id", how="left"))
+    fr = pd.concat(parts, ignore_index=True)
+    fr = fr[(fr["rest_games"] >= MIN_REST_GAMES) & fr["projected"].notna()]
+    return fr.assign(actual=fr["rest_points"] / fr["rest_games"])
+
+
+def preseason_breakdown(rows: pd.DataFrame) -> dict:
+    """Pre-season rows of players with >= MIN_SEASON_GAMES games: actual minus projected season average (bias) and its
+    MAE per age band x established, and the bias of each season's top 10 / 20 / 40 by projection."""
+    pre = rows[(rows["after_round"] < 0) & (rows["season_games"] >= MIN_SEASON_GAMES)]
+    pre = pre.assign(err=pre["season_points"] / pre["season_games"] - pre["expected_season_avg"],
+                     band=age_band(pre["age"]))
+    cells = {}
+    for (band, est), g in pre.groupby(["band", "established"]):
+        cells[f"{BAND_LABELS[band]}/{'established' if est else 'fringe'}"] = {
+            "rows": int(len(g)), "bias": float(g["err"].mean()), "mae": float(g["err"].abs().mean())}
+    top = {}
+    for n in TOP_NS:
+        t = pre.sort_values("expected_season_avg", ascending=False).groupby("season").head(n)
+        top[str(n)] = {"rows": int(len(t)), "bias": float(t["err"].mean()),
+                       "se": float(t["err"].std(ddof=1) / np.sqrt(len(t))) if len(t) > 1 else float("nan")}
+    return {"cells": cells, "top": top}

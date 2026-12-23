@@ -13,19 +13,19 @@ const row = (id: string, over: Partial<FantasyPlayerRow> = {}): FantasyPlayerRow
 });
 
 test("columns, fan team names, positions with a slash, one decimal, tiers from groups", () => {
-  const groups = [{ label: "Tier 1", rows: [row("a")], start: 0 }, { label: "Tier 2", rows: [row("b", { expected_season_avg: null })], start: 1 }];
+  const groups = [{ label: "Tier 1", rows: [row("a", { last_season_avg: 97.66 })], start: 0 }, { label: "Tier 2", rows: [row("b", { expected_season_avg: null })], start: 1 }];
   const csv = exportCsv(boardLines(groups, new Map([["a", 1], ["b", 2]])));
   expect(parseCsv(csv)).toEqual([
-    ["rank", "player", "team", "positions", "avg", "games", "total", "vorp", "tier"],
-    ["1", "Player a", "Western Bulldogs", "DEF/MID", "101.3", "19.4", "1968.5", "-3.2", "1"],
-    ["2", "Player b", "Western Bulldogs", "DEF/MID", "", "19.4", "1968.5", "-3.2", "2"],
+    ["rank", "player", "team", "positions", "avg", "last_avg", "games", "total", "vorp", "tier"],
+    ["1", "Player a", "Western Bulldogs", "DEF/MID", "101.3", "97.7", "19.4", "1968.5", "-3.2", "1"],
+    ["2", "Player b", "Western Bulldogs", "DEF/MID", "", "", "19.4", "1968.5", "-3.2", "2"],
   ]);
 });
 
 test("a status column only when there are draft marks; unranked rows have no rank; untiered groups no tier", () => {
   const groups = [{ label: "", rows: [row("a")], start: 0 }];
   const lines = boardLines(groups, new Map()).map((l) => ({ ...l, status: "taken" as const }));
-  expect(parseCsv(exportCsv(lines))[1]).toEqual(["", "Player a", "Western Bulldogs", "DEF/MID", "101.3", "19.4", "1968.5", "-3.2", "", "taken"]);
+  expect(parseCsv(exportCsv(lines))[1]).toEqual(["", "Player a", "Western Bulldogs", "DEF/MID", "101.3", "", "19.4", "1968.5", "-3.2", "", "taken"]);
   expect(parseCsv(exportCsv(lines))[0].at(-1)).toBe("status");
 });
 

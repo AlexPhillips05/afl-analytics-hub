@@ -6,6 +6,7 @@ import { FantasyPlayerToggle } from "@/components/fantasy-player-toggle";
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";
 import { ClubChip, NOT_NAMED, RangeMark } from "@/components/fantasy-round-games";
 import { Notice } from "@/components/notice";
+import { PIN_EDGE } from "@/components/pin-edge";
 import { TopScrollbar } from "@/components/top-scrollbar";
 import type { FantasyRound, InjuryNote, Source } from "@/lib/api";
 import { InjuryKeyItem, InjuryTag } from "@/components/fantasy-injury-tag";
@@ -78,11 +79,11 @@ export function FantasyRoundList({ data, roundName, params, ...props }: Props) {
             </caption>
             <thead>
               <tr>
-                <th scope="col" className={`${ruled} ${headBase} sticky left-0 z-[2] bg-ground pl-[5.25rem] text-left`}>
+                <th scope="col" className={`${ruled} ${headBase} sticky left-0 z-[2] bg-ground pl-[5.25rem] text-left ${PIN_EDGE}`}>
                   Player
                 </th>
-                {/* Pos follows the player from lg, as on the Season board; below lg it follows the range. */}
-                <th scope="col" className={`${ruled} ${headBase} hidden px-2 text-left lg:table-cell`}>Pos</th>
+                {/* Pos follows the player at every width, as on the Season board (position matters most in fantasy). */}
+                <th scope="col" className={`${ruled} ${headBase} px-2 text-left`}>Pos</th>
                 <th scope="col" className={`${ruled} ${headBase} px-2 text-right sm:pl-3`}>Exp</th>
                 <th scope="col" className={`${ruled} ${headBase} px-2 text-left sm:px-3 ${RANGE_WIDTH}`}>
                   <span className="block whitespace-normal">10–90% Outcome Range</span>
@@ -92,7 +93,6 @@ export function FantasyRoundList({ data, roundName, params, ...props }: Props) {
                     <span className="absolute right-0">{scale.max}</span>
                   </span>
                 </th>
-                <th scope="col" className={`${ruled} ${headBase} px-2 text-left lg:hidden`}>Pos</th>
                 <th scope="col" className={`${ruled} ${headBase} pr-0 pl-2 text-left`}>Opp</th>
               </tr>
             </thead>
@@ -124,7 +124,7 @@ export function FantasyRoundList({ data, roundName, params, ...props }: Props) {
                         className={open ? OPEN_ROW : undefined}>
                       <th scope="row"
                           className={`${ruled} sticky left-0 z-[2] h-[2.125rem] bg-ground py-1 pr-2 pl-0 text-left
-                            font-normal sm:pr-3`}>
+                            font-normal sm:pr-3 ${PIN_EDGE}`}>
                         <span className="flex w-[11rem] items-center gap-1.5 sm:w-[13rem] sm:gap-2 lg:w-auto
                           lg:min-w-[15rem]">
                           <span className="cond w-6 shrink-0 text-right text-lg leading-none text-muted sm:w-7">
@@ -150,7 +150,7 @@ export function FantasyRoundList({ data, roundName, params, ...props }: Props) {
                           ) : <span aria-hidden="true" className="w-6 shrink-0 sm:w-7" />}
                         </span>
                       </th>
-                      <td className={`${ruled} hidden px-2 py-1 lg:table-cell`}>{tags}</td>
+                      <td className={`${ruled} px-2 py-1`}>{tags}</td>
                       <td className={`${ruled} px-2 py-1 text-right sm:pl-3`}>
                         <span className="cond text-lg leading-none">
                           <span className="sr-only">Expected score </span>
@@ -160,7 +160,6 @@ export function FantasyRoundList({ data, roundName, params, ...props }: Props) {
                       <td className={`${ruled} px-2 py-1 sm:px-3 ${RANGE_WIDTH}`}>
                         <RangeMark estimate={e} scale={scale} width="w-full" />
                       </td>
-                      <td className={`${ruled} px-2 py-1 lg:hidden`}>{tags}</td>
                       <td className={`${ruled} py-1 pr-0 pl-2`}>
                         <span className="flex items-center gap-1.5 text-xs text-muted">
                           {/* "vs" at home, "@" away, in one fixed slot so the chips line up. */}

@@ -19,7 +19,8 @@ from db.fantasy_projections import (last_completed_round, read_remaining_schedul
 from db.player_matches import read_player_matches
 from fantasy.artifact import load as load_model
 from fantasy.load import games_frame
-from fantasy_projection.calibration import LIVE_PATH, load
+from fantasy.ramp import RAMP_PATH, load_ramp
+from fantasy_projection.calibration import LIVE_PATH, adjustment, load
 from fantasy_projection.injury_effect import injury_input
 from fantasy_projection.season import projection_inputs, round_rows, summarise
 from train_fantasy import MODEL_PATH
@@ -44,13 +45,18 @@ def main() -> int:
         schedule = read_remaining_schedule(conn, season)
         today = pd.Timestamp(datetime.now(timezone.utc).date())
         injuries = injury_input(read_injury_reports(conn, season), today, season, getattr(cal, "injury_table", None))
+        ramp = load_ramp()
+        if not RAMP_PATH.exists():
+            print("No ramp-up fit (data/fantasy_ramp.joblib): run fit_fantasy_ramp.py; projecting without it.",
+                  file=sys.stderr)
         inputs = projection_inputs(model, cal.availability, games, lists, read_dates_of_birth(conn), season,
-                                   after_round, today, schedule, read_latest_position_map(conn, season), injuries)
-        rows = summarise(inputs, cal.sigma, cal.age_curve, SIMULATIONS, tau=getattr(cal, "tau", 0.0))
+                                   after_round, today, schedule, read_latest_position_map(conn, season), injuries,
+                                   ramp=ramp)
+        rows = summarise(inputs, cal.sigma, adjustment(cal), SIMULATIONS, tau=getattr(cal, "tau", 0.0))
         team_ids = read_team_ids(conn)
         version = f"{model.version}|{cal.fitted_on}"
         written = replace_season_projections(conn, season, after_round, "live", rows, team_ids, SIMULATIONS, version)
-        rounds = replace_round_projections(conn, season, round_rows(inputs, cal.age_curve), team_ids)
+        rounds = replace_round_projections(conn, season, round_rows(inputs, adjustment(cal)), team_ids)
         benchmark = read_benchmark_averages(conn, season)
         names = read_player_names(conn)
     label = "pre-season" if after_round < 0 else f"after round {after_round}"

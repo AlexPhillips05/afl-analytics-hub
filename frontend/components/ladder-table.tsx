@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ClubSwatch } from "@/components/club-swatch";
 import { FinishStrip, finishStripWidth } from "@/components/finish-strip";
+import { PIN_EDGE } from "@/components/pin-edge";
 import { LadderRating } from "@/components/ladder-rating";
 import type { Ladder, LadderTeam } from "@/lib/api";
 import { chance, ordinal } from "@/lib/ladder";
@@ -17,7 +18,7 @@ function ClubCell({ row }: { row: LadderTeam }) {
   return (
     <th
       scope="row"
-      className="sticky left-0 z-[1] bg-ground py-2.5 pr-3 text-left font-semibold whitespace-nowrap"
+      className={`sticky left-0 z-[1] bg-ground py-2.5 pr-3 text-left font-semibold whitespace-nowrap ${PIN_EDGE}`}
     >
       <span className="flex items-center gap-2.5">
         <span className="cond w-6 text-right text-lg leading-none text-muted">{row.rank}</span>
@@ -37,7 +38,7 @@ function Divider({ label, columns, heavy }: { label: string; columns: number; he
     <tr aria-hidden="true">
       <td colSpan={columns} className="p-0">
         <div className={`flex items-center gap-2 ${heavy ? "border-t-[3px] border-rule-strong" : "border-t border-dashed border-rule-strong"}`}>
-          <span className="sticky left-0 bg-ground py-1 pr-2 text-xs font-semibold tracking-wide text-muted uppercase">
+          <span className={`sticky left-0 bg-ground py-1 pr-2 text-xs font-semibold tracking-wide text-muted uppercase ${PIN_EDGE}`}>
             {label}
           </span>
         </div>
@@ -64,7 +65,7 @@ export function LadderTable({ ladder }: { ladder: Ladder }) {
         </caption>
         <thead>
           <tr className="border-b">
-            <th scope="col" className="sticky left-0 z-[1] bg-ground pb-2 text-left text-xs font-semibold tracking-wide text-muted uppercase">
+            <th scope="col" className={`sticky left-0 z-[1] bg-ground pb-2 text-left text-xs font-semibold tracking-wide text-muted uppercase ${PIN_EDGE}`}>
               Club
             </th>
             <th scope="col" className={head}>Pts</th>

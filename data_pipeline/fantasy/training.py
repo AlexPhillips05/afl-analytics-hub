@@ -63,6 +63,14 @@ def expected_score(rates: dict[str, pd.Series], tog: pd.Series, features: pd.Dat
     return sum(WEIGHTS[s] * rates[s].loc[tog.index] * exposure for s in STATS)
 
 
+def oof_expected_scores(model, features: pd.DataFrame) -> pd.Series:
+    """Walk-forward out-of-fold expected scores (validation seasons) with a per-stat model's TOG and rate kinds."""
+    folds = make_folds(features)
+    tog = oof_tog(model.tog.kind, features, folds)
+    rates = {s: oof_rate(s, model.rates[s].kind, features, folds) for s in STATS}
+    return expected_score(rates, tog, features)
+
+
 def rate_deviance(stat: str, rate: pd.Series, features: pd.DataFrame) -> float:
     """Mean Poisson deviance of a stat's predicted counts at the actual exposure."""
     mu = np.clip(rate * features.loc[rate.index, "exposure"], 1e-9, None)

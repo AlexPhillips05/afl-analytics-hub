@@ -10,13 +10,13 @@ export const metadata: Metadata = {
     "was tested.",
 };
 
-// Backtest replay of 2022 to 2026 (look 2, with the injury list and the games-played nudge), by stage of the season
+// Backtest replay of 2022 to 2026 (look 3, with the ramp-up), by stage of the season
 // (fantasy projection report). Naive figures in brackets.
 const REPLAY = [
-  { stage: "Pre-season", avg: "10.9 (11.0)", games: "5.1 (5.1)", cover: "77%", total: "79%", rank: "0.76" },
-  { stage: "Rounds 0 to 6", avg: "10.1 (10.5)", games: "3.9 (4.0)", cover: "77%", total: "79%", rank: "0.84" },
-  { stage: "Rounds 7 to 15", avg: "9.6 (10.0)", games: "2.4 (2.3)", cover: "76%", total: "79%", rank: "0.94" },
-  { stage: "Round 16 on", avg: "9.9 (10.4)", games: "0.8 (0.9)", cover: "77%", total: "82%", rank: "0.99" },
+  { stage: "Pre-season", avg: "10.6 (11.0)", games: "5.1 (5.1)", cover: "76%", total: "82%", rank: "0.76" },
+  { stage: "Rounds 0 to 6", avg: "9.9 (10.5)", games: "3.9 (4.0)", cover: "77%", total: "83%", rank: "0.84" },
+  { stage: "Rounds 7 to 15", avg: "9.4 (10.0)", games: "2.4 (2.3)", cover: "76%", total: "82%", rank: "0.94" },
+  { stage: "Round 16 on", avg: "9.9 (10.4)", games: "0.8 (0.9)", cover: "77%", total: "84%", rank: "0.99" },
 ];
 
 const head = "pb-2 pr-4 text-right text-xs font-semibold tracking-wide text-muted uppercase";
@@ -45,9 +45,11 @@ export default function AboutFantasyPage() {
           take over once they are named.
         </p>
         <p>
-          A score is never exact, so each projection comes with a range. The model plays the game out thousands of
-          times, drawing his time on the ground and each stat with the spread seen in past games, and reports the
-          10th to 90th percentile of the results. The range is a guide to how wide the spread is, not a promise.
+          A score is never exact, so each projection comes with a range: the 10th to 90th percentile of what he
+          might score. It comes from how far the model&apos;s past projections missed by, for players projected at
+          a similar score. Misses grow only a little with the score, so a player projected at 100 gets a range about
+          60 points wide, and one projected at 50 about 48. The range is a guide to how wide the spread is, not a
+          promise.
         </p>
       </Section>
 
@@ -79,14 +81,21 @@ export default function AboutFantasyPage() {
           when there is no recent form to go on, and it was kept because it helped on earlier seasons, by a small
           margin.
         </p>
+        <p>
+          Players coming back score a little less than usual: in their first game of the season, after a long absence
+          (three or more of their club&apos;s games missed, for their first two games back), and slightly after a bye
+          or a game or two missed. Each projected game allows for the chance that a player is coming back into it.
+        </p>
       </Section>
 
       <Section id="tested" title="How it was tested">
         <p>
-          The next-game model was fitted on 2012 to 2021 and then tested once on 2022 to 2026, seasons it had not
+          The next-game model was fitted on 2012 to 2021 and then tested on 2022 to 2026, seasons it had not
           seen. These are backtest results. Across 49,160 player games, its average miss was 16.5 points, against
-          17.3 for a simple recent-average baseline. Its 10th to 90th percentile ranges held the real score 76% of
-          the time, a little under the 80% they aim for.
+          17.3 for a simple recent-average baseline. Its 10th to 90th percentile ranges held the real score 80% of
+          the time, as they aim to (80 to 83% at every level of projected score). The ranges were first simulated
+          and held 76%, too narrow for middle-of-the-road players; they were refitted on 2015 to 2021 and checked
+          on 2019 and 2021 before this test.
         </p>
         <p>
           The season projection was replayed after every round of 2022 to 2026, using only what was known then and
@@ -135,7 +144,7 @@ export default function AboutFantasyPage() {
           more games matched the real order (1 is identical).
         </p>
         <p>
-          The projected season average beat the simple projection at every stage, by 0.15 to 0.5 points. Before the
+          The projected season average beat the simple projection at every stage, by 0.4 to 0.6 points. Before the
           season, the model&apos;s top 50 included on average 32 of the real top 50.
         </p>
       </Section>
@@ -149,12 +158,12 @@ export default function AboutFantasyPage() {
         </p>
         <p>
           Season-total ranges were far too narrow before the games-played nudge (38% of real totals inside before the
-          season); they now hold 79 to 82%. Season average ranges sit a little under target (76 to 77%), and
-          next-game ranges are a little narrow too (76%). This replay is the second look at 2022 to 2026, after
-          those fixes; the first is in the project&apos;s records.
+          season); they now hold 82 to 84%. Season average ranges sit a little under target (76 to 77%), while
+          next-game ranges now hold 80%. This replay is the third look at 2022 to 2026, after
+          the ramp-up was added; the earlier ones are in the project&apos;s records.
         </p>
         <p>
-          In 2025 the projected average was worse than the simple projection (10.5 against 10.3 points off). The
+          In 2025 the projected average was no better than the simple projection (10.3 points off for both). The
           replay also began each season with the clubs&apos; lists as they ended it, a small hindsight in who was
           included.
         </p>
@@ -204,6 +213,93 @@ export default function AboutFantasyPage() {
           applies from the next round, so a past season ranks players at the positions coaches could pick them in at
           that point. Where AFL Fantasy doesn&apos;t list a player, for example a new draftee, the model uses the line
           he was last named in on a team sheet, and the rankings mark him with a small &quot;Lineup&quot; tag.
+        </p>
+      </Section>
+
+      <Section id="trends" title="Player trends">
+        <p>
+          <strong>What is measured.</strong>{" "}
+          For each player, how his last few games compare with his season average: fantasy points, time on ground
+          (TOG), and role (share of centre bounce attendances, share of kick-ins, share of hitouts). CBA and kick-in
+          figures exist only from 2021.
+        </p>
+        <p>
+          <strong>Why five games.</strong>{" "}
+          I checked how well the last 3, 5 and 8 games predict the next 5, by the correlation between &quot;last N
+          minus season average&quot; and &quot;next 5 minus season average&quot; (players with 11 or more games so
+          far). For 2015 to 2021, points scored 0.079, 0.088 and 0.070 for 3, 5 and 8 games, and TOG 0.103, 0.107
+          and 0.091. For 2021 to 2023, points scored 0.073, 0.079 and 0.067, CBA share 0.409, 0.379 and 0.310, and
+          kick-ins 0.358, 0.360 and 0.284. Five is best for points and TOG and within noise for role.
+        </p>
+        <p>
+          <strong>Streaks fade, roles stick.</strong>{" "}
+          The top 20 risers each week by points kept only about 9% of their gap over the next 5 games in 2015 to 2021
+          (about 19% in 2021 to 2023), and fallers bounced back. Role changes last: CBA share risers kept about 50 to
+          60% of the change and fallers 40 to 55%; kick-ins 30 to 35% and 40 to 55%. TOG risers kept about 40%, and
+          one low-TOG game is usually a one-off.
+        </p>
+        <p>
+          <strong>Who is listed, and when it is reliable.</strong>{" "}
+          A player is listed from his 3rd game of the season, with season time on ground of at least 50%. Until he has
+          played N + 3 games (N is the window), the season average also includes his most recent games from last season, enough to
+          make up that many, and the page says so in an &quot;Early season&quot; note. A new player has none to
+          add. The numbers are most meaningful once players have about 8 games; early in the season a change can
+          just be a few unusual games. A player who missed his club&apos;s latest game stays listed, with &quot;Last
+          played Round 7&quot; under his name.
+        </p>
+        <p>
+          <strong>Percentage points.</strong>{" "}
+          Shares and time on ground are shown as percentages, and a change in them is in percentage points: 37% to
+          64% is +27 percentage points, not +27%. The &quot;Change (% points)&quot; header says so. Fantasy points are
+          just points.
+        </p>
+        <p>
+          <strong>Usual swing.</strong>{" "}
+          To compare unlike measures, each change is also measured in multiples of that measure&apos;s usual swing
+          (the standard deviation of such changes in 2021 to 2023). For CBA, kick-in and hitout share, that is
+          worked out only among players who do the job (more than 5% in his season or last N games), so a
+          player picking up ruck work doesn&apos;t look more unusual than he is. Points and TOG use every player.
+        </p>
+        <p>
+          <strong>The lasting-impact model.</strong>{" "}
+          It is a Ridge model on the gaps that estimates how much of a player&apos;s change will last, in fantasy
+          points per game over the next 5 games. I developed it on 2021 to 2023 with walk-forward folds for 2022
+          and 2023. It had to beat both &quot;nothing changes&quot; and &quot;a share of the points gap&quot; by at
+          least two standard errors, measured per player-season because neighbouring rounds&apos; targets overlap. My
+          first try, which listed players only from their (N + 3)th game, failed (it beat nothing changing by 0.107,
+          z −1.6, and the points gap by 0.136, z −2.4). After the change to start from the 3rd game it passed: 12,419
+          rows from 984 player-seasons, better than nothing changing by 0.236 points (SE 0.081, z −2.91) and than
+          the points gap by 0.169 (SE 0.069, z −2.47).
+        </p>
+        <p>
+          <strong>The holdout.</strong>{" "}
+          Only then did I score 2024 to 2026, once (19,605 rows). Mean absolute error was 9.598 points, against
+          9.897 for nothing changes and 9.900 for the points gap (z −5.27 and −6.73), and windows 3 and 8 also beat both.
+          Among each week&apos;s top 20 risers, the next 5 games averaged +10.0 points above the season average with the
+          model&apos;s pick, against +4.8 for picking by the points gap. So the model is used in-season. Before round 1
+          the model isn&apos;t used, and the list ranks by size of change.
+        </p>
+        <p>
+          <strong>Biggest movers.</strong>{" "}
+          The list ranks by lasting impact. One caution: the number includes the usual drift back toward typical
+          scoring, and most of it, especially in mid-season, comes from that rather than from a change in role. A
+          player simply averaging far above or below his normal level would otherwise fill the list. So a mover is
+          listed only if his main driver is worth at least 1.0 fantasy points in the list&apos;s direction and he
+          has missed at most one of his club&apos;s games since he last played. Players who don&apos;t qualify still show in the Points, Role
+          and Stats views. The driver shown is the measure that contributes most (each change times how much the
+          model leans on it), plus a second if it is at least half as big.
+        </p>
+        <p>
+          <strong>Model agrees or doesn&apos;t.</strong>{" "}
+          This notes whether the fantasy model&apos;s projected average sits on the trend&apos;s side of the
+          player&apos;s season average.
+        </p>
+        <p>
+          <strong>Pre-season.</strong>{" "}
+          Before round 1 the page compares last season&apos;s final N games with last season&apos;s average
+          (&quot;How they finished 2026&quot;). Backtest rows cover 2021 to 2026, every round, with pre-season rows
+          from 2022. The 2021 to 2023 rows overlap the data used to set the swing sizes and fit the model, so they
+          are not an honest test.
         </p>
       </Section>
 

@@ -1,7 +1,8 @@
+import numpy as np
 import pandas as pd
 
 from fantasy_projection.availability import as_of_points, club_games
-from fantasy_projection.replay import actuals, bucket, metrics, season_schedule
+from fantasy_projection.replay import actuals, bucket, metrics, preseason_breakdown, season_schedule
 from tests.fantasy.helpers import synthetic_games
 
 
@@ -122,3 +123,17 @@ def test_frozen_elo_incremental_matches_from_scratch_including_backwards():
     for day in (2, 5, 8, 3, 5, 9):
         as_of = _day(day)
         assert fe.probs(as_of, _GAMES) == frozen_win_probs(matches, STAGE_A_CONFIG, as_of, _GAMES)
+
+
+def test_preseason_breakdown_by_cell_and_top_n():
+    rows = pd.DataFrame({
+        "season": [2022] * 4 + [2023] * 4, "after_round": [-1] * 7 + [3],
+        "age": [20.0, 20.0, 30.0, 33.0, 20.0, 25.0, 30.0, 30.0], "established": [True, False, True, True] * 2,
+        "expected_season_avg": [100.0, 60.0, 90.0, 80.0, 95.0, 85.0, 75.0, 70.0],
+        "season_points": [1100.0, 500.0, 800.0, 700.0, 1000.0, 900.0, 700.0, 0.0],
+        "season_games": [10, 10, 10, 10, 10, 10, 10, 0]})
+    out = preseason_breakdown(rows)
+    cell = out["cells"]["<=21/established"]
+    assert cell["rows"] == 2 and abs(cell["bias"] - (10.0 + 5.0) / 2) < 1e-12     # (110-100), (100-95)
+    assert out["cells"]["<=21/fringe"]["bias"] == -10.0
+    assert abs(out["top"]["10"]["bias"] - np.mean([10, -10, -10, -10, 5, 5, -5])) < 1e-12

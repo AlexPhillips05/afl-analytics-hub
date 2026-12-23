@@ -261,6 +261,8 @@ export type FantasyPlayerRow = {
   chance_next: number | null;
   af_proj_avg: number | null; // AFL Fantasy's projected average
   af_status: string | null;
+  last_season_avg?: number | null; // home-and-away average last season (any club); null with no games
+  last_season_games?: number;
   injury?: InjuryNote | null; // on the AFL.com.au injury list in force for this board
   ppr: number;
   vorp: number;
@@ -370,3 +372,24 @@ export const getFantasyPlayer = (p: { season: number; playerId: string; round?: 
     season: p.season, player_id: p.playerId, ...(p.round === undefined ? {} : { round: p.round }),
   });
 export const getFantasyRound = (p: { season: number; round: number }) => get<FantasyRound>("/api/fantasy/round", p);
+
+export type TrendSeason = { season: number; source: Source; rounds: number[] };
+export type TrendDriver = { measure: string; season: number | null; recent: number | null };
+export type TrendRow = {
+  rank: number; player_id: string; name: string; team: string; positions: string[]; games: number;
+  season_value: number | null; recent_value: number | null; gap: number | null;
+  impact: number | null; // expected lasting change in points; null pre-season or without an adopted model
+  unusual: number; drivers: TrendDriver[]; projected_avg: number | null;
+  prior_games: number; // games of last season in his season baseline
+  last_round: number | null; games_missed: number; // his last game's round; club games since
+};
+export type TrendBoard = {
+  season: number; round: number; source: Source; window: number; view: string; measure: string | null;
+  direction: "up" | "down"; ranking: "impact" | "size" | "gap"; total: number; rows: TrendRow[];
+};
+
+export const getTrendSeasons = () => get<TrendSeason[]>("/api/fantasy/trends/seasons");
+export const getTrends = (p: {
+  season: number; round?: number; window?: number; view?: string; measure?: string; direction?: "up" | "down";
+  position?: string; q?: string; limit?: number;
+}) => get<TrendBoard>("/api/fantasy/trends", p);

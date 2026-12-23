@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 
-import { ChevronIcon, CrossIcon, SearchIcon } from "@/components/icons";
+import { ChevronIcon } from "@/components/icons";
+import { PlayerSearch } from "@/components/player-search";
 import { Select } from "@/components/round-picker";
+import { SEGMENT, segmentState } from "@/components/segmented";
 import type { FantasySeason } from "@/lib/api";
 import {
-  FANTASY_LIMITS, POSITIONS, SEARCH_MAX, fantasyExportHref, fantasyHref, roundLabel, type FantasyParams, type FantasySort,
+  FANTASY_LIMITS, POSITIONS, fantasyExportHref, fantasyHref, roundLabel, type FantasyParams, type FantasySort,
   type VorpBasis,
 } from "@/lib/fantasy";
 
 const SORT_LABELS: Record<FantasySort, string> = {
-  avg: "Season average", total: "Total", vorp: "VORP", games: "Games", next: "Next game",
+  avg: "Season average", total: "Total", vorp: "VORP", last: "Last season", games: "Games", next: "Next game",
 };
 
 function steps(name: keyof typeof FANTASY_LIMITS): number[] {
@@ -86,10 +88,7 @@ export function FantasyRoundPeriod({ params, seasons, season, game, rounds }: {
   );
 }
 
-const segment =
-  "-ml-[1.5px] flex h-10 items-center border-[1.5px] border-rule-strong px-3 text-sm font-semibold first:ml-0 " +
-  "transition-colors duration-150 focus-visible:relative focus-visible:z-[1]";
-const segmentState = (on: boolean) => (on ? "bg-ink text-ground" : "bg-surface text-ink hover:bg-ground");
+const segment = SEGMENT;
 
 /**
  * The board's controls: the view switch and position filter (links), the sort and the draft league's settings
@@ -103,20 +102,23 @@ export function FantasySettings({ params }: { params: FantasyParams }) {
   const league = `${leagueSize} teams, ${def}-${mid}-${ruc}-${fwd}${flex > 0 ? ` +${flex} FLEX` : ""}, INT ${bench}`
     + (params.basis === "game" ? ", VORP per game played" : "");
   // Draft mode sorts only by avg, total or vorp: any other sort shows as vorp (what the board uses).
-  const draftSorts: FantasySort[] = ["avg", "total", "vorp"];
+  const draftSorts: FantasySort[] = ["avg", "total", "vorp", "last"];
   const sortOptions = params.draft ? draftSorts : (Object.keys(SORT_LABELS) as FantasySort[]);
   const effectiveSort: FantasySort = params.draft && !draftSorts.includes(params.sort) ? "vorp" : params.sort;
 
   return (
     <div className="flex flex-wrap items-end gap-x-4 gap-y-3 border-y border-rule py-2.5 sm:gap-x-6">
-      <nav aria-label="Fantasy views" className="flex">
-        {(["rankings", "round"] as const).map((view) => (
-          <Link key={view} href={fantasyHref(params, { view, player: undefined, q: undefined })} scroll={false}
-                aria-current={params.view === view ? "true" : undefined}
-                className={`${segment} ${segmentState(params.view === view)}`}>
-            {view === "rankings" ? "Season" : "This round"}
-          </Link>
-        ))}
+      <nav aria-labelledby={`${panel}-view`} className="flex flex-col gap-1">
+        <span id={`${panel}-view`} className="text-xs font-semibold text-muted">View</span>
+        <div className="flex">
+          {(["rankings", "round"] as const).map((view) => (
+            <Link key={view} href={fantasyHref(params, { view, player: undefined, q: undefined })} scroll={false}
+                  aria-current={params.view === view ? "true" : undefined}
+                  className={`${segment} ${segmentState(params.view === view)}`}>
+              {view === "rankings" ? "Season" : "This round"}
+            </Link>
+          ))}
+        </div>
       </nav>
       {params.view === "round" ? (
         <>
@@ -148,22 +150,33 @@ export function FantasySettings({ params }: { params: FantasyParams }) {
               ))}
             </div>
           </div>
-              <PlayerSearch params={params} />
+              <PlayerSearch q={params.q} hrefFor={(q) => fantasyHref(params, { q, all: false, player: undefined })}
+                        className={RANKINGS_SEARCH_CLASS} />
             </>
           ) : null}
         </>
       ) : null}
       {params.view === "rankings" ? (
         <>
-          <Link href={fantasyHref(params, {
-                  draft: !params.draft, all: false, player: undefined,
-                  sort: params.draft ? params.sort : "vorp",
-                })}
-                scroll={false}
-                aria-current={params.draft ? "true" : undefined}
-                className={`${segment} ${segmentState(params.draft)}`}>
-            Draft mode
-          </Link>
+          {/* Off | On under a "Draft mode" label, so the state reads at a glance. Turning it on sorts by VORP;
+              turning it off keeps the sort. */}
+          <div role="group" aria-labelledby={`${panel}-draft`} className="flex flex-col gap-1">
+            <span id={`${panel}-draft`} className="text-xs font-semibold text-muted">Draft mode</span>
+            <div className="flex">
+              {([false, true] as const).map((on) => (
+                <Link key={String(on)}
+                      href={fantasyHref(params, {
+                        draft: on, all: false, player: undefined,
+                        sort: on && !params.draft ? "vorp" : params.sort,
+                      })}
+                      scroll={false}
+                      aria-current={params.draft === on ? "true" : undefined}
+                      className={`${segment} min-w-11 justify-center ${segmentState(params.draft === on)}`}>
+                  {on ? "On" : "Off"}
+                </Link>
+              ))}
+            </div>
+          </div>
           <div role="group" aria-labelledby={`${panel}-position`} className="flex flex-col gap-1">
             <span id={`${panel}-position`} className="text-xs font-semibold text-muted">Position</span>
             <div className="flex">
@@ -186,7 +199,8 @@ export function FantasySettings({ params }: { params: FantasyParams }) {
               ))}
             </Select>
           </div>
-          <PlayerSearch params={params} />
+          <PlayerSearch q={params.q} hrefFor={(q) => fantasyHref(params, { q, all: false, player: undefined })}
+                        className={RANKINGS_SEARCH_CLASS} />
           {params.draft ? null : (
             <a href={fantasyExportHref(params)} download
                className="flex h-10 items-center text-sm font-semibold text-muted underline transition-colors duration-150
@@ -211,8 +225,8 @@ export function FantasySettings({ params }: { params: FantasyParams }) {
             id={panel}
             role="group"
             aria-label="League settings"
-            className={`${open ? "grid" : "hidden"} w-full grid-cols-4 gap-2 sm:grid-cols-9 lg:ml-auto lg:flex
-              lg:w-auto lg:gap-3`}
+            className={`${open ? "grid" : "hidden"} w-full grid-cols-4 gap-2 sm:grid-cols-9 lg:flex
+              lg:w-full lg:gap-3`}
           >
             <LeagueSelect label="Teams" value={params.leagueSize} options={steps("leagueSize")}
                           wide onChange={(v) => go({ leagueSize: v })} />
@@ -237,73 +251,8 @@ export function FantasySettings({ params }: { params: FantasyParams }) {
   );
 }
 
-/** How long typing pauses before the search updates the board. */
-const SEARCH_DELAY_MS = 250;
-
-/**
- * Rankings search: as you type, the board narrows to players whose name contains every word (case and accents
- * ignored), each at his overall rank. Lives in the URL (`q`), updated in place (no history entry per keystroke).
- */
-function PlayerSearch({ params }: { params: FantasyParams }) {
-  const router = useRouter();
-  const [text, setText] = useState(params.q ?? "");
-  // The last search this box sent, and the URL's search as last seen: a URL change the box didn't send (Clear search,
-  // Back) resets the text; its own don't, so a keystroke made while the URL catches up is kept.
-  const [sent, setSent] = useState(params.q);
-  const [seen, setSeen] = useState(params.q);
-  if (params.q !== seen) {
-    setSeen(params.q);
-    if (params.q !== sent) {
-      setText(params.q ?? "");
-      setSent(params.q);
-    }
-  }
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const q = text.trim().slice(0, SEARCH_MAX) || undefined;
-    if (q === params.q) return;
-    const timer = window.setTimeout(() => {
-      setSent(q);
-      router.replace(fantasyHref(params, { q, all: false, player: undefined }), { scroll: false });
-    }, SEARCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [text, params, router]);
-  return (
-    // From 1024px it flexes between 9 and 15rem, so the league settings keep their place on the line.
-    <div className="flex w-full flex-col gap-1 sm:w-48 lg:w-auto lg:max-w-60 lg:min-w-0 lg:flex-1 lg:basis-36">
-      <label htmlFor={id} className="text-xs font-semibold text-muted">Search players</label>
-      <span className="relative">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted" />
-        <input
-          ref={input}
-          id={id}
-          type="search"
-          value={text}
-          maxLength={SEARCH_MAX}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="Name"
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Escape" && text) { e.preventDefault(); setText(""); } }}
-          // The browser's own clear button is hidden (globals.css): ours below is the site's drawn cross.
-          className="h-10 w-full min-w-0 border-[1.5px] border-rule-strong bg-surface pr-9 pl-8 text-sm font-semibold
-            text-ink transition-colors duration-150 placeholder:font-normal placeholder:text-muted hover:bg-ground
-            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        />
-        {text ? (
-          <button type="button" aria-label="Clear search" title="Clear search"
-                  onClick={() => { setText(""); input.current?.focus(); }}
-                  className="absolute top-1/2 right-1 flex size-8 -translate-y-1/2 items-center justify-center text-muted
-                    transition-colors duration-150 hover:text-ink focus-visible:outline-2
-                    focus-visible:outline-offset-[-2px] focus-visible:outline-focus">
-            <CrossIcon className="size-3.5" />
-          </button>
-        ) : null}
-      </span>
-    </div>
-  );
-}
+// From 1024px it flexes between 9 and 15rem, so the league settings keep their place on the line.
+const RANKINGS_SEARCH_CLASS = "w-full sm:w-48 lg:w-auto lg:max-w-60 lg:min-w-0 lg:flex-1 lg:basis-36";
 
 function LeagueSelect({ label, value, options, onChange, wide = false }: {
   label: string; value: number; options: number[]; onChange: (value: number) => void; wide?: boolean;

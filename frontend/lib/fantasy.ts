@@ -5,7 +5,7 @@ import type {
 } from "@/lib/api";
 import { chance } from "@/lib/ladder";
 
-export const SORTS = ["avg", "total", "vorp", "games", "next"] as const;
+export const SORTS = ["avg", "total", "vorp", "last", "games", "next"] as const;
 export type FantasySort = (typeof SORTS)[number];
 /** The sorts the board splits into tiers (value drops a draft cares about); games and next-game chance aren't tiered. */
 export const TIERED_SORTS: readonly FantasySort[] = ["avg", "total", "vorp"];
@@ -162,6 +162,7 @@ export function sortValue(row: FantasyPlayerRow, sort: FantasySort): number | nu
     case "avg": return row.expected_season_avg;
     case "total": return row.expected_season_total;
     case "vorp": return row.vorp;
+    case "last": return row.last_season_avg ?? null;
     case "games": return row.expected_games_remaining;
     case "next": return row.chance_next;
   }
@@ -248,7 +249,7 @@ export function tierBreaks(values: number[], sort: FantasySort): number[] {
 }
 
 export const SORT_NAMES: Record<FantasySort, string> = {
-  avg: "season average", total: "season total", vorp: "VORP", games: "expected games",
+  avg: "season average", total: "season total", vorp: "VORP", last: "last season's average", games: "expected games",
   next: "chance of playing the next game",
 };
 
@@ -321,12 +322,12 @@ export type BoardQuery = {
 
 /**
  * The page settings as `/api/fantasy/players` params. The API orders by average, total and VORP only (the page sorts
- * games and next-game chance itself, so it asks for the default order) and has no "ALL" position.
+ * last season's average, games and next-game chance itself, so it asks for the default order) and has no "ALL" position.
  */
 export function boardQuery(settings: FantasyParams): BoardQuery {
   const { leagueSize, def, mid, ruc, fwd, flex, bench, basis } = settings;
   const query: BoardQuery = {
-    sort: settings.sort === "games" || settings.sort === "next" ? "avg" : settings.sort, league_size: leagueSize, def, mid, ruc, fwd, bench,
+    sort: settings.sort === "last" || settings.sort === "games" || settings.sort === "next" ? "avg" : settings.sort, league_size: leagueSize, def, mid, ruc, fwd, bench,
   };
   if (flex > 0) query.flex = flex;
   if (settings.position !== "ALL") query.position = settings.position;

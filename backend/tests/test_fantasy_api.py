@@ -23,7 +23,8 @@ INSERT INTO fantasy_round_projections (season, round, player_id, team_id, fixtur
 INSERT INTO fantasy_estimates (fixture_id, player_id, source, status, position, expected_tog, kicks, handballs, marks,
   tackles, frees_for, frees_against, hitouts, goals, behinds, expected_score, p10, p50, p90, model_version) VALUES
   ('F27-1b', 'p2', 'live', 'selected', 'RK', 85, 5, 6, 3, 3, 1, 1, 30, 0.5, 0.4, 101.0, 75, 100, 128, 'v');
-INSERT INTO player_matches (match_id, player_id, team_id, fantasy_points) VALUES ('afltables-3', 'p1', 1, 120);
+INSERT INTO player_matches (match_id, player_id, team_id, fantasy_points) VALUES ('afltables-3', 'p1', 1, 120),
+  ('afltables-1', 'p2', 2, 100), ('afltables-2', 'p2', 1, 115);
 INSERT INTO club_lists (season, team_id, player_id) VALUES (2027, 1, 'p1'), (2027, 2, 'p2');
 """
 
@@ -51,6 +52,9 @@ def test_players_default_sort_positions_and_benchmark(fantasy_client):
     p = {x["player_id"]: x for x in body["players"]}
     assert p["p1"]["positions"] == ["MID"] and p["p3"]["position_fallback"] is True
     assert p["p2"]["af_status"] == "injured" and p["p1"]["af_proj_avg"] == 112.0
+    # last season (2026, home-and-away only, any club): p2 100 and 115; p1's 2027 game doesn't count; p3 no games
+    assert p["p2"]["last_season_avg"] == 107.5 and p["p2"]["last_season_games"] == 2
+    assert p["p1"]["last_season_avg"] is None and p["p3"]["last_season_games"] == 0
     after = fantasy_client.get("/api/fantasy/players?season=2027").json()          # latest round by default
     assert after["round"] == 1 and after["players"][0]["positions"] == ["MID", "FWD"]
 

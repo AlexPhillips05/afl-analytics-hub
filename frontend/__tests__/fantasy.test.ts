@@ -88,6 +88,15 @@ describe("sorting", () => {
     expect(sortValue(rows[1], "avg")).toBeNull();
     expect(sortValue(rows[1], "vorp")).toBe(9);
     expect(sortValue(rows[1], "total")).toBe(1000);
+    expect(sortValue(rows[1], "last")).toBeNull();                       // no last season's average sent
+    expect(sortValue(row({ last_season_avg: 104.2 }), "last")).toBe(104.2);
+  });
+  test("last season's average: sorted on the page, the API asked for the default order", () => {
+    const withLast = [row({ player_id: "x", last_season_avg: 90 }), row({ player_id: "y", last_season_avg: null }),
+      row({ player_id: "z", last_season_avg: 110 })];
+    expect(sortRows(withLast, "last").map((r) => r.player_id)).toEqual(["z", "x", "y"]);
+    expect(boardQuery(parseFantasyParams({ sort: "last" })).sort).toBe("avg");
+    expect(parseFantasyParams({ sort: "last" }).sort).toBe("last");
   });
   test("sortRows descending, nulls last, no mutation", () => {
     const ids = (s: Parameters<typeof sortRows>[1]) => sortRows(rows, s).map((r) => r.player_id);

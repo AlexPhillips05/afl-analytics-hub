@@ -331,6 +331,8 @@ class FantasyPlayerRow(BaseModel):
     chance_next: float | None
     af_proj_avg: float | None
     af_status: str | None
+    last_season_avg: float | None = None    # home-and-away average last season (any club); None with no games
+    last_season_games: int = 0
     injury: InjuryNote | None = None
     ppr: float
     vorp: float
@@ -422,3 +424,47 @@ class FantasyRound(BaseModel):
     round: int
     fixtures: list[FantasyFixture]
     games: list[FantasyEstimateRow]
+
+
+class TrendSeason(BaseModel):
+    season: int
+    source: str
+    rounds: list[int]
+
+
+class TrendDriver(BaseModel):
+    measure: str
+    season: float | None
+    recent: float | None
+
+
+class TrendRow(BaseModel):
+    rank: int
+    player_id: str
+    name: str
+    team: str
+    positions: list[str]
+    games: int
+    season_value: float | None   # movers: fantasy points
+    recent_value: float | None
+    gap: float | None
+    impact: float | None         # expected lasting change in points; None pre-season or without an adopted model
+    unusual: float
+    drivers: list[TrendDriver]
+    projected_avg: float | None  # his expected season average at that point
+    prior_games: int             # last season's games in his season baseline (early season)
+    last_round: int | None       # round of his last game in the season the measures come from
+    games_missed: int            # his club's games after his last game, up to the as-of round
+
+
+class TrendBoard(BaseModel):
+    season: int
+    round: int
+    source: str
+    window: int
+    view: str
+    measure: str | None
+    direction: str
+    ranking: str                 # impact / size / gap
+    total: int
+    rows: list[TrendRow]

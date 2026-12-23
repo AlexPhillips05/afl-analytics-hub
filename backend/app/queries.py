@@ -412,7 +412,8 @@ def fantasy_seasons(conn) -> list[tuple]:
 
 
 def fantasy_board(conn, season: int, source: str, after_round: int) -> list[tuple]:
-    """Season projection rows with the positions and benchmark in force for the next round."""
+    """Season projection rows with the positions and benchmark in force for the next round, and each player's
+    home-and-away average and games last season (any club; NULL / 0 with no games)."""
     return _all(conn, """
         WITH pos AS (
             SELECT DISTINCT ON (player_id) player_id, positions, fallback FROM fantasy_positions
@@ -423,17 +424,23 @@ def fantasy_board(conn, season: int, source: str, after_round: int) -> list[tupl
             SELECT DISTINCT ON (player_id) player_id, proj_avg, status FROM fantasy_benchmarks
             WHERE season = %(s)s
             ORDER BY player_id, CASE WHEN round <= %(next)s THEN round ELSE -1000 - round END DESC
+        ), last AS (
+            SELECT pm.player_id, avg(pm.fantasy_points)::float8 AS avg, count(*)::int AS games
+            FROM player_matches pm JOIN matches m ON m.id = pm.match_id
+            WHERE m.season = %(s)s - 1 AND NOT m.is_final AND pm.fantasy_points IS NOT NULL
+            GROUP BY pm.player_id
         )
         SELECT f.player_id, p.given_name || ' ' || p.surname, t.name, coalesce(pos.positions, '{}'),
                coalesce(pos.fallback, true), f.games_so_far, f.avg_so_far, f.expected_games_remaining,
                f.expected_rest_avg, f.expected_season_avg, f.expected_season_total, f.season_avg_p10,
                f.season_avg_p90, f.season_total_p10, f.season_total_p90, f.chance_next, f.remaining_rounds,
-               bench.proj_avg, bench.status
+               bench.proj_avg, bench.status, last.avg, coalesce(last.games, 0)
         FROM fantasy_season_projections f
         JOIN players p ON p.id = f.player_id
         JOIN teams t ON t.id = f.team_id
         LEFT JOIN pos ON pos.player_id = f.player_id
         LEFT JOIN bench ON bench.player_id = f.player_id
+        LEFT JOIN last ON last.player_id = f.player_id
         WHERE f.season = %(s)s AND f.source = %(src)s AND f.after_round = %(r)s
         ORDER BY f.expected_season_avg DESC NULLS LAST, p.surname
     """, {"s": season, "src": source, "r": after_round, "next": after_round + 1})
@@ -586,3 +593,34 @@ def fantasy_backtest_estimate(conn, season: int, player_id: str, after_round: in
         ORDER BY f.start_time LIMIT 1
     """, {"s": season, "p": player_id, "r": after_round})
     return rows[0] if rows else None
+
+
+def trend_seasons(conn) -> list[tuple]:
+    """(season, source, rounds earliest first) per season with trends; live first when a season has both."""
+    return _all(conn, """
+        SELECT season, source, array_agg(DISTINCT after_round ORDER BY after_round)
+        FROM player_trends GROUP BY season, source ORDER BY season DESC, source DESC
+    """)
+
+
+def trend_rows(conn, season: int, source: str, after_round: int, window: int) -> list[tuple]:
+    """Stored trend rows with the player's name, club, the fantasy positions in force for the next round and his
+    expected season average at that point (same source)."""
+    return _all(conn, """
+        WITH pos AS (
+            SELECT DISTINCT ON (player_id) player_id, positions FROM fantasy_positions
+            WHERE season = %(s)s
+            ORDER BY player_id,
+                     CASE WHEN from_round <= %(next)s THEN from_round ELSE -1000 - from_round END DESC
+        )
+        SELECT t.player_id, p.given_name || ' ' || p.surname, tm.name, coalesce(pos.positions, '{}'), t.games,
+               t.season_fp, t.recent_fp, t.impact, t.unusual, t.drivers, t.measures, f.expected_season_avg,
+               t.prior_games, t.last_round, t.games_missed
+        FROM player_trends t
+        JOIN players p ON p.id = t.player_id
+        JOIN teams tm ON tm.id = t.team_id
+        LEFT JOIN pos ON pos.player_id = t.player_id
+        LEFT JOIN fantasy_season_projections f ON f.season = t.season AND f.after_round = t.after_round
+             AND f.source = t.source AND f.player_id = t.player_id
+        WHERE t.season = %(s)s AND t.source = %(src)s AND t.after_round = %(r)s AND t.window_games = %(w)s
+    """, {"s": season, "src": source, "r": after_round, "w": window, "next": after_round + 1})

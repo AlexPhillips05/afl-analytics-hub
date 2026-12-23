@@ -22,7 +22,9 @@ from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlay
                          BrownlowPlayer, BrownlowPoint, BrownlowRace, BrownlowSeason, BrownlowSheet,
                          BrownlowSheetPlayer, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam,
                          RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
-                         TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason)
+                         TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason, TrendBoard, TrendSeason)
+from app.trends import (DEFAULT_MEASURE, DEFAULT_WINDOW, DIRECTIONS, VIEW_MEASURES, VIEWS, WINDOWS, TrendRecord, gap,
+                        matches, rank_records, values)
 
 app = FastAPI(title="AFL Analytics Hub API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["GET"])  # Next.js dev
@@ -338,14 +340,15 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
     players = []
     for r in rows:
         (pid, name, team, positions, fallback, games, avg, exp_games, rest_avg, season_avg, total, ap10, ap90,
-         tp10, tp90, chance, remaining, af_avg, af_status) = r
+         tp10, tp90, chance, remaining, af_avg, af_status, last_avg, last_games) = r
         players.append({"player_id": pid, "name": name, "team": team, "positions": list(positions),
                         "position_fallback": fallback, "games_so_far": games, "avg_so_far": avg,
                         "expected_games_remaining": exp_games, "expected_rest_avg": rest_avg,
                         "expected_season_avg": season_avg, "expected_season_total": total,
                         "season_avg_p10": ap10, "season_avg_p90": ap90, "season_total_p10": tp10,
                         "season_total_p90": tp90, "chance_next": chance, "af_proj_avg": af_avg,
-                        "af_status": af_status, "injury": _injury(injuries.get(pid)),
+                        "af_status": af_status, "last_season_avg": last_avg, "last_season_games": last_games,
+                        "injury": _injury(injuries.get(pid)),
                         "ppr": points_per_round(rest_avg, exp_games, remaining, season_avg) if basis == "round"
                         else points_per_game(rest_avg, remaining, season_avg)})
     values = vorp([(p["player_id"], p["ppr"], p["positions"]) for p in players], league_size, starters, bench)
@@ -423,3 +426,57 @@ def fantasy_round(season: int, round: int, conn=Depends(get_conn)):
                 for r in queries.fantasy_round_fixtures(conn, season, round)]
     return {"season": season, "round": round, "fixtures": fixtures,
             "games": [_estimate(r, with_player=True) for r in rows]}
+
+
+@app.get("/api/fantasy/trends/seasons", response_model=list[TrendSeason])
+def fantasy_trend_seasons(conn=Depends(get_conn)):
+    seen, out = set(), []
+    for season, source, rounds in queries.trend_seasons(conn):
+        if season not in seen:
+            seen.add(season)
+            out.append({"season": season, "source": source, "rounds": list(rounds)})
+    return out
+
+
+@app.get("/api/fantasy/trends", response_model=TrendBoard)
+def fantasy_trends(season: int, round: int | None = Query(None, ge=-1), window: int = DEFAULT_WINDOW,
+                   view: str = "movers", measure: str | None = None, direction: str = "up",
+                   position: str | None = None, q: str | None = Query(None, max_length=40),
+                   limit: int = Query(30, ge=1, le=500), conn=Depends(get_conn)):
+    if window not in WINDOWS or view not in VIEWS or direction not in DIRECTIONS:
+        raise HTTPException(status_code=422, detail="window must be 3, 5 or 8; view, direction must be valid")
+    if view == "movers":
+        measure = None
+    else:
+        measure = measure or DEFAULT_MEASURE[view]
+        if measure not in VIEW_MEASURES[view]:
+            raise HTTPException(status_code=422, detail=f"measure {measure!r} isn't in the {view} view")
+    pos = position.upper() if position else None
+    if pos is not None and pos not in POSITIONS:
+        raise HTTPException(status_code=422, detail=f"position must be one of {', '.join(POSITIONS)}")
+    found = next(((src, rounds) for s, src, rounds in queries.trend_seasons(conn) if s == season), None)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"No player trends for {season}")
+    source, rounds = found
+    round_ = max(rounds) if round is None else round
+    if round_ not in rounds:
+        raise HTTPException(status_code=404, detail=f"No player trends for {season} after round {round_}")
+    records = [TrendRecord(pid, name, team, list(positions), games, sfp, rfp, impact, unusual, drivers or [],
+                           measures or {}, proj, prior, last_round_, missed)
+               for pid, name, team, positions, games, sfp, rfp, impact, unusual, drivers, measures, proj,
+               prior, last_round_, missed
+               in queries.trend_rows(conn, season, source, round_, window)]
+    label, ranked = rank_records(records, view, measure, direction)
+    ranked = [r for r in ranked if matches(r, pos, q)]
+    shown = measure or "fantasy_points"
+    rows = []
+    for i, r in enumerate(ranked[:limit], start=1):
+        season_v, recent_v = values(r, shown)
+        rows.append({"rank": i, "player_id": r.player_id, "name": r.name, "team": r.team, "positions": r.positions,
+                     "games": r.games, "season_value": season_v, "recent_value": recent_v, "gap": gap(r, shown),
+                     "impact": r.impact, "unusual": r.unusual,
+                     "drivers": [{k: d.get(k) for k in ("measure", "season", "recent")} for d in r.drivers],
+                     "projected_avg": r.projected_avg, "prior_games": r.prior_games, "last_round": r.last_round,
+                     "games_missed": r.games_missed})
+    return {"season": season, "round": round_, "source": source, "window": window, "view": view, "measure": measure,
+            "direction": direction, "ranking": label, "total": len(ranked), "rows": rows}

@@ -18,6 +18,10 @@ class AgeCurve:
         x = np.asarray(age, float) - CENTRE_AGE
         return np.exp(self.b1 * x + self.b2 * x * x)
 
+    def for_players(self, players) -> np.ndarray:
+        """The multiplier per row of a players frame (its `age`; missing ages read as 25)."""
+        return self.multiplier(players["age"].fillna(CENTRE_AGE).to_numpy())
+
 
 IDENTITY = AgeCurve()
 
@@ -37,3 +41,4 @@ def keep_age_curve(curve: AgeCurve, age, projected, actual) -> bool:
     """The adjusted projection must beat the unadjusted one on MAE by >= 2 SE (paired by row)."""
     projected = np.asarray(projected, float)
     return bool(cv_gate(projected * curve.multiplier(age), projected, np.asarray(actual, float)))
+
