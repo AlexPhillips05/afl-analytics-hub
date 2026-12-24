@@ -14,7 +14,7 @@ from app import queries
 from app.brownlow import PlayerGame, sheet_cells
 from app.db import get_conn
 from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
-                         STARTER_LIMITS, BASES, points_per_game, points_per_round, vorp)
+                         STARTER_LIMITS, BASES, ADP_PLATFORMS, points_per_game, points_per_round, vorp)
 from app.queries import FANTASY_ESTIMATE_STATS
 from app.metrics import match_bits, summarise, tip_correct
 from app.ratings import RatingRow, build_history
@@ -380,6 +380,7 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
         raise HTTPException(status_code=404, detail=f"No {season} projection after round {round_}")
     rows = queries.fantasy_board(conn, season, source, round_)
     injuries = queries.fantasy_injuries(conn, season, source == "live", round_)
+    adp = queries.fantasy_adp(conn, season)
     starters = {"DEF": def_, "MID": mid, "RUC": ruc, "FWD": fwd, "FLEX": flex}
     players = []
     for r in rows:
@@ -393,6 +394,7 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
                         "season_total_p90": tp90, "chance_next": chance, "af_proj_avg": af_avg,
                         "af_status": af_status, "last_season_avg": last_avg, "last_season_games": last_games,
                         "injury": _injury(injuries.get(pid)),
+                        "adp": {k: adp.get(pid, {}).get(k) for k in ADP_PLATFORMS},
                         "ppr": points_per_round(rest_avg, exp_games, remaining, season_avg) if basis == "round"
                         else points_per_game(rest_avg, remaining, season_avg)})
     values = vorp([(p["player_id"], p["ppr"], p["positions"]) for p in players], league_size, starters, bench)

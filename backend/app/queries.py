@@ -483,6 +483,20 @@ def fantasy_board(conn, season: int, source: str, after_round: int) -> list[tupl
     """, {"s": season, "src": source, "r": after_round, "next": after_round + 1})
 
 
+def fantasy_adp(conn, season: int) -> dict[str, dict[str, float]]:
+    """Each player's ADP per platform from that platform's latest snapshot this season: player_id -> {platform: adp}."""
+    rows = _all(conn, """
+        SELECT a.player_id, a.platform, a.adp FROM fantasy_adp a
+        JOIN (SELECT platform, max(as_of) AS d FROM fantasy_adp WHERE season = %(s)s GROUP BY platform) l
+          ON l.platform = a.platform AND l.d = a.as_of
+        WHERE a.season = %(s)s
+    """, {"s": season})
+    out: dict[str, dict[str, float]] = {}
+    for pid, platform, adp in rows:
+        out.setdefault(pid, {})[platform] = adp
+    return out
+
+
 def fantasy_injuries(conn, season: int, live: bool, after_round: int | None) -> dict[str, tuple]:
     """The injury list in force for a board: player_id -> (injury, estimated_return, updated_date, kind). Its date is
     today for a live season, and for a backtest the day before the first game after `after_round` (none after the last

@@ -441,6 +441,7 @@ model Player {
   fantasyRoundProjections  FantasyRoundProjection[]
   injuryReports            InjuryReport[]
   playerTrends             PlayerTrend[]
+  fantasyAdp               FantasyAdp[]
 
   @@map("players")
 }
@@ -694,6 +695,20 @@ model FantasyBenchmark {
 
   @@id([season, round, playerId])
   @@map("fantasy_benchmarks")
+}
+
+// Average draft position per platform ("afl" = AFL Fantasy, "keeper" = Keeper), one snapshot per as_of date.
+// Empty until a fetcher exists; the API serves each season and platform's latest snapshot.
+model FantasyAdp {
+  season   Int
+  platform String
+  playerId String   @map("player_id")
+  adp      Float
+  asOf     DateTime @map("as_of") @db.Date
+  player   Player   @relation(fields: [playerId], references: [id])
+
+  @@id([season, platform, playerId, asOf])
+  @@map("fantasy_adp")
 }
 
 // Season projection per player after each round (-1 = pre-season). Home-and-away games only.

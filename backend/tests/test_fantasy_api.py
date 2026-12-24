@@ -290,3 +290,29 @@ def test_positions_can_be_zero_with_flex(fantasy_client):
     body = fantasy_client.get(url).json()
     assert body["settings"]["def"] == 0 and body["settings"]["flex"] == 1
     assert len(body["players"]) == 3
+
+
+def test_players_adp_empty(fantasy_client):
+    body = fantasy_client.get("/api/fantasy/players?season=2027&round=-1").json()
+    assert all(p["adp"] == {"afl": None, "keeper": None, "slyder": None} for p in body["players"])
+
+
+def test_players_adp_latest_snapshot_per_platform(fantasy_client, test_url):
+    conn = psycopg2.connect(test_url)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("""
+                INSERT INTO fantasy_adp (season, platform, player_id, adp, as_of) VALUES
+                  (2027, 'afl', 'p1', 3.0, '2027-02-01'), (2027, 'afl', 'p1', 2.5, '2027-02-08'),
+                  (2027, 'afl', 'p2', 9.0, '2027-02-01'),
+                  (2027, 'keeper', 'p2', 4.0, '2027-02-08'),
+                  (2026, 'afl', 'p3', 1.0, '2026-02-08')
+            """)
+    finally:
+        conn.close()
+    p = {x["player_id"]: x for x in
+         fantasy_client.get("/api/fantasy/players?season=2027&round=-1").json()["players"]}
+    # afl's latest snapshot is 2027-02-08: only p1 is in it, so p2's older 9.0 isn't served.
+    assert p["p1"]["adp"] == {"afl": 2.5, "keeper": None, "slyder": None}
+    assert p["p2"]["adp"] == {"afl": None, "keeper": 4.0, "slyder": None}
+    assert p["p3"]["adp"] == {"afl": None, "keeper": None, "slyder": None}      # 2026 doesn't leak into 2027
