@@ -156,6 +156,22 @@ export function fantasyHref(settings: FantasyParams, overrides: Partial<FantasyP
   return text ? `/fantasy?${text}` : "/fantasy";
 }
 
+/** `/fantasy/list?...`: the pre-draft list keeps only the season, position, search and league settings. */
+export function listHref(settings: FantasyParams, overrides: Partial<FantasyParams> = {}): string {
+  const s = { ...settings, ...overrides };
+  const query = new URLSearchParams();
+  // No season: the list is always the latest season's.
+  if (s.position !== FANTASY_DEFAULTS.position) query.set("position", s.position);
+  if (s.leagueSize !== FANTASY_DEFAULTS.leagueSize) query.set("league_size", String(s.leagueSize));
+  for (const key of ["def", "mid", "ruc", "fwd", "flex", "bench"] as const) {
+    if (s[key] !== FANTASY_DEFAULTS[key]) query.set(key, String(s[key]));
+  }
+  if (s.q) query.set("q", s.q);
+  if (s.basis !== FANTASY_DEFAULTS.basis) query.set("basis", s.basis);
+  const text = query.toString();
+  return text ? `/fantasy/list?${text}` : "/fantasy/list";
+}
+
 /** The number a sort orders by; null when the player has none. */
 export function sortValue(row: FantasyPlayerRow, sort: FantasySort): number | null {
   switch (sort) {
