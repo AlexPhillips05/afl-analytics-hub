@@ -36,10 +36,19 @@ test("import: a file error is shown and nothing is used", async () => {
 
 test("chooser: model, saved rankings or import", async () => {
   const user = userEvent.setup();
-  const onModel = vi.fn(), onSaved = vi.fn(), onImport = vi.fn();
-  render(<DraftSourceChooser hasSaved savedName="mine.csv" onModel={onModel} onSaved={onSaved} onImport={onImport} />);
+  const onModel = vi.fn(), onSaved = vi.fn(), onImport = vi.fn(), onList = vi.fn();
+  render(<DraftSourceChooser hasSaved savedName="mine.csv" hasList listUrl="/fantasy/list" onList={onList} onModel={onModel} onSaved={onSaved}
+                             onImport={onImport} />);
   await user.click(screen.getByRole("button", { name: "Model rankings" }));
-  await user.click(screen.getByRole("button", { name: "Your rankings (mine.csv)" }));
+  await user.click(screen.getByRole("button", { name: "Imported CSV (mine.csv)" }));
+  await user.click(screen.getByRole("button", { name: "My list" }));
   await user.click(screen.getByRole("button", { name: "Import a CSV" }));
-  expect([onModel, onSaved, onImport].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
+  expect([onModel, onSaved, onImport, onList].map((f) => f.mock.calls.length)).toEqual([1, 1, 1, 1]);
+});
+
+test("chooser: without a list, a link to make one", () => {
+  render(<DraftSourceChooser hasSaved={false} hasList={false} listUrl="/fantasy/list?season=2027&def=3" onList={vi.fn()} onModel={vi.fn()} onSaved={vi.fn()}
+                             onImport={vi.fn()} />);
+  expect(screen.queryByRole("button", { name: "My list" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Make a pre-draft list" })).toHaveAttribute("href", "/fantasy/list?season=2027&def=3");
 });

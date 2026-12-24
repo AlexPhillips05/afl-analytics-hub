@@ -4,9 +4,9 @@ const button = "flex h-10 items-center px-4 text-sm font-semibold ring-[1.5px] r
   + "transition-colors duration-150 hover:bg-ink hover:text-ground focus-visible:outline-2 "
   + "focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-/** The first question in a season's draft mode: rank with the model, or with your own rankings. */
-export function DraftSourceChooser({ hasSaved, savedName, onModel, onSaved, onImport }: {
-  hasSaved: boolean; savedName?: string; onModel: () => void; onSaved: () => void; onImport: () => void;
+/** The first question in a season's draft mode: rank with the model, your pre-draft list, or an imported CSV. */
+export function DraftSourceChooser({ hasSaved, savedName, hasList, listUrl, onModel, onList, onSaved, onImport }: {
+  hasSaved: boolean; hasList: boolean; listUrl: string; onList: () => void; savedName?: string; onModel: () => void; onSaved: () => void; onImport: () => void;
 }) {
   return (
     <section aria-label="Choose rankings for this draft"
@@ -20,8 +20,13 @@ export function DraftSourceChooser({ hasSaved, savedName, onModel, onSaved, onIm
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={button} onClick={onModel}>Model rankings</button>
+        {hasList ? (
+          <button type="button" className={button} onClick={onList}>My list</button>
+        ) : (
+          <a href={listUrl} className={button}>Make a pre-draft list</a>
+        )}
         {hasSaved ? (
-          <button type="button" className={button} onClick={onSaved}>Your rankings ({savedName})</button>
+          <button type="button" className={button} onClick={onSaved}>Imported CSV ({savedName})</button>
         ) : null}
         <button type="button" className={button} onClick={onImport}>Import a CSV</button>
       </div>

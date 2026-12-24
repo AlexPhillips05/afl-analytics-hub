@@ -56,7 +56,9 @@ export function draftReducer(state: DraftState, action: DraftAction): DraftState
     case "rankings":
       return {
         ...state, rankings: action.rankings,
-        settings: action.rankings === null ? { ...state.settings, source: "model" } : state.settings,
+        // Removing the imported CSV only moves the board off it when it was the source in use (My list stays).
+        settings: action.rankings === null && state.settings.source === "yours"
+          ? { ...state.settings, source: "model" } : state.settings,
       };
   }
 }

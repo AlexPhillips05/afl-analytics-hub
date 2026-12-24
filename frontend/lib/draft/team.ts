@@ -120,6 +120,24 @@ export function bestAvailable(
   return { byPosition, bench };
 }
 
+/** Best available under My list: for each open slot, the first player in list order who fits it (FLEX: any
+ * position); the bench's once starters are full. `ordered` = available players in list order. */
+export function bestByOrder(ordered: { player_id: string; positions: string[] }[], team: DraftTeam): BestAvailable {
+  const byPosition: BestAvailable["byPosition"] = {};
+  for (const pos of DRAFT_POSITIONS) {
+    if (team.needs[pos] === 0) continue;
+    const first = ordered.find((p) => p.positions.includes(pos));
+    if (first) byPosition[pos] = first.player_id;
+  }
+  if (team.needs.FLEX > 0) {
+    const first = ordered.find((p) => p.positions.some(isDraftPosition));
+    if (first) byPosition.FLEX = first.player_id;
+  }
+  const startersFull = DRAFT_POSITIONS.every((p) => team.needs[p] === 0) && team.needs.FLEX === 0;
+  const bench = startersFull && team.benchOpen > 0 ? ordered[0]?.player_id ?? null : null;
+  return { byPosition, bench };
+}
+
 export function bestTags(best: BestAvailable): Map<string, string[]> {
   const tags = new Map<string, string[]>();
   const add = (id: string, tag: string) => tags.set(id, [...(tags.get(id) ?? []), tag]);
