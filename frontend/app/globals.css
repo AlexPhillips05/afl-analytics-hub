@@ -247,6 +247,24 @@
   }
 }
 
+/* The pre-draft list's "moved here" highlight after a typed rank: the rule tint held, then faded back to each
+   cell's own fill (the pinned cells' ground included). An animation, not a transition, so hover tints stay instant.
+   Reduced motion holds the tint and drops it without the fade. */
+@keyframes row-flash {
+  0%,
+  50% {
+    background-color: var(--rule);
+  }
+}
+.row-flash > * {
+  animation: row-flash 2500ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-flash > * {
+    animation: row-flash 2500ms step-end;
+  }
+}
+
 /* Loading rows breathe; content is never hidden behind this. */
 @keyframes breathe {
   50% {

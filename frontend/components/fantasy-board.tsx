@@ -13,10 +13,10 @@ import { FantasyPeriod } from "@/components/fantasy-settings";
 import type { FantasyBoard, FantasyPlayerRow, FantasySeason, Source } from "@/lib/api";
 import { isPale, readableTextOn } from "@/lib/color";
 import {
-  boardGroups, boardScale, fantasyHref, formatChance, formatVorp, PHONE_NAME_BUDGET, positionTags, roundLabel,
+  boardGroups, type BoardGroup, boardScale, fantasyHref, formatChance, formatVorp, PHONE_NAME_BUDGET, positionTags, roundLabel,
   matchesSearch, mergeTaken, SORT_NAMES, shortName, sortRows, TIERED_SORTS, type FantasyParams, type FantasySort, type Scale,
 } from "@/lib/fantasy";
-import { team as clubFor } from "@/lib/teams";
+import { team as clubFor, type Team } from "@/lib/teams";
 
 /** Rows shown before "Show all" (a position filter always shows its whole pool). */
 export const BOARD_TOP = 100;
@@ -25,6 +25,24 @@ export const linkClass = "font-semibold text-ink underline";
 const whole = (n: number) => Math.round(n).toLocaleString("en-AU");
 
 const DASH = "—";
+
+/** A club's code on the board's 36x20px Club Chip (decorative: the row names the player; the club is in its title). */
+export function ClubChip({ club, dim = false, title }: { club: Team; dim?: boolean; title?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      title={title}
+      className={`cond inline-flex h-5 w-9 shrink-0 items-center justify-center text-xs leading-none ${dim ? "opacity-60" : ""}`}
+      style={{
+        background: club.colour,
+        color: readableTextOn(club.colour),
+        boxShadow: `inset 0 0 0 1px ${isPale(club.colour) ? "var(--field-edge-pale)" : "var(--field-edge)"}`,
+      }}
+    >
+      {club.code}
+    </span>
+  );
+}
 
 /** How positions are marked: per row when the board mixes AFL Fantasy's and ours, once for the season when every
  * position is ours (a season with no AFL Fantasy positions article), not at all when none is. */
@@ -129,9 +147,9 @@ function PositionTags({ row, marks }: { row: FantasyPlayerRow; marks: boolean })
 }
 
 // Every cell carries the row's hairline (separate borders, so the pinned column keeps its rule when it scrolls).
-const ruled = "border-b border-rule";
-const num = `${ruled} px-2 py-1 text-right text-sm whitespace-nowrap`;
-const headBase = "pb-2 align-bottom text-xs font-semibold tracking-wide uppercase whitespace-nowrap";
+export const ruled = "border-b border-rule";
+export const num = `${ruled} px-2 py-1 text-right text-sm whitespace-nowrap`;
+export const headBase = "pb-2 align-bottom text-xs font-semibold tracking-wide uppercase whitespace-nowrap";
 // Phones: the range box scrolls in after the pinned name, the positions and the average.
 const RANGE_WIDTH = "w-[6.875rem] min-w-[6.875rem] sm:w-36 sm:min-w-36 lg:w-80 lg:min-w-80";
 // Draft mode: narrower from 1024px (the row's buttons take the width), wider again beside My team from 1440px.
@@ -150,8 +168,8 @@ export type BoardDraft = {
 };
 
 /** What a "Best DEF"-style tag means (its title and screen-reader text): the draft's own arithmetic, not the model. */
-export const BEST_TAG_TITLE = "Best available for an open slot in My team: highest VORP for that slot (FLEX: any position), from the "
-  + "rankings in use";
+export const BEST_TAG_TITLE = "Best available for an open slot in My team: highest VORP for that slot (FLEX: any position), or under My list the "
+  + "first in your list who fits, from the rankings in use";
 
 /** A draft row's "Best DEF" tags: ink outlines, never fluoro (the pick is the draft's arithmetic, not a model call). */
 function BestTags({ tags }: { tags: string[] }) {
@@ -192,18 +210,7 @@ function PlayerCell({ row, rank, taken, tags, actions, params, open }: {
         {/* The buttons start under the club chip (the rank column stays clear), sized to the name line. */}
         {draft ? <span className="col-[2/4] row-start-2 flex lg:contents">{actions}</span> : null}
         <span className="cond w-6 shrink-0 text-right text-lg leading-none text-muted sm:w-7">{rank ?? ""}</span>
-        <span
-          aria-hidden="true"
-          className={`cond inline-flex h-5 w-9 shrink-0 items-center justify-center text-xs leading-none ${
-            taken ? "opacity-60" : ""}`}
-          style={{
-            background: club.colour,
-            color: readableTextOn(club.colour),
-            boxShadow: `inset 0 0 0 1px ${isPale(club.colour) ? "var(--field-edge-pale)" : "var(--field-edge)"}`,
-          }}
-        >
-          {club.code}
-        </span>
+        <ClubChip club={club} dim={taken} />
         {/* One line: a long name shows as initial + surname ("J. Dawson"), never an ellipsis (whole in its title and to assistive tech). */}
         <span className="flex min-w-0 grow items-baseline gap-x-1.5">
           <span title={row.name} className={`min-w-0 text-sm leading-[1.125rem] font-semibold break-words ${
@@ -330,8 +337,10 @@ function SortLink({ column, active, params, children }: {
  * average drawn on one board-wide scale, heavy rules where the sort metric drops away (tiers). The top 100 first, then
  * "Show all"; a position filter shows its whole pool. Phones pin the player column and scroll the rest sideways.
  */
-export function FantasyBoardTable({ board, params, detail, rows, draft }: {
+export function FantasyBoardTable({ board, params, detail, rows, draft, groups }: {
   board: FantasyBoard; params: FantasyParams;
+  /** A fixed order with its own tiers (e.g. My list); the sort heads become plain text. */
+  groups?: BoardGroup[];
   /** Rows to show instead of `board.players` (already filtered by position). */
   rows?: FantasyPlayerRow[];
   /** Draft mode's marks: taken rows in place, tags and row buttons. */
@@ -342,11 +351,13 @@ export function FantasyBoardTable({ board, params, detail, rows, draft }: {
   const sort: FantasySort = params.sort;
   const source = rows ?? board.players;
   const takenIds = draft?.taken ?? new Set<string>();
-  const available = sortRows(source.filter((r) => !takenIds.has(r.player_id)), sort);
+  const inPlay = source.filter((r) => !takenIds.has(r.player_id));
+  const available = groups ? inPlay : sortRows(inPlay, sort);
   const takenRows = source.filter((r) => takenIds.has(r.player_id));
-  const tiers = mergeTaken(boardGroups(available, sort), takenRows, sort);
+  const tiers = groups ?? mergeTaken(boardGroups(available, sort), takenRows, sort);
   const sorted = tiers.flatMap((g) => g.rows); // the rows in board order, taken ones in place
-  const rankOf = new Map(available.map((r, i) => [r.player_id, i + 1]));
+  const listed = groups ? groups.flatMap((g) => g.rows).filter((r) => !takenIds.has(r.player_id)) : available;
+  const rankOf = new Map(listed.map((r, i) => [r.player_id, i + 1]));
   const marks = fallbackMode(board.players) === "rows";
   // An open player below the top 100 shows the whole board, so his row and panel are on show.
   const openBelowTop = sorted.findIndex((p) => p.player_id === params.player) >= BOARD_TOP;
@@ -367,13 +378,13 @@ export function FantasyBoardTable({ board, params, detail, rows, draft }: {
 
   // Number columns: right-aligned with 8px padding, as their cells.
   const head = (column: FantasySort | null) =>
-    `${ruled} ${headBase} px-2 text-right ${sort === column ? "text-ink" : "text-muted"}`;
+    `${ruled} ${headBase} px-2 text-right ${!groups && sort === column ? "text-ink" : "text-muted"}`;
   // The Pos columns: left-aligned with their cells' own padding, so the head sits over the first tag.
   const posHead = `${ruled} ${headBase} text-left text-muted`;
-  const ariaSort = (column: FantasySort) => (sort === column ? "descending" : undefined);
-  const sortLink = (column: FantasySort, label: string) => (
+  const ariaSort = (column: FantasySort) => (!groups && sort === column ? "descending" : undefined);
+  const sortLink = (column: FantasySort, label: string) => (groups ? label : (
     <SortLink column={column} active={sort === column} params={params}>{label}</SortLink>
-  );
+  ));
   // Draft mode sorts only by avg, total, vorp or last season, so its Games and Next game heads are plain text.
   const unsortable = (column: FantasySort, label: string) => (params.draft ? label : sortLink(column, label));
   const mid = (scale.min + scale.max) / 2;
@@ -387,7 +398,7 @@ export function FantasyBoardTable({ board, params, detail, rows, draft }: {
         <table key={key} className="w-full border-separate border-spacing-0 text-sm">
           <caption className="sr-only">
             {board.season} AFL Fantasy projections {asOf}: {sorted.length} players ranked by{" "}
-            {SORT_NAMES[sort]}{TIERED_SORTS.includes(sort) ? ", in tiers" : ""}, with each player&apos;s projected season average and its 10–90% outcome range,
+            {groups ? "your pre-draft list, in your tiers" : `${SORT_NAMES[sort]}${TIERED_SORTS.includes(sort) ? ", in tiers" : ""}`}, with each player&apos;s projected season average and its 10–90% outcome range,
             his {board.season - 1} average, expected games, total, VORP and chance of playing the next game.
           </caption>
           <thead>
