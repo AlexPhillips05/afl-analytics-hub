@@ -22,7 +22,9 @@ from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlay
                          BrownlowPlayer, BrownlowPoint, BrownlowRace, BrownlowSeason, BrownlowSheet,
                          BrownlowSheetPlayer, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam,
                          RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
-                         TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason, TrendBoard, TrendSeason)
+                         TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason, TrendBoard, TrendSeason,
+                         RoleBoard, RoleSeason)
+from app.roles import FIRST_SEASON as ROLE_FIRST_SEASON, STATS as ROLE_STATS, RoleGame, build_board
 from app.trends import (DEFAULT_MEASURE, DEFAULT_WINDOW, DIRECTIONS, VIEW_MEASURES, VIEWS, WINDOWS, TrendRecord, gap,
                         matches, rank_records, values)
 
@@ -526,3 +528,23 @@ def fantasy_trends(season: int, round: int | None = Query(None, ge=-1), window: 
                      "games_missed": r.games_missed})
     return {"season": season, "round": round_, "source": source, "window": window, "view": view, "measure": measure,
             "direction": direction, "ranking": label, "total": len(ranked), "rows": rows}
+
+
+@app.get("/api/fantasy/roles/seasons", response_model=list[RoleSeason])
+def fantasy_role_seasons(conn=Depends(get_conn)):
+    return [{"season": s, "latest_round": r} for s, r in queries.role_seasons(conn, ROLE_FIRST_SEASON)]
+
+
+@app.get("/api/fantasy/roles", response_model=RoleBoard)
+def fantasy_roles(season: int | None = None, stat: str = "cba", team: str | None = None, conn=Depends(get_conn)):
+    if stat not in ROLE_STATS:
+        raise HTTPException(status_code=422, detail=f"stat must be one of {', '.join(ROLE_STATS)}")
+    if team is not None and team not in queries.team_names(conn):
+        raise HTTPException(status_code=422, detail=f"Unknown team {team!r}")
+    seasons = [s for s, _ in queries.role_seasons(conn, ROLE_FIRST_SEASON)]
+    season = season if season is not None else (seasons[0] if seasons else None)
+    if season is None or season not in seasons:
+        raise HTTPException(status_code=404, detail=f"No role data for {season}")
+    games = [RoleGame(*row) for row in queries.role_games(conn, season)]
+    rounds, players = build_board(games, stat, team)
+    return {"season": season, "stat": stat, "team": team, "rounds": rounds, "players": players}

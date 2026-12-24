@@ -675,3 +675,33 @@ def trend_rows(conn, season: int, source: str, after_round: int, window: int) ->
              AND f.source = t.source AND f.player_id = t.player_id
         WHERE t.season = %(s)s AND t.source = %(src)s AND t.after_round = %(r)s AND t.window_games = %(w)s
     """, {"s": season, "src": source, "r": after_round, "w": window, "next": after_round + 1})
+
+
+def role_seasons(conn, first_season: int) -> list[tuple]:
+    """(season, latest home-and-away round played) for seasons with any CBA, kick-in or ruck-contest data, newest first."""
+    return _all(conn, """
+        SELECT m.season, max(m.round_number)
+        FROM player_matches pm JOIN matches m ON m.id = pm.match_id
+        WHERE NOT m.is_final AND m.season >= %s
+          AND (pm.centre_bounce_attendances IS NOT NULL OR pm.kick_ins IS NOT NULL OR pm.ruck_contests IS NOT NULL)
+        GROUP BY m.season ORDER BY m.season DESC
+    """, (first_season,))
+
+
+def role_games(conn, season: int) -> list[tuple]:
+    """One row per player per home-and-away game of the season: player id, name, club, round, date, CBAs, kick-ins,
+    kick-ins played on, ruck contests, AFL Fantasy points, hitouts."""
+    return _all(conn, """
+        SELECT pm.player_id, p.given_name || ' ' || p.surname, t.name, m.round_number, m.date,
+               pm.centre_bounce_attendances, pm.kick_ins, pm.kick_ins_play_on, pm.ruck_contests, pm.fantasy_points,
+               pm.hitouts
+        FROM player_matches pm
+        JOIN matches m ON m.id = pm.match_id
+        JOIN teams t ON t.id = pm.team_id
+        JOIN players p ON p.id = pm.player_id
+        WHERE m.season = %s AND NOT m.is_final
+    """, (season,))
+
+
+def team_names(conn) -> set[str]:
+    return {r[0] for r in _all(conn, "SELECT name FROM teams")}
