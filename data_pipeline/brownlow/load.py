@@ -13,12 +13,14 @@ from elo.models import MatchResult
 from fixture.names import map_team
 
 # raw_afl_player_stats stat columns, copied to player_matches unchanged. rating_points is fractional.
-# centre_bounce_attendances and kick_ins (null before ~2021) are stored but are not model features.
+# centre_bounce_attendances, kick_ins, kick_ins_play_on (null before ~2021) and ruck_contests (real from 2012) are
+# stored for the role data page but are not model features (features use explicit lists, never PLAYER_STATS).
 PLAYER_STATS = (
     "kicks", "handballs", "disposals", "marks", "contested_marks", "tackles", "goals", "behinds", "goal_assists",
     "score_involvements", "clearances", "centre_clearances", "stoppage_clearances", "contested_possessions",
-    "uncontested_possessions", "hitouts", "kick_ins", "intercept_marks", "intercepts", "spoils", "metres_gained",
-    "inside_50s", "centre_bounce_attendances", "frees_for", "frees_against", "rating_points", "fantasy_points",
+    "uncontested_possessions", "hitouts", "kick_ins", "kick_ins_play_on", "intercept_marks", "intercepts", "spoils",
+    "metres_gained", "inside_50s", "centre_bounce_attendances", "ruck_contests", "frees_for", "frees_against",
+    "rating_points", "fantasy_points",
 )
 PLAYER_COLUMNS = ("match_id", "team", "player_id", "given_name", "surname", "position", "captain", "time_on_ground")
 COACHES_TOTAL = 30          # two coaches x (5 + 4 + 3 + 2 + 1)

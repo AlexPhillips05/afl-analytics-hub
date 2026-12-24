@@ -25,7 +25,7 @@ def _insert(conn, table: str, records: list[dict]) -> None:
                        [tuple(r[c] for c in columns) for r in records])
 
 
-def _load_raw(conn, votes: dict[str, int]) -> None:
+def _load_raw(conn, votes: dict[str, int], api_overrides: dict[str, dict] | None = None) -> None:
     """One played match with AFL API stats, AFL Tables rows (Brownlow votes by surname) and coaches votes."""
     team_ids, venue_ids = sync_reference_data(conn)
     replace_matches(conn, [played_match(1, DAY)], team_ids, venue_ids)
@@ -36,7 +36,7 @@ def _load_raw(conn, votes: dict[str, int]) -> None:
                             utc_start_time=datetime(2025, 3, 13, 8, 30, tzinfo=timezone.utc),
                             home_team="Sydney Swans", away_team="Geelong Cats", team=team, player_id=pid,
                             given_name=given, surname=surname, position="C", captain=False, time_on_ground=80,
-                            **{s: 1 for s in PLAYER_STATS}))
+                            **{**{s: 1 for s in PLAYER_STATS}, **(api_overrides or {}).get(pid, {})}))
             tables.append(dict(season=2025, round="1", date=DAY, venue="S.C.G.", home_team="Sydney",
                                away_team="Geelong", playing_for=TABLES_TEAM[team], first_name=given, surname=surname,
                                brownlow_votes=votes.get(surname, 0)))
@@ -83,3 +83,14 @@ def test_rebuilding_matches_clears_player_matches_but_keeps_players(db_conn):
 
     assert rows(db_conn, "SELECT COUNT(*) FROM player_matches") == [(0,)]
     assert rows(db_conn, "SELECT COUNT(*) FROM players") == [(6,)]
+
+
+def test_role_stats_reach_player_matches(db_conn):
+    """Kick-ins played on and ruck contests are copied from the raw AFL API rows into the right columns, NULLs staying NULL
+    (spec 2026-12-24-fantasy-role-data)."""
+    overrides = {pid: dict(kick_ins_play_on=2, ruck_contests=7) for squad in SQUADS.values() for pid, _, _ in squad}
+    overrides["s3"] = dict(kick_ins_play_on=None, ruck_contests=None)
+    _load_raw(db_conn, GOOD, overrides)
+    load_player_matches.run(db_conn)
+    assert rows(db_conn, "SELECT player_id, kick_ins_play_on, ruck_contests FROM player_matches ORDER BY player_id") == [
+        ("g1", 2, 7), ("g2", 2, 7), ("g3", 2, 7), ("s1", 2, 7), ("s2", 2, 7), ("s3", None, None)]

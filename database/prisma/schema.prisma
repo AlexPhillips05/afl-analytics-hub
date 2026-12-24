@@ -388,12 +388,14 @@ model RawAflPlayerStat {
   uncontestedPossessions  Int?     @map("uncontested_possessions")
   hitouts                 Int?
   kickIns                 Int?     @map("kick_ins") // from about 2021
+  kickInsPlayOn           Int?     @map("kick_ins_play_on") // kick-ins played on from the square; from about 2021
   interceptMarks          Int?     @map("intercept_marks")
   intercepts              Int?
   spoils                  Int?
   metresGained            Int?     @map("metres_gained")
   inside50s               Int?     @map("inside_50s")
   centreBounceAttendances Int?     @map("centre_bounce_attendances") // from about 2021
+  ruckContests            Int?     @map("ruck_contests") // ruck contests attended; from 2012
   freesFor                Int?     @map("frees_for")
   freesAgainst            Int?     @map("frees_against")
   ratingPoints            Float?   @map("rating_points") // AFL Player Ratings
@@ -471,12 +473,14 @@ model PlayerMatch {
   uncontestedPossessions  Int?    @map("uncontested_possessions")
   hitouts                 Int?
   kickIns                 Int?    @map("kick_ins")
+  kickInsPlayOn           Int?    @map("kick_ins_play_on")
   interceptMarks          Int?    @map("intercept_marks")
   intercepts              Int?
   spoils                  Int?
   metresGained            Int?    @map("metres_gained")
   inside50s               Int?    @map("inside_50s")
   centreBounceAttendances Int?    @map("centre_bounce_attendances")
+  ruckContests            Int?    @map("ruck_contests")
   freesFor                Int?    @map("frees_for")
   freesAgainst            Int?    @map("frees_against")
   ratingPoints            Float?  @map("rating_points")

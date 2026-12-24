@@ -1,6 +1,6 @@
 import { FantasyNav } from "@/components/fantasy-nav";
 
-/** Every Fantasy page: the sub-navigation (Rankings | Pre-draft list | Player trends), then the page's own <main>. */
+/** Every Fantasy page: the sub-navigation (Rankings | Player trends | Fantasy data | Pre-draft list | Mock draft), then the page's own <main>. */
 export default function FantasyLayout({ children }: { children: React.ReactNode }) {
   return (
     <>

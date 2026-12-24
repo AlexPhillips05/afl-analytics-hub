@@ -473,3 +473,45 @@ class TrendBoard(BaseModel):
     ranking: str                 # impact / size / gap
     total: int
     rows: list[TrendRow]
+
+
+class RoleSeason(BaseModel):
+    season: int
+    latest_round: int
+
+
+class RoleRound(BaseModel):
+    round: int
+    label: str                   # "OR", "R1", ...
+
+
+class RoleCell(BaseModel):
+    round: int
+    status: str                  # played / dnp / bye
+    count: int | None            # CBAs, kick-ins or ruck contests that game (None unrecorded, or not played)
+    share: float | None          # CBAs: of the club's centre bounces; fantasy, kick-ins, ruck: of the club's total; None if 0
+    play_on: int | None          # kick-ins played on (kick-ins only)
+    hitouts: int | None          # hitouts (ruck contests only)
+
+
+class RolePlayer(BaseModel):
+    player_id: str
+    name: str
+    team: str                    # the club he played for most recently this season (AFL Tables name)
+    games: int
+    avg_share: float | None
+    avg_count: float | None
+    play_on_pct: float | None
+    hitout_pct: float | None     # season hitouts ÷ ruck contests (ruck contests only)
+    total: int
+    total_play_on: int | None
+    total_hitouts: int | None
+    cells: list[RoleCell]        # aligned with RoleBoard.rounds
+
+
+class RoleBoard(BaseModel):
+    season: int
+    stat: str
+    team: str | None
+    rounds: list[RoleRound]
+    players: list[RolePlayer]

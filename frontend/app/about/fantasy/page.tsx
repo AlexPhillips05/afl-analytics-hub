@@ -325,6 +325,29 @@ export default function AboutFantasyPage() {
         </p>
       </Section>
 
+      <Section id="fantasy-data" title="Fantasy data">
+        <p>
+          <strong>What is shown.</strong>{" "}
+          Each player&apos;s AFL Fantasy points, centre bounce attendances (CBAs), kick-ins and ruck contests in every home-and-away game
+          from 2021, including the Opening Round. Finals are left out. The figures are the AFL&apos;s own match stats.
+        </p>
+        <p>
+          <strong>How shares are worked out.</strong>{" "}
+          A club sends four players to each centre bounce, so a player&apos;s CBA share is his attendances divided by
+          his club&apos;s total attendances over four: the share of his club&apos;s centre bounces he was at. Ruck
+          contest share is his ruck contests divided by his club&apos;s total, and kick-in share his kick-ins divided by
+          his club&apos;s kick-ins. His fantasy share is his fantasy points divided by his club&apos;s total for the
+          game. The season figure is the average of
+          his per-game shares in the games he played. Play-on % is his kick-ins played on from the square divided by
+          his kick-ins, and hitout % (HO%) his hitouts divided by his ruck contests.
+        </p>
+        <p>
+          <strong>Marks in the grid.</strong>{" "}
+          B is a bye for his club, and an empty square is a game his club played without him. A traded player is
+          listed at his latest club, and each game&apos;s share uses the club he played for that week.
+        </p>
+      </Section>
+
       <p className="text-sm">
         <Link href="/fantasy" className="font-semibold underline">
           Back to the fantasy rankings

@@ -399,3 +399,36 @@ export const getTrends = (p: {
   season: number; round?: number; window?: number; view?: string; measure?: string; direction?: "up" | "down";
   position?: string; q?: string; limit?: number;
 }) => get<TrendBoard>("/api/fantasy/trends", p);
+
+// Fantasy data (spec 2026-12-24-fantasy-role-data): fantasy points, CBAs, kick-ins and ruck contests per player per round.
+export type RoleSeason = { season: number; latest_round: number };
+export type RoleRound = { round: number; label: string };
+export type RoleCell = {
+  round: number;
+  status: "played" | "dnp" | "bye";
+  count: number | null;
+  share: number | null; // CBAs: of the club's centre bounces; fantasy, kick-ins, ruck: of the club's total
+  play_on: number | null; // kick-ins only
+  hitouts: number | null; // ruck contests only
+};
+export type RolePlayer = {
+  player_id: string;
+  name: string;
+  team: string; // AFL Tables name of the club he played for most recently
+  games: number;
+  avg_share: number | null;
+  avg_count: number | null;
+  play_on_pct: number | null;
+  hitout_pct: number | null; // season hitouts ÷ ruck contests (ruck contests only)
+  total: number;
+  total_play_on: number | null;
+  total_hitouts: number | null;
+  cells: RoleCell[]; // aligned with RoleBoard.rounds
+};
+export type RoleBoard = {
+  season: number; stat: "fantasy" | "cba" | "kickins" | "ruck"; team: string | null; rounds: RoleRound[]; players: RolePlayer[];
+};
+
+export const getRoleSeasons = () => get<RoleSeason[]>("/api/fantasy/roles/seasons");
+export const getRoles = (p: { season?: number; stat?: string; team?: string }) =>
+  get<RoleBoard>("/api/fantasy/roles", p);

@@ -88,6 +88,15 @@
   --pos-fwd: #a2eac2;
   --pos-flex: #d4d4d4;
   --pos-edge: light-dark(#141414, transparent);
+
+  /* Fantasy data steps (the /fantasy/data grids): red, orange, yellow, green for the four bands of a share of the
+     club's total (or, for fantasy points under Count, of the score; bands in lib/roles.ts). Recorded stats, so never fluoro (the model's voice). Pastel fills with ink text in light
+     mode, deep fills with chalk text on the charcoal ground (each at least 4.5:1 with its text); every cell prints its
+     figure, so colour is never the only cue. */
+  --share-1: light-dark(#f4b3a8, #7a2e24);
+  --share-2: light-dark(#f6cf9a, #7a5524);
+  --share-3: light-dark(#f2e58a, #6f6a22);
+  --share-4: light-dark(#9fd8a4, #2d6a37);
 }
 
 @theme inline {
@@ -115,6 +124,10 @@
   --color-pos-fwd: var(--pos-fwd);
   --color-pos-flex: var(--pos-flex);
   --color-pos-edge: var(--pos-edge);
+  --color-share-1: var(--share-1);
+  --color-share-2: var(--share-2);
+  --color-share-3: var(--share-3);
+  --color-share-4: var(--share-4);
 
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 

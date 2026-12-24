@@ -28,9 +28,11 @@ raw_columns <- c(
   clearances.totalClearances = "clearances", clearances.centreClearances = "centre_clearances",
   clearances.stoppageClearances = "stoppage_clearances", contestedPossessions = "contested_possessions",
   uncontestedPossessions = "uncontested_possessions", hitouts = "hitouts", extendedStats.kickins = "kick_ins",
+  extendedStats.kickinsPlayon = "kick_ins_play_on",
   extendedStats.interceptMarks = "intercept_marks", intercepts = "intercepts", extendedStats.spoils = "spoils",
   metresGained = "metres_gained", inside50s = "inside_50s",
-  extendedStats.centreBounceAttendances = "centre_bounce_attendances", freesFor = "frees_for",
+  extendedStats.centreBounceAttendances = "centre_bounce_attendances",
+  extendedStats.ruckContests = "ruck_contests", freesFor = "frees_for",
   freesAgainst = "frees_against", ratingPoints = "rating_points", dreamTeamPoints = "fantasy_points"
 )
 text_columns <- c("provider_id", "round_name", "utc_start_time", "home_team", "away_team", "team", "player_id",
