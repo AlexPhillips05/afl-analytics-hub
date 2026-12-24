@@ -28,10 +28,11 @@ const afterRule =
 
 // Fluoro by expected votes: solid with the ink edge from 2.5 (and the number), then lighter washes.
 // Every vote box carries its number. Light mode outlines the lighter steps in ink so a faint wash still reads as a box
-// (--marker-edge-bar: ink in light mode, none on the charcoal ground); the solid step keeps the full fluoro edge.
+// (--marker-edge-bar: ink in light mode, none on the charcoal ground). The solid step takes the same light-only edge:
+// on charcoal a dark inset edge made the 2.5+ boxes look smaller than the washes beside them.
 const EDGE_LIGHT = "shadow-[inset_0_0_0_1px_var(--marker-edge-bar)]";
 const FILL: Record<1 | 2 | 3 | 4, string> = {
-  4: "marker-edge bg-marker text-marker-ink",
+  4: `${EDGE_LIGHT} bg-marker text-marker-ink`,
   3: `${EDGE_LIGHT} bg-marker/65 text-marker-ink`,
   2: `${EDGE_LIGHT} bg-marker/35 text-ink`,
   1: `${EDGE_LIGHT} bg-marker/15 text-ink`,
