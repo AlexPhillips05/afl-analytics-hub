@@ -315,6 +315,24 @@ This file provides full project context for Claude Code. Read this before making
     (column `window_games`; migrations `20261222100259_player_trends`, `20261222105155_player_trends_recency`); `/about/fantasy#trends`
   - Checks (round 2): data_pipeline 641 tests; backend 111; Vitest 498; lint/typecheck clean; Playwright trends + fantasy +
     about-text 28 passed, 2 skipped. Search box shared with Rankings (`components/player-search.tsx`)
+- Fantasy data (`fantasy-role-data`; spec `docs/superpowers/specs/2026-12-24-fantasy-role-data-design.md`, plan
+  `docs/superpowers/plans/2026-12-24-fantasy-role-data.md`; built as "Role data", renamed 2026-12-24, `/fantasy/roles`
+  redirects in `next.config.ts`): `/fantasy/data` grids (Fantasy points, the default, then CBAs, kick-ins with play-on,
+  ruck contests with hitouts (HO% = hitouts ÷ contests; Count cells stack contests over hitouts, as kick-ins over play-ons); 2021+, home-and-away incl. Opening Round; fantasy Count coloured by score 60/80/100, fantasy share =
+  his ÷ club's points, bands 4/5/6%, one decimal; All clubs draws the first 200 rows with Show more in steps of 200,
+  `limit` in the URL (a club or a search shows everyone): 2.7 MB of HTML in dev, was 9.6 MB for all ~670), one players x rounds grid per stat, share % per cell with a Share | Count
+  switch on every stat (kick-ins default to Count, "5/4" = kick-ins/played on; kick-in share = his ÷ club's kick-ins),
+  shaded by share red → orange → yellow → green (`--share-1..4` tokens; fixed bands from 2021–2026 data: CBAs 25/50/75%, ruck 15/40/65%, kick-ins 20/35/50%; never fluoro; developer's call 2026-12-24 after
+  ink and fluoro washes), fits a 1280px screen without scrolling (32px rounds), default order follows the
+  Avg column as shown, club filter or all clubs, search, every head sorts. `/api/fantasy/roles` and
+  `/api/fantasy/roles/seasons` (`backend/app/roles.py` shaping; CBA share = attendances ÷ (club total ÷ 4), ruck and kick-in
+  share = his ÷ club total; a share is missing, not 0, when the club total is 0 or not recorded). New `player_matches` (and
+  `raw_afl_player_stats`) columns `kick_ins_play_on` (real from 2021) and `ruck_contests` (real from 2012; the page shows
+  2021+ only, as CBAs and kick-ins start in 2021); not Brownlow features. No new table or pipeline step. The Fantasy sub-nav (five links: Rankings, Player trends, Fantasy data, Pre-draft list, Mock draft;
+  phones show Rankings, Trends, Data, List, Mock draft via `SubNavPage.short`; `/fantasy/mock-draft` is a coming-soon page, `components/coming-soon.tsx`) fades the side with
+  more links past it and scrolls the current page into view on phones. `/about/fantasy#fantasy-data`
+  - Checks: data_pipeline 692 tests; backend 131; Vitest 625; lint/typecheck clean; Playwright fantasy-roles + trends +
+    about-text 24 passed, 2 skipped (desktop + phone; fantasy + fantasy-list also pass after the sub-nav change). Impeccable design pass + finish review (fix, 3 material: "CBAS" title, a key above the grid, phone initials wrapping) -> fixed; `DESIGN.md` gained a Role Data section
 - Lineup-aware tipping (`tips-experimental`, phase 1; spec `docs/superpowers/specs/2026-12-18-lineup-tipping-design.md`):
   a player's value = shrunk, recency-weighted rating points (from `player_matches`); a lineup's strength vs the team's own
   recent baseline gives a delta; `beta` Elo points per unit shifts each side's Elo before the margin model and probability
@@ -416,7 +434,7 @@ afl-analytics-hub/
 │   ├── requirements.txt        # Backend python dependencies (incl. pytest, httpx2 for TestClient)
 │   ├── pyproject.toml          # pytest config
 │   ├── app/                    # main.py (routes), db.py, queries.py (SQL), schemas.py (Pydantic), metrics.py,
-│   │                           # ratings.py (rating history slots), brownlow.py (count sheet shaping), fantasy.py (rankings, VORP), trends.py (player trends shaping)
+│   │                           # ratings.py (rating history slots), brownlow.py (count sheet shaping), fantasy.py (rankings, VORP), trends.py (player trends shaping), roles.py (role data grids)
 │   └── tests/                  # API tests (FastAPI TestClient on the test database); fixtures/vorp_cases.json (VORP parity, shared with Vitest)
 │
 ├── database/                   # Prisma: schema owner (Node package)
@@ -527,11 +545,11 @@ afl-analytics-hub/
 └── frontend/                   # Next.js application (no club logos: codes on club colours)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
     ├── app/                    # page.tsx (home), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
-    │                           # fantasy/ (layout.tsx sub-nav; list/ pre-draft list page + loading; trends/ page + loading; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
+    │                           # fantasy/ (layout.tsx sub-nav; list/ pre-draft list page + loading; trends/ page + loading; data/ fantasy data page + loading (/fantasy/roles redirects); mock-draft/ coming-soon page; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch,
     │                           # fantasy-{board,settings,round-games,round-strip,player-panel,panel-shell,working,history-chart,range-bar} ...,
-    │                           # list/ (pre-draft list table, rows, toolbar, tier rules), draft/ (draft-board, draft-bar, draft-my-team, draft-import, draft-source-chooser, use-draft)
-    ├── lib/                    # api.ts (typed client), fantasy.ts, adp.ts (ADP platforms), download.ts, list/ (pre-draft list: pure), teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts,
+    │                           # roles-grid, roles-controls, list/ (pre-draft list table, rows, toolbar, tier rules), draft/ (draft-board, draft-bar, draft-my-team, draft-import, draft-source-chooser, use-draft)
+    ├── lib/                    # api.ts (typed client), fantasy.ts, adp.ts (ADP platforms), download.ts, roles.ts (role data: sort, shading), list/ (pre-draft list: pure), teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts,
     │                           # draft/ (vorp port, pool, team, state, storage, csv, csv-import, csv-export: pure)
     ├── __tests__/              # Vitest + React Testing Library
     ├── e2e/                    # Playwright smoke tests (need the API running)
@@ -698,10 +716,10 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `ladder_projections` | `predict_round.py`, `project_ladder.py`, `seed_ladder_backtest.py` | One row per season × `after_round` (−1 pre-season) × `source` (`live` / `backtest`) × club: expected wins/points/percentage, finals/top-4/first chances, finishing-place shares; a live run replaces only its round; `seed_ladder_backtest.py` replaces every backtest row |
 | `rating_scale` | `predict_round.py` | One row: points of predicted margin per Elo point (margin model's `elo_diff` slope, or Elo's own scale) |
 | `elo_season_ratings` | `predict_round.py` | Each club's rating for its next game in the latest fixtured season (carried over before it starts) |
-| `raw_afl_player_stats` | `fetch_player_stats_afl.R` | AFL API player stats per player per match, 2012 onwards; values untouched apart from renaming; fully replaced each fetch; no FKs |
+| `raw_afl_player_stats` | `fetch_player_stats_afl.R` | AFL API player stats per player per match, 2012 onwards (incl. `kick_ins_play_on` 2021+, `ruck_contests` 2012+); values untouched apart from renaming; fully replaced each fetch; no FKs |
 | `raw_coaches_votes` | `fetch_coaches_votes.R` | AFL Coaches Association votes (5-4-3-2-1) for home-and-away games as fitzRoy returns them; `round_index` = position in the season; fully replaced; no FKs |
 | `players` | `load_player_matches.py`, `load_fantasy_lists.py` | AFL API players; upserted, never deleted (estimates reference them); the lists load adds `date_of_birth`, `debut_year`, `draft_year` (the AFL position stays in `raw_afl_squads`) |
-| `player_matches` | `load_player_matches.py` | One row per player per played match (2012+) with coaches and Brownlow votes; rebuilt each load; cascades from `matches` |
+| `player_matches` | `load_player_matches.py` | One row per player per played match (2012+) with coaches and Brownlow votes, and role stats (CBAs, kick-ins and `kick_ins_play_on` 2021+, `ruck_contests` 2012+); rebuilt each load; cascades from `matches` |
 | `brownlow_projections` | `project_brownlow.py`, `replay_brownlow.py` | One row per season x round x source x player (contenders with p_win > 0 plus the top 30): votes so far, expected total, 10th/90th pct, p_win (null if ineligible), p_top3; live re-run replaces that round only, replay replaces all backtest rows |
 | `raw_afl_lineups` | `fetch_lineups.R` | Next round's team sheets (AFL API); fully replaced each fetch; no FKs |
 | `fantasy_estimates` | `project_fantasy.py`, `seed_fantasy_backtest.py` | One per player per fixture per source (`live` / `backtest`); live rows rewritten until first bounce, then locked; keyed by fixture |
@@ -794,7 +812,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── fantasy-draft-mode               ✅ merged (draft mode, your rankings CSV, export CSV)
 ├── fantasy-improvements-2           ✅ merged (spec 5 ramp-up; development adjustment not adopted; last-season column; player trends)
 ├── model-tweaks                     ✅ merged (Squiggle comparison; mid-season K, margin shrink and attack/defence ratings tried, none adopted)
-├── fantasy-pre-draft-list           ← CURRENT (pre-draft list, ADP table, My list in draft mode)
+├── fantasy-pre-draft-list           ✅ merged (pre-draft list, ADP table, My list in draft mode)
+├── fantasy-role-data                ← CURRENT (/fantasy/data: fantasy points, CBAs, kick-ins, ruck contests; two new player_matches columns)
 └── ...
 ```
 
@@ -1045,7 +1064,7 @@ since `TUNED_CONFIG` itself was refitted on 2022–2026.
 - Note: umpire biases are significant (2026 was the first season umpires saw stats)
 
 ### AFL Fantasy / SuperCoach Projections
-- Spec 1 built (`fantasy-model`: lineups + per-game fantasy projection, backtest); spec 2 built (`fantasy-projections`: season projection, rankings API); spec 3 built (`fantasy-frontend`: `/fantasy` page, `/about/fantasy`); draft mode built (`fantasy-draft-mode`: mark taken / your team, your rankings CSV, export); pre-draft list built (`fantasy-pre-draft-list`); next: full mock draft (draft order, computer picks), model follow-ups (availability random effect, stats-based role, per-game range width)
+- Spec 1 built (`fantasy-model`: lineups + per-game fantasy projection, backtest); spec 2 built (`fantasy-projections`: season projection, rankings API); spec 3 built (`fantasy-frontend`: `/fantasy` page, `/about/fantasy`); draft mode built (`fantasy-draft-mode`: mark taken / your team, your rankings CSV, export); pre-draft list built (`fantasy-pre-draft-list`); next: full mock draft (draft order, computer picks; `/fantasy/mock-draft` holds a coming-soon page), model follow-ups (availability random effect, stats-based role, per-game range width)
 - Estimate per-player statistical output per game
 - Apply Fantasy/SuperCoach scoring formula to projected stats
 - Requires: player-level historical stats, opposition matchup data, team game plan model
