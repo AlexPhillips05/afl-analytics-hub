@@ -18,6 +18,7 @@ test("explains the fantasy model in sections, shows the replay table and links b
     "Where it falls short",
     "Tiers, VORP and league settings",
     "Positions",
+    "Your pre-draft list",
     "Player trends",
   ]);
   expect(screen.getByRole("table", { name: /replay by stage of the season/i })).toBeInTheDocument();

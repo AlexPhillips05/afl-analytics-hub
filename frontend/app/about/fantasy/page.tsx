@@ -216,6 +216,28 @@ export default function AboutFantasyPage() {
         </p>
       </Section>
 
+      <Section id="pre-draft-list" title="Your pre-draft list">
+        <p>
+          <strong>What it is.</strong>{" "}
+          A page for ranking players your own way before the draft. It is saved in this browser, one list per
+          season, so it needs no account and nothing is sent to the site. Drag a player to a new place (by mouse, or
+          press and hold on a phone), or type a rank in his box. Add tier breaks where you see a drop, start from the
+          model&apos;s order or from a platform&apos;s ADP, and export the list as a CSV. Import that file again to
+          bring the list back, here or in another browser.
+        </p>
+        <p>
+          <strong>In draft mode.</strong>{" "}
+          Choose My list under Rankings and the board follows your order and your tiers, and the best available for
+          each open slot is the first player in your list who fits. The numbers beside each player (average, VORP)
+          stay the model&apos;s, so you can see where your list and the model disagree.
+        </p>
+        <p>
+          <strong>ADP.</strong>{" "}
+          ADP is the average draft position on a platform, lower meaning picked earlier. It shows beside each player
+          once AFL Fantasy, Keeper Fantasy or Slyder Fantasy publish it for the season, and until then the list says so.
+        </p>
+      </Section>
+
       <Section id="trends" title="Player trends">
         <p>
           <strong>What is measured.</strong>{" "}
