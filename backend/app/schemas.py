@@ -338,6 +338,7 @@ class FantasyPlayerRow(BaseModel):
     last_season_avg: float | None = None    # home-and-away average last season (any club); None with no games
     last_season_games: int = 0
     injury: InjuryNote | None = None
+    adp: dict[str, float | None] = {}      # per platform (ADP_PLATFORMS), None when not listed
     ppr: float
     vorp: float
     vorp_position: str | None

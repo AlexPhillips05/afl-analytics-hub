@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { FantasyPlayerRow } from "@/lib/api";
 import {
-  FANTASY_DEFAULTS, STAT_ROWS, boardScale, chanceStep, fantasyHref, formatChance, formatVorp, parseFantasyParams,
+  FANTASY_DEFAULTS, STAT_ROWS, boardScale, chanceStep, fantasyHref, listHref, formatChance, formatVorp, parseFantasyParams,
   positionTags, rangeGeometry, sortRows, sortValue, statusLabel, tierBreaks, tierCuts, shortName,
   workingRows, boardQuery,
   roundLabel, boardGroups, fantasyExportHref, mergeTaken,
@@ -54,6 +54,15 @@ describe("parseFantasyParams", () => {
     expect(parseFantasyParams(new URLSearchParams("sort=total")).sort).toBe("total");
     expect(parseFantasyParams({ sort: ["vorp", "avg"] }).sort).toBe("vorp");
     expect(parseFantasyParams({ sort: "af" }).sort).toBe("avg");          // retired AF sort
+  });
+});
+
+describe("listHref", () => {
+  test("keeps season, position, q and league settings only", () => {
+    const s = parseFantasyParams({ season: "2027", sort: "vorp", position: "def", q: "dai", mid: "4", round: "3", draft: "1", basis: "game" });
+    expect(listHref(s)).toBe("/fantasy/list?position=DEF&mid=4&q=dai&basis=game");
+    expect(listHref(parseFantasyParams({}))).toBe("/fantasy/list");
+    expect(listHref(s, { position: "ALL", q: undefined })).toBe("/fantasy/list?mid=4&basis=game");
   });
 });
 

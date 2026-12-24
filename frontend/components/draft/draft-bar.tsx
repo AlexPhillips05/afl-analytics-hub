@@ -35,9 +35,11 @@ function Choice<T extends string>({ label, value, options, onChange }: {
 }
 
 /** Draft mode's controls, above the board. `extra` holds the rankings file actions (Task 10). */
-export function DraftBar({ state, dispatch, notice, takenCount, onExport, extra }: {
+export function DraftBar({ state, dispatch, notice, takenCount, onExport, extra, hasList }: {
   state: DraftState; dispatch: Dispatch<DraftAction>; notice: DraftNotice; takenCount: number; onExport: () => void;
   extra?: ReactNode;
+  /** Whether a saved pre-draft list exists for this season. */
+  hasList: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [more, setMore] = useState(false);
@@ -53,7 +55,8 @@ export function DraftBar({ state, dispatch, notice, takenCount, onExport, extra 
       {/* Below 1440px My team's heavy rule follows straight after, so the bar's own hairline shows only from 1440px. */}
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3 pb-2.5 sm:gap-x-6 min-[90rem]:border-b min-[90rem]:border-rule">
         <Choice label="Rankings" value={settings.source} onChange={(source) => set({ source })}
-                options={[{ value: "model", label: "Model" }, { value: "yours", label: "Yours", disabled: state.rankings === null }]} />
+                options={[{ value: "model", label: "Model" }, { value: "list", label: "My list", disabled: !hasList },
+                          { value: "yours", label: "Imported", disabled: state.rankings === null }]} />
         <div id={moreId} role="group" aria-label="Draft settings"
              className={`${folded} basis-full flex-wrap items-end gap-x-4 gap-y-3 max-sm:order-3 sm:contents`}>
           {extra}

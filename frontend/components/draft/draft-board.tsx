@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { type BoardDraft, FantasyBoardTable, FantasyKey } from "@/components/fantasy-board";
 import type { PanelDetail } from "@/components/fantasy-player-panel";
@@ -10,18 +10,25 @@ import { DraftSourceChooser } from "@/components/draft/draft-source-chooser";
 import { DraftBar, DRAFT_ACTION } from "@/components/draft/draft-bar";
 import { useDraft } from "@/components/draft/use-draft";
 import type { FantasyBoard, FantasyPlayerRow } from "@/lib/api";
+import { download } from "@/lib/download";
 import { boardLines, exportCsv, exportFileName } from "@/lib/draft/csv-export";
 import { buildPool, type DraftPool, leagueFrom } from "@/lib/draft/pool";
-import { type BestAvailable, bestAvailable, bestTags, type DraftTeam, placeTeam } from "@/lib/draft/team";
+import { type BestAvailable, bestAvailable, bestByOrder, bestTags, type DraftTeam, placeTeam } from "@/lib/draft/team";
 import type { DraftState } from "@/lib/draft/types";
-import { boardGroups, type FantasyParams, matchesSearch, mergeTaken, sortRows } from "@/lib/fantasy";
+import { boardGroups, type BoardGroup, type FantasyParams, listHref, matchesSearch, mergeTaken, sortRows } from "@/lib/fantasy";
+import { listGroups, orderedPlayers } from "@/lib/list/ranks";
+import { readList } from "@/lib/list/storage";
+import type { PreDraftList } from "@/lib/list/types";
 
 export type DraftView = {
   pool: DraftPool; team: DraftTeam; best: BestAvailable; shown: FantasyPlayerRow[]; sort: "avg" | "total" | "vorp" | "last";
+  /** Set when My list is in use: the board's own order and tiers. */
+  groups?: BoardGroup[];
 };
 
 /** Everything the draft board shows, from the whole board, the page settings and the draft state. Pure. */
-export function draftView(board: FantasyBoard, params: FantasyParams, state: DraftState): DraftView {
+export function draftView(board: FantasyBoard, params: FantasyParams, state: DraftState,
+  list: PreDraftList | null = null): DraftView {
   const league = leagueFrom(params);
   const pool = buildPool({
     players: board.players, remainingRounds: board.remaining_rounds, league, state, basis: params.basis,
@@ -31,11 +38,30 @@ export function draftView(board: FantasyBoard, params: FantasyParams, state: Dra
     playerId: p.player_id, positions: rowOf.get(p.player_id)!.positions, pin: p.pin,
   })), league);
   const available = pool.rows.filter((r) => pool.status.get(r.player_id) === "available");
-  const best = bestAvailable(available, pool.replacement, team);
   const showStatus = (r: FantasyPlayerRow) => {
     const s = pool.status.get(r.player_id);
     return s === "available" || (s === "taken" && state.settings.showTaken);
   };
+  if (state.settings.source === "list" && list !== null) {
+    const poolRow = new Map(pool.rows.map((r) => [r.player_id, r]));
+    const inList = orderedPlayers(list.entries, poolRow);
+    const listed = new Set(inList.map((r) => r.player_id));
+    // Players on the board but not in the saved list (new since it was saved) follow, in model-average order.
+    const extra = sortRows(pool.rows.filter((r) => !listed.has(r.player_id)), "avg");
+    const ordered = [...inList, ...extra];
+    const isAvailable = (r: FantasyPlayerRow) => pool.status.get(r.player_id) === "available";
+    const best = bestByOrder(ordered.filter(isAvailable), team);
+    const shown = ordered.filter(showStatus)
+      .filter((r) => params.position === "ALL" || r.positions.includes(params.position));
+    const shownRow = new Map(shown.map((r) => [r.player_id, r]));
+    const groups = listGroups(list.entries, shownRow);
+    const extraShown = extra.filter((r) => shownRow.has(r.player_id));
+    if (extraShown.length > 0) {
+      groups.push({ label: "Not in your list", rows: extraShown, start: groups.reduce((n, g) => n + g.rows.length, 0) });
+    }
+    return { pool, team, best, shown, sort: "vorp", groups };
+  }
+  const best = bestAvailable(available, pool.replacement, team);
   const shown = pool.rows.filter(showStatus)
     .filter((r) => params.position === "ALL" || r.positions.includes(params.position));
   // Draft mode sorts by average, total or VORP only (games and next-game chance stay outside it).
@@ -46,21 +72,16 @@ export function draftView(board: FantasyBoard, params: FantasyParams, state: Dra
 /** The draft board as a CSV: the rows shown (position filter, search, taken when shown), with a status column. */
 export function draftExport(view: DraftView, params: FantasyParams, board: FantasyBoard, state: DraftState) {
   const taken = view.shown.filter((r) => view.pool.status.get(r.player_id) === "taken");
-  const available = sortRows(view.shown.filter((r) => view.pool.status.get(r.player_id) === "available"), view.sort);
-  const groups = mergeTaken(boardGroups(available, view.sort), taken, view.sort);
+  const available = view.groups
+    ? view.groups.flatMap((g) => g.rows).filter((r) => view.pool.status.get(r.player_id) === "available")
+    : sortRows(view.shown.filter((r) => view.pool.status.get(r.player_id) === "available"), view.sort);
+  const groups = view.groups ?? mergeTaken(boardGroups(available, view.sort), taken, view.sort);
   const rankOf = new Map(available.map((r, i) => [r.player_id, i + 1]));
   const lines = boardLines(groups, rankOf)
     .filter((l) => !params.q || matchesSearch(l.row.name, params.q))
     .map((l) => ({ ...l, status: view.pool.status.get(l.row.player_id) ?? "available" }));
   const yours = state.settings.source === "yours" && state.rankings !== null;
   return { name: exportFileName({ season: board.season, round: board.round, yours }), csv: exportCsv(lines) };
-}
-
-function download(name: string, csv: string) {
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: name });
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 /**
@@ -74,7 +95,21 @@ export function DraftBoard({ board, params, detail }: {
   const [importing, setImporting] = useState(false);
   const candidates = useMemo(
     () => board.players.map(({ player_id, name, team }) => ({ player_id, name, team })), [board.players]);
-  const view = useMemo(() => draftView(board, params, state), [board, params, state]);
+  const [list, setList] = useState<PreDraftList | null>(null);
+  const [listLoaded, setListLoaded] = useState(false);
+  const [listGone, setListGone] = useState(false);
+  useEffect(() => {
+    setList(readList(board.season).list); // eslint-disable-line react-hooks/set-state-in-effect -- localStorage exists only after mount
+    setListLoaded(true);
+  }, [board.season]);
+  // A draft saved on My list whose list has since been deleted goes back to the model.
+  useEffect(() => {
+    if (ready && listLoaded && list === null && state.settings.source === "list") {
+      dispatch({ type: "settings", settings: { source: "model" } });
+      setListGone(true); // eslint-disable-line react-hooks/set-state-in-effect -- reacting to the loaded list
+    }
+  }, [ready, listLoaded, list, state.settings.source, dispatch]);
+  const view = useMemo(() => draftView(board, params, state, list), [board, params, state, list]);
   const rows = useMemo(() => new Map(board.players.map((r) => [r.player_id, r])), [board.players]);
   const offBoard = useMemo(() => view.pool.offBoard.map((playerId) => (
     { playerId, name: state.picks.find((p) => p.player_id === playerId)?.name }
@@ -99,7 +134,8 @@ export function DraftBoard({ board, params, detail }: {
   return (
     <div className="flex flex-col gap-3">
       {ready && !state.chosen && !importing ? (
-        <DraftSourceChooser hasSaved={state.rankings !== null} savedName={state.rankings?.fileName}
+        <DraftSourceChooser hasList={list !== null} listUrl={listHref(params)} onList={() => dispatch({ type: "choose", source: "list" })}
+                            hasSaved={state.rankings !== null} savedName={state.rankings?.fileName}
                             onModel={() => dispatch({ type: "choose", source: "model" })}
                             onSaved={() => dispatch({ type: "choose", source: "yours" })}
                             onImport={() => setImporting(true)} />
@@ -113,9 +149,13 @@ export function DraftBoard({ board, params, detail }: {
                      }}
                      onCancel={() => setImporting(false)} />
       ) : null}
-      <DraftBar state={state} dispatch={dispatch} notice={notice}
+      <DraftBar state={state} dispatch={dispatch} notice={notice} hasList={list !== null}
                 extra={(
                   <div className="flex items-end gap-1">
+                    {/* Under My list the way back to the list sits beside the Rankings choice it belongs to. */}
+                    {view.groups ? (
+                      <a href={listHref(params)} className={DRAFT_ACTION}>Edit list</a>
+                    ) : null}
                     {state.rankings ? (
                       <>
                         <span className="self-center text-sm text-muted">{state.rankings.fileName}</span>
@@ -124,7 +164,7 @@ export function DraftBoard({ board, params, detail }: {
                                 onClick={() => dispatch({ type: "rankings", rankings: null })}>Remove</button>
                       </>
                     ) : (
-                      <button type="button" className={DRAFT_ACTION} onClick={() => setImporting(true)}>Import</button>
+                      <button type="button" className={DRAFT_ACTION} onClick={() => setImporting(true)}>Import CSV</button>
                     )}
                   </div>
                 )}
@@ -135,8 +175,13 @@ export function DraftBoard({ board, params, detail }: {
         + "min-[90rem]:items-start min-[90rem]:gap-6"}>
         <div className="order-2 flex min-w-0 flex-col gap-3 min-[90rem]:order-1">
           <FantasyKey board={board} />
+          {listGone ? (
+            <p role="status" className="text-sm text-muted">
+              Your pre-draft list is gone, so the board is back on the model.
+            </p>
+          ) : null}
           <FantasyBoardTable board={board} rows={view.shown} params={{ ...params, sort: view.sort }}
-                             detail={detail} draft={boardDraft} />
+                             detail={detail} draft={boardDraft} groups={view.groups} />
         </div>
         <div className="order-1 min-[90rem]:order-2">
           <DraftMyTeam team={view.team} best={view.best} offBoard={offBoard} dispatch={dispatch}

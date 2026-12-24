@@ -7,6 +7,7 @@ DEFAULT_STARTERS = {"DEF": 2, "MID": 3, "RUC": 1, "FWD": 2, "FLEX": 0}
 BENCH_LIMITS = (0, 8)
 DEFAULT_BENCH = 4
 BASES = ("round", "game")
+ADP_PLATFORMS = ("afl", "keeper", "slyder")   # AFL Fantasy, Keeper Fantasy, Slyder Fantasy (frontend mirror: lib/adp.ts)
 
 
 def points_per_round(rest_avg, games_remaining: float, remaining_rounds: int, season_avg) -> float:

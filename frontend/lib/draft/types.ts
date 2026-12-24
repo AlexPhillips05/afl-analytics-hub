@@ -8,7 +8,8 @@ export type SlotGroup = DraftPosition | "FLEX" | "BENCH";
 export type DraftPick = { player_id: string; kind: DraftKind; pin?: SlotGroup;
   /** The player's name when marked, so My team can name him if he later leaves the board. */
   name?: string };
-export type RankingsSource = "model" | "yours";
+/** "yours" = an imported CSV (switch label "Imported"; the bar's "Import CSV" link loads one); "list" = the pre-draft list. */
+export type RankingsSource = "model" | "yours" | "list";
 export type DraftSettings = {
   source: RankingsSource;
   /** Your rankings: players not in your file get the model's numbers, or leave the board. */
@@ -19,7 +20,7 @@ export type YourRanking = { avg: number; games?: number };
 export type YourRankings = { fileName: string; importedAt: string; rows: Record<string, YourRanking> };
 export type DraftState = {
   version: 1;
-  /** Whether the Model / Yours chooser has been answered this season. */
+  /** Whether the rankings chooser (Model / My list / an imported CSV) has been answered this season. */
   chosen: boolean;
   picks: DraftPick[];
   settings: DraftSettings;

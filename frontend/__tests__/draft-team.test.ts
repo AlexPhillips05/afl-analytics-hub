@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { bestAvailable, bestTags, eligibleGroups, placeTeam, type TeamMember } from "@/lib/draft/team";
+import { bestAvailable, bestByOrder, bestTags, eligibleGroups, placeTeam, type TeamMember } from "@/lib/draft/team";
 import type { League } from "@/lib/draft/vorp";
 
 const league: League = { leagueSize: 10, starters: { DEF: 1, MID: 2, RUC: 1, FWD: 1 }, bench: 1 };
@@ -134,4 +134,16 @@ test("a league with no positional starters fills FLEX, then bench", () => {
   expect(team.slots.map((s) => s.group)).toEqual(["FLEX", "FLEX", "BENCH"]);
   expect(team.slots.map((s) => s.playerId)).toEqual(["a", "b", "c"]);
   expect(team.needs).toEqual({ DEF: 0, MID: 0, RUC: 0, FWD: 0, FLEX: 0 });
+});
+
+test("bestByOrder: first player in list order who fits each open slot; FLEX = first with any position", () => {
+  const team = { needs: { DEF: 1, MID: 0, RUC: 1, FWD: 0, FLEX: 1 }, benchOpen: 2 } as never;
+  const ordered = [{ player_id: "m", positions: ["MID"] }, { player_id: "d", positions: ["DEF"] },
+    { player_id: "r", positions: ["RUC"] }, { player_id: "d2", positions: ["DEF"] }];
+  expect(bestByOrder(ordered, team)).toEqual({ byPosition: { DEF: "d", RUC: "r", FLEX: "m" }, bench: null });
+});
+
+test("bestByOrder: bench = first available once starters are full", () => {
+  const team = { needs: { DEF: 0, MID: 0, RUC: 0, FWD: 0, FLEX: 0 }, benchOpen: 1 } as never;
+  expect(bestByOrder([{ player_id: "x", positions: ["FWD"] }], team).bench).toBe("x");
 });

@@ -63,11 +63,11 @@ test("Draft fills My team and tags the best player for an open slot", async ({ p
 
 test("import your rankings and export the board", async ({ page, request }) => {
   await openDraftSettings(page);
-  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page.getByRole("button", { name: "Import CSV", exact: true }).click();
   await page.getByLabel("Rankings file (CSV)").setInputFiles({ name: "rankings.csv", mimeType: "text/csv", buffer: await rankingsCsv(request) });
   await expect(page.getByRole("status").filter({ hasText: "matched" })).toContainText("1 need a look");
   await page.getByRole("button", { name: "Use these rankings" }).click();
-  await expect(page.getByRole("button", { name: "Yours", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Imported", exact: true })).toHaveAttribute("aria-pressed", "true");
   await openDraftSettings(page);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export CSV" }).click();

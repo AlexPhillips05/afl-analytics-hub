@@ -10,7 +10,7 @@ import { Select } from "@/components/round-picker";
 import { SEGMENT, segmentState } from "@/components/segmented";
 import type { FantasySeason } from "@/lib/api";
 import {
-  FANTASY_LIMITS, POSITIONS, fantasyExportHref, fantasyHref, roundLabel, type FantasyParams, type FantasySort,
+  FANTASY_LIMITS, POSITIONS, fantasyExportHref, fantasyHref, listHref, roundLabel, type FantasyParams, type FantasySort,
   type VorpBasis,
 } from "@/lib/fantasy";
 
@@ -23,9 +23,9 @@ function steps(name: keyof typeof FANTASY_LIMITS): number[] {
   return Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step);
 }
 
-function useNavigate(params: FantasyParams) {
+function useNavigate(params: FantasyParams, hrefFor: typeof fantasyHref = fantasyHref) {
   const router = useRouter();
-  return (overrides: Partial<FantasyParams>) => router.push(fantasyHref(params, overrides), { scroll: false });
+  return (overrides: Partial<FantasyParams>) => router.push(hrefFor(params, overrides), { scroll: false });
 }
 
 /** Season and the round the projection was made after, as native selects beside the title. */
@@ -94,9 +94,28 @@ const segment = SEGMENT;
  * The board's controls: the view switch and position filter (links), the sort and the draft league's settings
  * (native selects). Every choice lives in the URL. Below lg the league settings fold into a disclosure.
  */
-export function FantasySettings({ params }: { params: FantasyParams }) {
-  const go = useNavigate(params);
-  const [open, setOpen] = useState(false);
+export function FantasySettings({ params, leagueOnly = false, label = "League settings", open: openProp, onOpenChange,
+  panelClassName = "" }: {
+  params: FantasyParams;
+  /** Only the league settings, linking within the pre-draft list page (a flag, not a function: this client
+   * component is rendered from server pages, and functions can't cross that boundary). */
+  leagueOnly?: boolean;
+  /** The disclosure's name below 1024px (the pre-draft list folds its own controls in too: "List settings"). */
+  label?: string;
+  /** Controlled disclosure, for a parent that folds more controls in with the league settings. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Extra classes on the settings panel (the pre-draft list orders it after its folded controls on phones). */
+  panelClassName?: string;
+}) {
+  const go = useNavigate(params, leagueOnly ? listHref : fantasyHref);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (next: (o: boolean) => boolean) => {
+    const value = next(open);
+    if (onOpenChange) onOpenChange(value);
+    else setOpenState(value);
+  };
   const panel = useId();
   const { leagueSize, def, mid, ruc, fwd, flex, bench } = params;
   const league = `${leagueSize} teams, ${def}-${mid}-${ruc}-${fwd}${flex > 0 ? ` +${flex} FLEX` : ""}, INT ${bench}`
@@ -105,6 +124,53 @@ export function FantasySettings({ params }: { params: FantasyParams }) {
   const draftSorts: FantasySort[] = ["avg", "total", "vorp", "last"];
   const sortOptions = params.draft ? draftSorts : (Object.keys(SORT_LABELS) as FantasySort[]);
   const effectiveSort: FantasySort = params.draft && !draftSorts.includes(params.sort) ? "vorp" : params.sort;
+
+  const leagueControls = (
+    <>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panel}
+          onClick={() => setOpen((o) => !o)}
+          className={`flex h-10 items-center gap-2 text-sm font-semibold transition-colors duration-150 lg:hidden ${
+            open ? "text-ink" : "text-muted hover:text-ink"
+          }`}
+        >
+          {label}
+          <span className="hidden font-normal text-muted sm:inline">{league}</span>
+          <ChevronIcon className={`size-3.5 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+        </button>
+        <div
+          id={panel}
+          role="group"
+          aria-label={label}
+          className={`${open ? "grid" : "hidden"} w-full grid-cols-4 gap-2 sm:grid-cols-9 lg:flex
+            lg:w-full lg:gap-3 ${panelClassName}`}
+        >
+          <LeagueSelect label="Teams" value={params.leagueSize} options={steps("leagueSize")}
+                        wide onChange={(v) => go({ leagueSize: v })} />
+          <LeagueSelect label="DEF" value={params.def} options={steps("def")} onChange={(v) => go({ def: v })} />
+          <LeagueSelect label="MID" value={params.mid} options={steps("mid")} onChange={(v) => go({ mid: v })} />
+          <LeagueSelect label="RUC" value={params.ruc} options={steps("ruc")} onChange={(v) => go({ ruc: v })} />
+          <LeagueSelect label="FWD" value={params.fwd} options={steps("fwd")} onChange={(v) => go({ fwd: v })} />
+          <LeagueSelect label="FLEX" value={params.flex} options={steps("flex")} onChange={(v) => go({ flex: v })} />
+          <LeagueSelect label="INT" value={params.bench} options={steps("bench")}
+                        onChange={(v) => go({ bench: v })} />
+          {/* VORP per remaining round counts the games a player will miss; per game played assumes your INT covers them. */}
+          <div className="col-span-4 sm:col-span-3 lg:w-[11rem]">
+            <Select label="VORP basis" value={params.basis} onChange={(v) => go({ basis: v as VorpBasis })}>
+              <option value="round">Per round</option>
+              <option value="game">Per game played</option>
+            </Select>
+          </div>
+        </div>
+    </>
+  );
+
+  if (leagueOnly) {
+    // The pre-draft list draws these on its own toolbar strip.
+    return leagueControls;
+  }
 
   return (
     <div className="flex flex-wrap items-end gap-x-4 gap-y-3 border-y border-rule py-2.5 sm:gap-x-6">
@@ -208,43 +274,7 @@ export function FantasySettings({ params }: { params: FantasyParams }) {
               Export CSV
             </a>
           )}
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={panel}
-            onClick={() => setOpen((o) => !o)}
-            className={`flex h-10 items-center gap-2 text-sm font-semibold transition-colors duration-150 lg:hidden ${
-              open ? "text-ink" : "text-muted hover:text-ink"
-            }`}
-          >
-            League settings
-            <span className="hidden font-normal text-muted sm:inline">{league}</span>
-            <ChevronIcon className={`size-3.5 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
-          </button>
-          <div
-            id={panel}
-            role="group"
-            aria-label="League settings"
-            className={`${open ? "grid" : "hidden"} w-full grid-cols-4 gap-2 sm:grid-cols-9 lg:flex
-              lg:w-full lg:gap-3`}
-          >
-            <LeagueSelect label="Teams" value={params.leagueSize} options={steps("leagueSize")}
-                          wide onChange={(v) => go({ leagueSize: v })} />
-            <LeagueSelect label="DEF" value={params.def} options={steps("def")} onChange={(v) => go({ def: v })} />
-            <LeagueSelect label="MID" value={params.mid} options={steps("mid")} onChange={(v) => go({ mid: v })} />
-            <LeagueSelect label="RUC" value={params.ruc} options={steps("ruc")} onChange={(v) => go({ ruc: v })} />
-            <LeagueSelect label="FWD" value={params.fwd} options={steps("fwd")} onChange={(v) => go({ fwd: v })} />
-            <LeagueSelect label="FLEX" value={params.flex} options={steps("flex")} onChange={(v) => go({ flex: v })} />
-            <LeagueSelect label="INT" value={params.bench} options={steps("bench")}
-                          onChange={(v) => go({ bench: v })} />
-            {/* VORP per remaining round counts the games a player will miss; per game played assumes your INT covers them. */}
-            <div className="col-span-4 sm:col-span-2 lg:w-[7.5rem]">
-              <Select label="VORP basis" value={params.basis} onChange={(v) => go({ basis: v as VorpBasis })}>
-                <option value="round">Per round</option>
-                <option value="game">Per game played</option>
-              </Select>
-            </div>
-          </div>
+          {leagueControls}
         </>
       ) : null}
     </div>

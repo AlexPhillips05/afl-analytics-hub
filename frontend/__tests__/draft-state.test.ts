@@ -54,6 +54,15 @@ describe("draftReducer", () => {
     s = draftReducer(s, { type: "rankings", rankings: null });
     expect(s.settings.source).toBe("model");
   });
+
+  test("removing the imported CSV while on My list keeps My list", () => {
+    const rankings = { fileName: "a.csv", importedAt: "2026-12-24", rows: {} };
+    let s = draftReducer(emptyDraft(), { type: "rankings", rankings });
+    s = draftReducer(s, { type: "choose", source: "list" });
+    s = draftReducer(s, { type: "rankings", rankings: null });
+    expect(s.rankings).toBeNull();
+    expect(s.settings.source).toBe("list");
+  });
 });
 
 describe("storage", () => {

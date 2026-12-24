@@ -269,6 +269,7 @@ export type FantasyPlayerRow = {
   last_season_avg?: number | null; // home-and-away average last season (any club); null with no games
   last_season_games?: number;
   injury?: InjuryNote | null; // on the AFL.com.au injury list in force for this board
+  adp?: Partial<Record<"afl" | "keeper" | "slyder", number | null>>; // per platform (lib/adp.ts); null until a source exists
   ppr: number;
   vorp: number;
   vorp_position: string | null;
@@ -369,7 +370,7 @@ export const getFantasyBoard = (p: {
   // The API orders by these three only (no AF projection) and takes no "ALL" position: see boardQuery.
   season: number; round?: number; sort?: "avg" | "total" | "vorp"; position?: "DEF" | "MID" | "RUC" | "FWD";
   league_size?: number;
-  def?: number; mid?: number; ruc?: number; fwd?: number; bench?: number;
+  def?: number; mid?: number; ruc?: number; fwd?: number; bench?: number; flex?: number; basis?: "round" | "game";
 }) => get<FantasyBoard>("/api/fantasy/players", p);
 /** `round`: the after-round the page looks from (a backtest season's next game is his first game after it). */
 export const getFantasyPlayer = (p: { season: number; playerId: string; round?: number }) =>

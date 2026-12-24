@@ -16,7 +16,7 @@ This file provides full project context for Claude Code. Read this before making
 5. Live and historical fantasy scores
 6. Potentially more features down the line
 
-### Current Status (updated 2026-12-23)
+### Current Status (updated 2026-12-24)
 - Project scaffold complete. `frontend/` is still the default create-next-app page; `backend/` serves predictions (FastAPI)
 - R exploration script written and tested (`data_pipeline/exploreFitzRoy.R`). It writes `sample_*.csv` files (gitignored)
 - Elo engine: design spec and 6-task implementation plan written (see `docs/superpowers/`)
@@ -218,7 +218,7 @@ This file provides full project context for Claude Code. Read this before making
     pinned occupant), Remove (un-draft any pick), needs, best available per open slot ("Best DEF" ink chip, never fluoro: it's VORP arithmetic,
     not a model call), Over, drafted players no longer on the board listed by name. Sticky column from 1440px,
     a strip above the board below that; phones fold the draft bar into "Draft settings"
-  - Your rankings (draft mode only): chooser on first entry (Model / Yours / Import a CSV). CSV `player` + `avg`
+  - Your rankings (draft mode only): chooser on first entry (Model rankings / My list, or "Make a pre-draft list" / Imported CSV (name) / Import a CSV). CSV `player` + `avg`
     (aliases `name`, `average`), optional `team`/`club` (fan names and codes) and `games` (games left; else the model's);
     names normalised, same-name split by team, "did you mean" suggestions, bad rows skipped and listed. Missing players:
     Fill from model | Leave out (left-out picks still use slots). Imported `avg` = average for the rest of the season
@@ -241,6 +241,18 @@ This file provides full project context for Claude Code. Read this before making
     gitignored). Open (developer to decide): 1024–1279px board scrolls the Next game column; whether
     the Draft mode switch reads as "on"; row header accessible name includes the button text; no cross-tab sync (last
     write wins); the open player panel shows the server's VORP, not the draft pool's. Next: full mock draft
+- Fantasy pre-draft list (`fantasy-pre-draft-list`; spec `docs/superpowers/specs/2026-12-24-fantasy-pre-draft-list-design.md`, plan
+  `docs/superpowers/plans/2026-12-24-fantasy-pre-draft-list.md`): `/fantasy/list`, the user's own order of every board player. Runs in the
+  browser: always the latest season (no season select); localStorage `btp-fantasy-list-<season>` (one list per season), `btp-fantasy-adp-platform` and `btp-fantasy-list-show`; no backend writes. Import CSV (`lib/list/csv-import.ts`, `importList`): the list's own export or any CSV with a player column, row order, a tier break where `tier` goes up, names matched as draft import (club splits shared names), unplaceable rows skipped with a reason, board players missing from the file appended as New; confirm, undoable. Column sort (`lib/list/sort.ts`): Avg/Games/Total/VORP/last avg/ADP heads sort the view only (desc first, ADP asc; third click back to the list), drag and tiers off while sorted; "Use this order" copies it into the list (confirm, undoable). Draws the top 200 players by default (Show: Top 200 to Top 700 in steps of 100, or All; a search shows every match; typing a rank past the limit draws enough to show him): every drawn row is a drag target, and the first grab with all ~790 took ~1.2 s on the dev server (200: ~0.25 s, all: ~0.8 s after splitting each row into a thin sortable wrapper and memoised cells). Edge auto-scroll acceleration 15 (1.5x dnd-kit's default 10; 30 and 20 felt too fast). Rows tint on hover (5% ink over the ground) and show "+ Tier" only when hovered or focused (always on touch). Drag (dnd-kit,
+  exact pins: mouse, 200 ms touch hold, keyboard), type a rank, tier breaks, Start from (model / ADP), Undo, Export CSV; pure logic in
+  `frontend/lib/list/`
+  - Draft mode gains source `list`: Rankings reads Model | My list | Imported (the old "yours" CSV; the bar's action link is "Import CSV"); no
+    "Sorted by My list" chip, an "Edit list" link sits beside the switch (folds into Draft settings on phones); order, tiers and best available
+    follow the list (`bestByOrder`), the numbers (avg, VORP) stay the model's; tier numbers keep the list's own when a tier is wholly taken
+  - ADP: table `fantasy_adp` (empty until platforms publish); the latest `as_of` per platform is served as `adp` on `/api/fantasy/players`.
+    `ADP_PLATFORMS` exists twice (`backend/app/fantasy.py`, `frontend/lib/adp.ts`: AFL Fantasy, Keeper Fantasy, Slyder Fantasy); another platform = one line each side (the ADP select, Start from, the CSV's `adp_<id>` columns and the API's `adp` keys follow)
+  - Checks: backend 120 tests; Vitest 603; lint/typecheck clean; Playwright `fantasy-list` + `fantasy-draft` + `fantasy` (desktop + phone) pass.
+    Impeccable design pass + finish review (fix) -> fixes; `DESIGN.md` gained a Pre-draft List section; `/about/fantasy#pre-draft-list`
 - Fantasy pre-season review (2026-12-22): the Season rankings gain a last season's average column (`2026 avg`; board rows
   `last_season_avg`, `last_season_games`, home-and-away at any club), sortable on the page (`sort=last`; the API gets
   the default order, as games and next) and in the CSV export (`last_avg`, after `avg`). Spec 5 built (`fantasy-improvements-2`):
@@ -515,11 +527,11 @@ afl-analytics-hub/
 └── frontend/                   # Next.js application (no club logos: codes on club colours)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
     ├── app/                    # page.tsx (home), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
-    │                           # fantasy/ (layout.tsx sub-nav; trends/ page + loading; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
+    │                           # fantasy/ (layout.tsx sub-nav; list/ pre-draft list page + loading; trends/ page + loading; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch,
     │                           # fantasy-{board,settings,round-games,round-strip,player-panel,panel-shell,working,history-chart,range-bar} ...,
-    │                           # draft/ (draft-board, draft-bar, draft-my-team, draft-import, draft-source-chooser, use-draft)
-    ├── lib/                    # api.ts (typed client), fantasy.ts, teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts,
+    │                           # list/ (pre-draft list table, rows, toolbar, tier rules), draft/ (draft-board, draft-bar, draft-my-team, draft-import, draft-source-chooser, use-draft)
+    ├── lib/                    # api.ts (typed client), fantasy.ts, adp.ts (ADP platforms), download.ts, list/ (pre-draft list: pure), teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts,
     │                           # draft/ (vorp port, pool, team, state, storage, csv, csv-import, csv-export: pure)
     ├── __tests__/              # Vitest + React Testing Library
     ├── e2e/                    # Playwright smoke tests (need the API running)
@@ -704,6 +716,7 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `fantasy_season_projections` | `project_fantasy_season.py`, `replay_fantasy_season.py` | Per player per after-round (−1 = pre-season) x source: expected season average and total, 10–90% ranges, games, chance of playing; home-and-away games only |
 | `fantasy_round_projections` | `project_fantasy_season.py` | Live per-round projections for the rest of the season (replaced each run); a bye has no fixture |
 | `brownlow_estimates` | `estimate_brownlow.py`, `seed_brownlow_backtest.py` | One per player per home-and-away game per source (`live` / `backtest`): p3/p2/p1, expected votes; keyed by fixture (not match) so rebuilding matches keeps locked live rows; a live row is written once and never changed |
+| `fantasy_adp` | (none yet: empty) | ADP per player per platform (`afl` / `keeper`) per `as_of`; the latest `as_of` per platform is served as `adp` on `/api/fantasy/players` |
 | `player_trends` | `project_trends.py`, `seed_trends_backtest.py` | Per season x after-round (−1 = pre-season) x window (`window_games`) x source (`live` / `backtest`) x listed player: games, season/recent fantasy points, every measure's season and recent values (`measures` jsonb), `unusual` (largest standardised gap, signed; in the impact's direction when the model is used), `drivers` (jsonb), `impact` (lasting impact; filled in-season, null pre-season), `prior_games` (last-season games in the baseline), `last_round`, `games_missed`; the "model agrees" cue is computed in `frontend/lib/trends.ts` (`agrees`), not stored; live re-run replaces that round only |
 
 R and Python never create or alter tables. R must never use `dbWriteTable(overwrite = TRUE)`.
@@ -780,7 +793,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── tips-experimental                ✅ merged (lineup-aware tipping)
 ├── fantasy-draft-mode               ✅ merged (draft mode, your rankings CSV, export CSV)
 ├── fantasy-improvements-2           ✅ merged (spec 5 ramp-up; development adjustment not adopted; last-season column; player trends)
-├── model-tweaks                     ← CURRENT: Squiggle comparison; mid-season K, margin shrink and attack/defence ratings tried (none adopted)
+├── model-tweaks                     ✅ merged (Squiggle comparison; mid-season K, margin shrink and attack/defence ratings tried, none adopted)
+├── fantasy-pre-draft-list           ← CURRENT (pre-draft list, ADP table, My list in draft mode)
 └── ...
 ```
 
@@ -1031,7 +1045,7 @@ since `TUNED_CONFIG` itself was refitted on 2022–2026.
 - Note: umpire biases are significant (2026 was the first season umpires saw stats)
 
 ### AFL Fantasy / SuperCoach Projections
-- Spec 1 built (`fantasy-model`: lineups + per-game fantasy projection, backtest); spec 2 built (`fantasy-projections`: season projection, rankings API); spec 3 built (`fantasy-frontend`: `/fantasy` page, `/about/fantasy`); draft mode built (`fantasy-draft-mode`: mark taken / your team, your rankings CSV, export); next: full mock draft (draft order, computer picks), model follow-ups (availability random effect, stats-based role, per-game range width)
+- Spec 1 built (`fantasy-model`: lineups + per-game fantasy projection, backtest); spec 2 built (`fantasy-projections`: season projection, rankings API); spec 3 built (`fantasy-frontend`: `/fantasy` page, `/about/fantasy`); draft mode built (`fantasy-draft-mode`: mark taken / your team, your rankings CSV, export); pre-draft list built (`fantasy-pre-draft-list`); next: full mock draft (draft order, computer picks), model follow-ups (availability random effect, stats-based role, per-game range width)
 - Estimate per-player statistical output per game
 - Apply Fantasy/SuperCoach scoring formula to projected stats
 - Requires: player-level historical stats, opposition matchup data, team game plan model

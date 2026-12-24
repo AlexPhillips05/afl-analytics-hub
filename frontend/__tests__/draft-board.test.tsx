@@ -94,3 +94,61 @@ test("the page's VORP basis drives the draft pool", () => {
   const perGame = draftView(board, { ...params, basis: "game" }, state);
   expect(perGame.pool.rows.find((r) => r.player_id === "p0")!.ppr).toBe(110);
 });
+
+test("with a saved list and source list: sort heads are plain text and Edit list sits by the Rankings choice", async () => {
+  localStorage.setItem("btp-fantasy-list-2027", JSON.stringify({
+    version: 1, season: 2027, source: "avg", updatedAt: "x",
+    entries: [{ kind: "player", id: "p4", name: "Player 4" }, { kind: "tier", key: "t" }, { kind: "player", id: "p0", name: "Player 0" }],
+  }));
+  localStorage.setItem(draftKey(2027), JSON.stringify({
+    version: 1, chosen: true, picks: [], settings: { source: "list", missing: "fill", showTaken: false }, rankings: null,
+  }));
+  render(<DraftBoard board={board} params={params} />);
+  expect(await screen.findByRole("link", { name: "Edit list" })).toBeInTheDocument();
+  expect(screen.queryByText("Sorted by My list")).toBeNull();
+  expect(names().slice(0, 2)).toEqual(["Player 4", "Player 0"]);
+  expect(screen.queryByRole("link", { name: "Avg" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "VORP" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Edit list" })).toHaveAttribute("href", expect.stringContaining("/fantasy/list"));
+});
+
+const saveList = () => localStorage.setItem("btp-fantasy-list-2027", JSON.stringify({
+  version: 1, season: 2027, source: "avg", updatedAt: "x",
+  entries: [{ kind: "player", id: "p4", name: "Player 4" }, { kind: "tier", key: "t" }, { kind: "player", id: "p0", name: "Player 0" }],
+}));
+const saveDraft = (picks: unknown[], showTaken = false) => localStorage.setItem(draftKey(2027), JSON.stringify({
+  version: 1, chosen: true, picks, settings: { source: "list", missing: "fill", showTaken }, rankings: null,
+}));
+
+test("source list saved but no saved list: back on the model with the gone notice", async () => {
+  saveDraft([]);
+  render(<DraftBoard board={board} params={params} />);
+  expect(await screen.findByText(/Your pre-draft list is gone/)).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Edit list" })).toBeNull();
+  expect(names()[0]).toBe("Player 0");
+});
+
+test("My list with Show taken: a taken player keeps his list place, struck through, unranked", async () => {
+  saveList();
+  saveDraft([{ player_id: "p4", kind: "taken", name: "Player 4" }], true);
+  render(<DraftBoard board={board} params={params} />);
+  await screen.findByRole("link", { name: "Edit list" });
+  expect(names().slice(0, 2)).toEqual(["Player 4", "Player 0"]);
+  const taken = screen.getAllByRole("row").find((r) => r.getAttribute("data-player") === "Player 4")!;
+  expect(taken).toHaveAttribute("data-status", "taken");
+  expect(taken.querySelector(".line-through")).not.toBeNull();
+  expect(within(taken).queryByText("1")).toBeNull();
+  const next = screen.getAllByRole("row").find((r) => r.getAttribute("data-player") === "Player 0")!;
+  expect(within(next).getByText("1")).toBeInTheDocument();
+});
+
+test("My list caption says ranked by the pre-draft list; no head is the active sort", async () => {
+  saveList();
+  saveDraft([]);
+  render(<DraftBoard board={board} params={params} />);
+  await screen.findByRole("link", { name: "Edit list" });
+  const caption = document.querySelector("caption")!;
+  expect(caption.textContent).toContain("ranked by your pre-draft list, in your tiers");
+  expect(caption.textContent).not.toContain("VORP, in tiers");
+  expect(document.querySelectorAll("thead th.text-ink").length).toBe(0);
+});

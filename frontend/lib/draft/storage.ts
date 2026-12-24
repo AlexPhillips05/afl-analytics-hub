@@ -30,7 +30,7 @@ export function parseDraft(value: unknown): DraftState | null {
     && (p.pin === undefined || p.pin === "BENCH" || p.pin === "FLEX" || (typeof p.pin === "string" && isDraftPosition(p.pin))))) {
     return null;
   }
-  if (!isObject(settings) || !["model", "yours"].includes(settings.source as string)
+  if (!isObject(settings) || !["model", "yours", "list"].includes(settings.source as string)
     || !["fill", "leave"].includes(settings.missing as string)
     || typeof settings.showTaken !== "boolean") {
     return null;

@@ -9,7 +9,7 @@ const setup = (over = {}) => {
   const dispatch = vi.fn();
   const onExport = vi.fn();
   const state = { ...emptyDraft(), chosen: true, picks: [{ player_id: "a", kind: "taken" as const }], ...over };
-  render(<DraftBar state={state} dispatch={dispatch} notice="none" takenCount={1} onExport={onExport} />);
+  render(<DraftBar state={state} dispatch={dispatch} notice="none" takenCount={1} onExport={onExport} hasList={false} />);
   return { dispatch, onExport, user: userEvent.setup() };
 };
 
@@ -32,9 +32,9 @@ test("Clear draft asks first", async () => {
   expect(dispatch).toHaveBeenCalledWith({ type: "clear" });
 });
 
-test("Yours is offered only with saved rankings; Missing players only under Yours", async () => {
+test("Imported is offered only with saved rankings; Missing players only under Yours", async () => {
   setup();
-  expect(screen.getByRole("button", { name: "Yours" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Imported" })).toBeDisabled();
   expect(screen.queryByText("Missing players")).toBeNull();
 });
 
@@ -42,9 +42,20 @@ test("Undo and Clear are disabled with no picks; the unavailable notice shows", 
   const dispatch = vi.fn();
   render(
     <DraftBar state={{ ...emptyDraft(), chosen: true }} dispatch={dispatch} notice="unavailable" takenCount={0}
-              onExport={vi.fn()} />,
+              onExport={vi.fn()} hasList={false} />,
   );
   expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Clear draft" })).toBeDisabled();
   expect(screen.getByText(/won.t be saved/)).toBeInTheDocument();
+});
+
+test("Rankings choice: Model · My list · Imported; My list needs a saved list", () => {
+  const dispatch = vi.fn();
+  const state = { ...emptyDraft(), chosen: true };
+  const { rerender } = render(<DraftBar state={state} dispatch={dispatch} notice="none" takenCount={0} onExport={vi.fn()} hasList={false} />);
+  expect(screen.getByRole("button", { name: "Model" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "My list" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Imported" })).toBeDisabled();
+  rerender(<DraftBar state={state} dispatch={dispatch} notice="none" takenCount={0} onExport={vi.fn()} hasList />);
+  expect(screen.getByRole("button", { name: "My list" })).toBeEnabled();
 });

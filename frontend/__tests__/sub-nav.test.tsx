@@ -21,6 +21,13 @@ describe("sub-navs", () => {
     expect(screen.getByRole("link", { name: "Rankings" })).not.toHaveAttribute("aria-current");
   });
 
+  test("Pre-draft list sits between Rankings and Player trends", () => {
+    path = "/fantasy/list";
+    render(<FantasyNav />);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Rankings", "Pre-draft list", "Player trends"]);
+    expect(screen.getByRole("link", { name: "Pre-draft list" })).toHaveAttribute("aria-current", "page");
+  });
+
   test("About keeps its pages and labels", () => {
     path = "/about/ladder";
     render(<AboutNav />);
