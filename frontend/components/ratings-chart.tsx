@@ -19,7 +19,9 @@ export type Hover = { team: string; slot: number | null } | null;
 // fluoro (the list's top rating is the chart's one fluoro mark, besides the hovered point).
 const AVERAGE_LABEL = "pointer-events-none absolute text-xs leading-4 font-semibold text-ink";
 
-export const PAD = { left: 44, right: 72, top: 8, bottom: 28 };
+// left: tick labels plus the rotated y-axis title; right: the "Avg" label; bottom: round labels plus the "Round" title.
+export const PAD = { left: 60, right: 36, top: 8, bottom: 44 };
+const AXIS_TITLE = { fontSize: 12, fontWeight: 600, fill: "var(--muted)" } as const;
 
 /** The element's size, kept up to date (0 until measured, so the server renders an empty frame). */
 function useSize(ref: RefObject<HTMLDivElement | null>): { width: number; height: number } {
@@ -118,7 +120,8 @@ export function RatingsChart({ history, selected, colours, scale, hover, onHover
   const muted = history.teams.filter((t) => !selected.includes(t.team));
 
   return (
-    <div ref={ref} className="relative h-[260px] sm:h-[420px]">
+    // Phones: taller (380px) and out to the screen edges (-mx-4); the axis labels sit inside PAD, clear of the edge.
+    <div ref={ref} className="relative -mx-4 h-[380px] sm:mx-0 sm:h-[420px]">
       {width > 0 && height > 0 ? (
         <svg
           role="img"
@@ -146,12 +149,19 @@ export function RatingsChart({ history, selected, colours, scale, hover, onHover
           ))}
           {history.slots.map((s, i) =>
             showSlotLabel(i, history.slots.length, step) ? (
-              <text key={s.key} x={x(i)} y={height - 8} textAnchor="middle" fontSize={12} fill="var(--muted)"
+              <text key={s.key} x={x(i)} y={plot.bottom + 20} textAnchor="middle" fontSize={12} fill="var(--muted)"
                     style={{ fontVariationSettings: '"wdth" 75' }}>
                 {s.label}
               </text>
             ) : null,
           )}
+          <text data-axis-title="" x={(plot.left + plot.right) / 2} y={height - 4} textAnchor="middle" {...AXIS_TITLE}>
+            Round
+          </text>
+          <text data-axis-title="" transform={`translate(16 ${(plot.top + plot.bottom) / 2}) rotate(-90)`}
+                textAnchor="middle" {...AXIS_TITLE}>
+            {scale === "points" && ppe !== null ? "Rating (points vs average)" : "Rating (Elo)"}
+          </text>
           {muted.map((t) => (
             <path key={t.team} d={line(t.team)} data-club={t.team} data-selected="false" fill="none" className="fade-in"
                   stroke="var(--muted)" strokeOpacity={0.35} strokeWidth={1.25} strokeLinejoin="round" />
@@ -205,7 +215,7 @@ export function RatingsChart({ history, selected, colours, scale, hover, onHover
           </span>
           <span data-average="" aria-hidden="true" className={AVERAGE_LABEL}
                 style={{ left: plot.right + 6, top: y(AVERAGE_ELO), transform: "translateY(-50%)" }}>
-            Average
+            Avg
           </span>
         </>
       ) : null}

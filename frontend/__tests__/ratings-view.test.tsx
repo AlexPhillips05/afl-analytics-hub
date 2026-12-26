@@ -240,11 +240,11 @@ test("the hovered point and the tooltip's rating chip: fluoro with an ink edge i
   expect(chip).toHaveClass("marker-edge");
 });
 
-test("the average line is labelled in ink, not fluoro: its value and \"Average\"", () => {
+test("the average line is labelled in ink, not fluoro: its value and \"Avg\"", () => {
   render(<RatingsView history={HISTORY} />);
 
   const labels = [...document.querySelectorAll("[data-average]")];
-  expect(labels.map((c) => c.textContent)).toEqual(["0", "Average"]);
+  expect(labels.map((c) => c.textContent)).toEqual(["0", "Avg"]);
   for (const label of labels) {
     expect(label).toHaveClass("text-ink");
     expect(label.className).not.toContain("marker");
@@ -266,7 +266,18 @@ test("the average label follows the units: 1500 in Elo", () => {
   localStorage.setItem("rating-scale", "elo");
   render(<RatingsView history={HISTORY} />);
 
-  expect([...document.querySelectorAll("[data-average]")].map((c) => c.textContent)).toEqual(["1500", "Average"]);
+  expect([...document.querySelectorAll("[data-average]")].map((c) => c.textContent)).toEqual(["1500", "Avg"]);
+});
+
+test("the axes are titled: rounds along the bottom, the rating in the chosen units up the side", () => {
+  const { unmount } = render(<RatingsView history={HISTORY} />);
+  expect([...document.querySelectorAll("[data-axis-title]")].map((t) => t.textContent)).toEqual(
+    ["Round", "Rating (points vs average)"]);
+  unmount();
+
+  localStorage.setItem("rating-scale", "elo");
+  render(<RatingsView history={HISTORY} />);
+  expect([...document.querySelectorAll("[data-axis-title]")].map((t) => t.textContent)).toEqual(["Round", "Rating (Elo)"]);
 });
 
 test("a picked row's colour bar takes the club swatch's edge: none in light mode, a faint one in dark", () => {
