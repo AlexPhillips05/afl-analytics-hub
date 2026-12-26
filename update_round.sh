@@ -36,6 +36,12 @@ STEPS=(
   "Load team match stats|python data_pipeline/load_team_stats.py"
   "Fetch the fixture (AFL API)|Rscript data_pipeline/fetch_fixture.R"
   "Load the fixture and link played games|python data_pipeline/load_fixture.py"
+  # The betting market's tips (display only: never a model input); one Squiggle request per season, once a round
+  "Fetch market tips (Squiggle)|Rscript data_pipeline/fetch_market_tips.R"
+  "Load market tips|python data_pipeline/load_market_tips.py"
+  # Rain and wind at each open-air ground: observed for played games, forecasts for the next fortnight (wet tags)
+  "Fetch the weather (Open-Meteo)|Rscript data_pipeline/fetch_weather.R"
+  "Load fixture weather|python data_pipeline/load_weather.py"
   "Re-run Elo history|python data_pipeline/run_elo_history.py"
   "Fetch player stats (AFL API)|Rscript data_pipeline/fetch_player_stats_afl.R"
   "Fetch coaches votes|Rscript data_pipeline/fetch_coaches_votes.R"
@@ -51,6 +57,7 @@ STEPS=(
   "Fetch the injury list (AFL.com.au)|Rscript data_pipeline/fetch_injury_list.R"
   "Load injury reports|python data_pipeline/load_injury_list.py"
   "Project fantasy (pre-lineups)|python data_pipeline/project_fantasy.py"
+  "Wet-weather adjustment of the fantasy projections|python data_pipeline/adjust_fantasy_weather.py"
   "Project fantasy season|python data_pipeline/project_fantasy_season.py"
   "Tip again with lineups (expected from the round projections)|python data_pipeline/predict_round.py"
   "Project Brownlow count (lineup-aware tips)|python data_pipeline/project_brownlow.py"

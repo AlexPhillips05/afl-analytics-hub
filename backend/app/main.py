@@ -20,7 +20,7 @@ from app.metrics import match_bits, summarise, tip_correct
 from app.ratings import RatingRow, build_history
 from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlayer, BrownlowGames, BrownlowHistory,
                          BrownlowPlayer, BrownlowPoint, BrownlowRace, BrownlowSeason, BrownlowSheet,
-                         BrownlowSheetPlayer, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam,
+                         BrownlowSheetPlayer, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam, MarketTip, Metrics,
                          RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
                          TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason, TrendBoard, TrendSeason,
                          RoleBoard, RoleSeason)
@@ -59,6 +59,20 @@ def rounds(season: int | None = None, source: Source = "live", conn=Depends(get_
     return [{"round_number": r, "round_name": name} for r, name in queries.rounds(conn, source, season)]
 
 
+def _market(row: dict) -> MarketTip | None:
+    p, margin = row["market_home_win_prob"], row["market_pred_home_margin"]
+    if p is None:
+        return None
+    h, a = row["home_score"], row["away_score"]
+    played = h is not None
+    return MarketTip(
+        tip=row["home_team"] if p >= 0.5 else row["away_team"], home_win_prob=p, pred_home_margin=margin,
+        tip_correct=tip_correct(p, h, a) if played else None,
+        margin_error=abs(margin - (h - a)) if played and margin is not None else None,
+        bits=match_bits(p, h, a) if played else None,
+    )
+
+
 def _game(row: dict) -> Game:
     row = {**row, "lineup_notes": row["lineup_notes"] or []}
     result = None
@@ -67,7 +81,10 @@ def _game(row: dict) -> Game:
         p = row["home_win_prob"]
         result = Result(home_score=h, away_score=a, home_margin=h - a, tip_correct=tip_correct(p, h, a),
                         margin_error=abs(row["pred_home_margin"] - (h - a)), bits=match_bits(p, h, a))
-    return Game(**{k: row[k] for k in Game.model_fields if k != "result"}, result=result)
+    weather = (dict(kind=row["weather_kind"], rain_mm=row["weather_rain_mm"], wind_kmh=row["weather_wind_kmh"])
+               if row["weather_kind"] else None)
+    return Game(**{k: row[k] for k in Game.model_fields if k not in ("result", "market", "weather")}, result=result,
+                market=_market(row), weather=weather)
 
 
 @app.get("/api/tips", response_model=RoundTips)
@@ -91,6 +108,15 @@ def _metrics(games: list[dict]) -> dict:
     return summarise([(g["home_win_prob"], g["pred_home_margin"], g["home_score"], g["away_score"]) for g in games])
 
 
+def _market_metrics(games: list[dict]) -> Metrics | None:
+    """The market's record on the games it tipped among `games` (the same scored games as ours); None if none."""
+    tipped = [g for g in games if g["market_home_win_prob"] is not None]
+    if not tipped:
+        return None
+    return Metrics(**summarise([(g["market_home_win_prob"], g["market_pred_home_margin"], g["home_score"],
+                                 g["away_score"]) for g in tipped]))
+
+
 @app.get("/api/accuracy", response_model=Accuracy)
 def accuracy(season: int | None = None, source: Source = "live", conn=Depends(get_conn)):
     """Season accuracy over locked tips for played games. Default season: the latest with predictions."""
@@ -100,10 +126,11 @@ def accuracy(season: int | None = None, source: Source = "live", conn=Depends(ge
             raise HTTPException(404, f"No {source} predictions")
     games = queries.scored_games(conn, source, season)
     rounds = [
-        RoundAccuracy(round_number=r, round_name=group[0]["round_name"], **_metrics(group))
+        RoundAccuracy(round_number=r, round_name=group[0]["round_name"], market=_market_metrics(group),
+                      **_metrics(group))
         for r, group in ((r, list(g)) for r, g in groupby(games, key=lambda g: g["round_number"]))
     ]
-    return Accuracy(season=season, source=source, rounds=rounds, **_metrics(games))
+    return Accuracy(season=season, source=source, rounds=rounds, market=_market_metrics(games), **_metrics(games))
 
 
 @app.get("/api/ratings", response_model=Ratings)
@@ -156,6 +183,16 @@ def ladder_seasons(conn=Depends(get_conn)):
 
 def _ladder_key(t: dict):
     return (-t["points"], -t["percentage"], -t["points_for"], t["team"])
+
+
+def _rank_changes(conn, season: int, through: date | None, teams: list[dict]) -> dict[str, int]:
+    """Places each club has moved since the previous round (positive = up): the ladder as shown against the ladder
+    without the latest round's results. Empty until two rounds have results (before that everyone was level)."""
+    rounds = queries.ladder_rounds_played(conn, season, through)
+    if len(rounds) < 2:
+        return {}
+    before = _final_places(queries.ladder_rows(conn, season, through=through, before_round=rounds[-1]))
+    return {t["team"]: before[t["team"]] - i for i, t in enumerate(teams, start=1) if t["team"] in before}
 
 
 def _final_places(rows) -> dict[str, int]:
@@ -230,6 +267,7 @@ def ladder(season: int | None = None, round: int | None = None, conn=Depends(get
     else:
         teams.sort(key=_ladder_key)
 
+    moved = _rank_changes(conn, season, cut or date.min if round is not None else None, teams) if as_of else {}
     any_run = next(iter(projected.values()), None)
     return Ladder(
         season=season, finals_spots=10 if season >= 2026 else 8, as_of=as_of, latest_round=latest_round,
@@ -238,7 +276,7 @@ def ladder(season: int | None = None, round: int | None = None, conn=Depends(get
         points_per_elo=queries.points_per_elo(conn),
         after_round=chosen, source=source if chosen is not None else None,
         final_round=queries.ladder_final_round(conn, season) if complete else None,
-        teams=[LadderTeam(rank=i, **t) for i, t in enumerate(teams, start=1)],
+        teams=[LadderTeam(rank=i, rank_change=moved.get(t["team"]), **t) for i, t in enumerate(teams, start=1)],
     )
 
 
@@ -431,7 +469,7 @@ def _estimate(row, with_player: bool) -> dict:
     base["stats"] = dict(zip(FANTASY_ESTIMATE_STATS, row[stats_at:end]))
     extra = row[end:]
     if with_player:
-        (base["team"],) = extra
+        base["team"], base["wet_expected_score"] = extra
     else:
         start, base["opponent"], base["home"], *played = extra
         if played:                                   # a backtest game: its round and what he scored
@@ -470,7 +508,8 @@ def fantasy_round(season: int, round: int, conn=Depends(get_conn)):
     rows = queries.fantasy_round_estimates(conn, season, round)
     fixtures = [dict(zip(("fixture_id", "start_time", "home", "away", "venue", "home_win_prob", "pred_home_margin",
                           "home_score", "away_score"),
-                         (r[0], r[1].astimezone(timezone.utc), *r[2:])))
+                         (r[0], r[1].astimezone(timezone.utc), *r[2:9])),
+                     weather=dict(kind=r[9], rain_mm=r[10], wind_kmh=r[11]) if r[9] else None)
                 for r in queries.fantasy_round_fixtures(conn, season, round)]
     return {"season": season, "round": round, "fixtures": fixtures,
             "games": [_estimate(r, with_player=True) for r in rows]}

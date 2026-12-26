@@ -34,6 +34,18 @@ export type Game = {
   lineup_source: "sheet" | "expected" | "none" | null;
   lineup_notes: LineupNote[];
   result: Result | null;
+  market: MarketTip | null; // the betting market's tip (display only); null when it has none for the game
+  weather: FixtureWeather | null; // rain and wind at the ground on the day (the wet tag); null for a roof or no data
+};
+
+/** The betting market's tip: Squiggle's "Punters", a consensus of bookmakers' head-to-head odds. */
+export type MarketTip = {
+  tip: string; // AFL Tables name
+  home_win_prob: number;
+  pred_home_margin: number | null;
+  tip_correct: boolean | null; // null until played (a draw counts as correct)
+  margin_error: number | null;
+  bits: number | null;
 };
 
 export type LineupNote = { team: string; player: string; change: "out" | "left" | "back" | "new" | "out_since" | "in"; elo: number | null; since?: string | null };
@@ -51,7 +63,8 @@ export type Metrics = {
 export type Accuracy = Metrics & {
   season: number;
   source: Source;
-  rounds: (Metrics & { round_number: number; round_name: string })[];
+  rounds: (Metrics & { round_number: number; round_name: string; market: Metrics | null })[];
+  market: Metrics | null; // the market's record on the same scored games (those it tipped); null if none
 };
 
 export type SeasonInfo = { season: number; sources: Source[] };
@@ -81,6 +94,7 @@ export type LadderTeam = {
   rating: number | null; // Elo (lib/ratings.ts shows it as points vs average); null if not rated this season
   projection: LadderProjection | null;
   finished: number | null; // final place, once the season is over (replays of past seasons)
+  rank_change: number | null; // places moved since the previous round (+ up); null until two rounds are played
 };
 
 export type Ladder = {
@@ -326,6 +340,10 @@ export type FantasyEstimate = {
   p90: number;
   stats: Record<string, number>; // expected counts: kicks, handballs, marks, tackles, frees_for, ...
   team: string | null;
+  // This round: the expected score adjusted for 5mm+ of rain at the ground (null or absent: none)
+  wet_expected_score?: number | null;
+  // Client only (lib/weather.ts applyWet): the estimate as the model gave it, before the wet adjustment
+  unadjusted?: FantasyEstimate;
   start_time: string | null; // ISO 8601, UTC
   opponent: string | null;
   home?: boolean | null; // next game: his club at home
@@ -361,7 +379,11 @@ export type FantasyFixture = {
   pred_home_margin: number | null; // the same stored tip's predicted home margin
   home_score: number | null; // once played; null until then
   away_score: number | null;
+  weather: FixtureWeather | null; // rain and wind at the ground on the day; null for a roofed ground or no data
 };
+
+/** Daily weather at a fixture's ground (Open-Meteo): observed once the archive has the day, else the forecast. */
+export type FixtureWeather = { kind: "observed" | "forecast"; rain_mm: number | null; wind_kmh: number | null };
 
 export type FantasyRound = { season: number; round: number; fixtures: FantasyFixture[]; games: FantasyEstimate[] };
 

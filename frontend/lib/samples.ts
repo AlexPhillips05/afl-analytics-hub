@@ -22,6 +22,8 @@ export const UPCOMING: Game = {
   lineup_source: null,
   lineup_notes: [],
   result: null,
+  market: null,
+  weather: null,
 };
 
 /** An upcoming game with a lineup adjustment (illustrative: Collingwood without its best player). */
@@ -61,6 +63,8 @@ export const PROVISIONAL: Game = {
   lineup_source: null,
   lineup_notes: [],
   result: null,
+  market: null,
+  weather: null,
 };
 
 /** 2026 Grand Final (backtest): tipped Brisbane 56%, Brisbane won by 7. */
@@ -84,6 +88,8 @@ export const CORRECT: Game = {
   lineup_source: null,
   lineup_notes: [],
   result: { home_score: 89, away_score: 96, home_margin: -7, tip_correct: true, margin_error: 1.62, bits: 0.1658 },
+  market: null,
+  weather: null,
 };
 
 /** 2026 preliminary final (backtest): tipped Sydney 69%, Fremantle won by 12. */
@@ -107,6 +113,8 @@ export const WRONG: Game = {
   lineup_source: null,
   lineup_notes: [],
   result: { home_score: 71, away_score: 83, home_margin: -12, tip_correct: false, margin_error: 29.15, bits: -0.6999 },
+  market: null,
+  weather: null,
 };
 
 /** 2026 Round 23 (backtest): Western Bulldogs 82 drew Carlton 82. */
@@ -130,6 +138,8 @@ export const DRAW: Game = {
   lineup_source: null,
   lineup_notes: [],
   result: { home_score: 82, away_score: 82, home_margin: 0, tip_correct: true, margin_error: 5.61, bits: -0.0082 },
+  market: null,
+  weather: null,
 };
 
 /** 2026 backtest season totals (GET /api/accuracy?source=backtest&season=2026), rounds omitted. */
@@ -142,4 +152,5 @@ export const BACKTEST_2026: Accuracy = {
   bits_per_game: 0.2164,
   mae: 25.82,
   rounds: [],
+  market: null,
 };
