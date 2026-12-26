@@ -75,9 +75,9 @@ test("the bookmakers' record is hidden until its button is pressed, then sits be
 
   expect(screen.getAllByRole("button", { name: /Bookmakers/ }).map((b) => b.getAttribute("aria-expanded")))
     .toEqual(["true", "true"]);                                   // both placements follow one choice
-  for (const figure of screen.getAllByText("162/218")) expect(figure.closest("[aria-hidden='true']")).toBeNull();
-  // The figures mount a frame after the press (then fade and grow in).
+  // The figures mount a frame after the press (then fade and grow in): wait for them before checking them.
   await screen.findAllByText("162/218");
+  for (const figure of screen.getAllByText("162/218")) expect(figure.closest("[aria-hidden='true']")).toBeNull();
   const group = screen.getAllByRole("group", { name: "Bookmakers" })[0];
   expect(group).toHaveTextContent("162/218");
   expect(group).toHaveTextContent("74.3%");    // 162 / 218
