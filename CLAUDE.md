@@ -772,8 +772,9 @@ server runbook: `deploy/README.md`.
   (`afl_analytics_live`, loopback only), `api` (needs `X-API-Key` except `/health`; no key set = check off, but
   compose refuses an empty key), `caddy` (HTTPS for `api.behindtheposts.au`, Let's Encrypt), `migrate` (profile
   `tools`). Secrets only in `/srv/behindtheposts/deploy/.env`; models in `/srv/behindtheposts/models`
-  (`./prod.sh upload-models`). AWS account: Free plan until upgraded (upgrade to Paid before the credits or 183 days
-  run out, or AWS closes the account)
+  (`./prod.sh upload-models`). AWS account: Paid plan (upgraded 2026-12-26; US$120 credits to 2027-12-26), monthly spend
+  limit US$50 (at the limit AWS **pauses the whole project**, site included: raise it before it's ever close; only
+  the "stop new resource launches" cost control is on, since "pause idle" would catch this mostly idle server)
 - **Live vs local:** the PC's `data_pipeline/.env` points at local `afl_analytics` only; the live connection string is
   never stored on the PC. Reach live only with `./prod.sh run <cmd>` / `upload-models` / `refresh-local` (drops and
   replaces the LOCAL database with a copy of live) / `psql` (read-only); each asks you to type `live`, opens an SSH
@@ -782,9 +783,10 @@ server runbook: `deploy/README.md`.
   `prod.env` (gitignored) holds `PROD_SSH=deploy@3.105.63.128`. The SSH key has a passphrase: `eval "$(ssh-agent -s)"
   && ssh-add` once per terminal. `PROD_DRY_RUN=1` prints the commands
 - **Pipeline (stage 1):** run the update scripts from the PC against live: `./prod.sh run ./update_round.sh` etc.
-  (tested 2026-12-26 with `load_weather.py` only; the first full `update_round.sh` over the tunnel is still to come).
+  (first full run 2026-12-26: all 27 steps in 18 min 50 s; ~10 min is the AFL API player stats and coaches votes
+  re-fetching every season since 2012, ~6 min is small loads paying a Perth-Sydney round trip per query).
   `update_round.sh` empties and rebuilds tables (`load_matches.py` cascades away player_matches, team stats and Elo
-  ratings, and unlinks fixtures), so the live site shows partial data during a run (~15+ minutes over the tunnel):
+  ratings, and unlinks fixtures), so the live site shows partial data during a run (player_matches was empty ~12 min):
   run it at quiet times. The tunnel has keepalives; if a run fails midway, re-run it. Stage 2 moves the pipeline onto
   the server
 - **Backups:** nightly 03:00 AWST to `s3://btp-backups-xzrymn` (`deploy/backup.sh`, `btp-backup.timer`; `daily/` 15
