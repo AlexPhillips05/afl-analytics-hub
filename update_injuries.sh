@@ -10,13 +10,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
-if ! pg_isready -q; then
-  echo "Starting PostgreSQL (may ask for your sudo password)..."
-  sudo service postgresql start
-fi
-
-# shellcheck disable=SC1091
-source data_pipeline/venv/bin/activate
+# shellcheck source=data_pipeline/pipeline_env.sh
+source data_pipeline/pipeline_env.sh
 
 echo "== 1/7 Fetch the injury list (AFL.com.au)"
 Rscript data_pipeline/fetch_injury_list.R

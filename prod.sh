@@ -43,7 +43,44 @@ open_tunnel() {
     -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
     -L "127.0.0.1:${PROD_LOCAL_PORT}:127.0.0.1:5432" "$PROD_SSH"
 }
-close_tunnel() { do_ ssh -S "$SOCKET" -O exit "$PROD_SSH" 2>/dev/null || true; }
+close_tunnel() {
+  # release the server lock first (ending the held ssh command), then close the master
+  kill "${LOCK_PID:-}" 2> /dev/null || true
+  do_ ssh -S "$SOCKET" -O exit "$PROD_SSH" 2>/dev/null || true
+}
+
+hold_server_lock() {   # refuse if a server pipeline job runs; else hold its lock until this script exits
+  [[ -n "$DRY" ]] && { echo "+ (hold $PROD_DIR/pipeline.lock on the server)"; return 0; }
+  # The remote side takes the lock (flock exits 75 if it is held), prints "held", then waits on cat: the lock is
+  # released when the connection closes (close_tunnel kills this ssh). Its stdin is a fifo this script holds open
+  # read-write (so cat never sees end-of-file); its stdout is a second fifo we read "held" from. Both live in a
+  # private directory, unlinked as soon as they are open.
+  local tmp in_fifo out_fifo line="" rc=0 i
+  tmp="$(mktemp -d /tmp/btp-lock.XXXXXX)"
+  in_fifo="$tmp/in"; out_fifo="$tmp/out"
+  mkfifo "$in_fifo" "$out_fifo"
+  exec {LOCK_FD}<> "$in_fifo" {OUT_FD}<> "$out_fifo"
+  rm -rf "$tmp"
+  ssh -S "$SOCKET" "$PROD_SSH" "flock -n -E 75 '$PROD_DIR/pipeline.lock' sh -c 'echo held; exec cat > /dev/null'" \
+    <&"$LOCK_FD" >&"$OUT_FD" &
+  LOCK_PID=$!
+  rc=1
+  for ((i = 0; i < 30; i++)); do   # up to ~30 s for the remote side to confirm
+    if read -r -t 1 -u "$OUT_FD" line && [[ "$line" == held ]]; then rc=0; break; fi
+    if ! kill -0 "$LOCK_PID" 2> /dev/null; then
+      wait "$LOCK_PID" || rc=$?   # ssh ended without confirming: its exit status says why
+      [[ $rc -ne 0 ]] || rc=1
+      break
+    fi
+  done
+  if [[ $rc -eq 0 ]]; then return 0; fi
+  if [[ $rc -eq 75 ]]; then
+    echo "A pipeline job is running on the server (it holds $PROD_DIR/pipeline.lock): try again when it finishes." >&2
+  else
+    echo "Could not take the server's pipeline lock (ssh/flock failed): not running." >&2
+  fi
+  exit 1
+}
 
 live_url() {
   local password
@@ -74,6 +111,7 @@ case "$cmd" in
     confirm live "run '$*' against the LIVE database"
     trap close_tunnel EXIT
     open_tunnel
+    hold_server_lock
     url="$(live_url)"
     # shellcheck disable=SC1091
     [[ -f data_pipeline/venv/bin/activate ]] && source data_pipeline/venv/bin/activate

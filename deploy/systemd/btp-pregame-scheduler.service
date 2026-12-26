@@ -1,0 +1,9 @@
+[Unit]
+Description=Behind the Posts: schedule today's pre-game runs
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/behindtheposts/deploy/pregame_scheduler.sh
+TimeoutStartSec=3h

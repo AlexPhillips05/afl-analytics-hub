@@ -1,6 +1,7 @@
 # Behind the Posts server stack (docs/superpowers/specs/2026-12-26-hosting-design.md). Run from deploy/:
 #   docker compose up -d                       # postgres, api, caddy
 #   ./backup.sh --pre-migrate && docker compose --profile tools run --rm migrate   # back up, then apply Prisma migrations
+#   sudo ./run_job.sh <job>                    # a pipeline job (update-round, update-injuries, update-lineups, pregame)
 name: btp
 services:
   postgres:
@@ -54,6 +55,22 @@ services:
       - ../database:/database
       - migrate_node_modules:/database/node_modules   # keeps npm ci's files (root-owned) out of the host's database/node_modules
     command: ["sh", "-c", "npm ci --no-audit --no-fund && npx prisma migrate deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  pipeline:
+    build:
+      context: ..
+      dockerfile: data_pipeline/Dockerfile
+    image: btp-pipeline
+    profiles: ["tools"]                # run by deploy/run_job.sh, never by `up`
+    environment:
+      DATABASE_URL: postgresql://afl_user:${POSTGRES_PASSWORD}@postgres:5432/afl_analytics_live
+      EXPECTED_DATABASE: afl_analytics_live
+      TZ: Australia/Perth
+    volumes:
+      - ../models:/app/data_pipeline/data:ro   # model files, uploaded from the PC with ./prod.sh upload-models
     depends_on:
       postgres:
         condition: service_healthy

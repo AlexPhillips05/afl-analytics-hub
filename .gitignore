@@ -70,3 +70,6 @@ docs/superpowers/*
 deploy/.env
 prod.env
 /models/
+
+# Server-wide pipeline lock (deploy/job_lib.sh)
+/pipeline.lock

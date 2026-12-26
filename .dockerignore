@@ -1,0 +1,15 @@
+# Build context for the pipeline image (data_pipeline/Dockerfile; the only build that uses the repo root as its
+# context): ignore everything, then let the image's files back in. A root .dockerignore is read by both Docker's
+# legacy builder and BuildKit. Secrets (.env), the venv, model files and tests never enter the context.
+*
+!update_round.sh
+!update_lineups.sh
+!update_injuries.sh
+!data_pipeline
+data_pipeline/venv
+data_pipeline/data
+data_pipeline/tests
+data_pipeline/.env
+data_pipeline/**/__pycache__
+data_pipeline/.pytest_cache
+data_pipeline/*.csv

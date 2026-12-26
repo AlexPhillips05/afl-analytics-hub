@@ -1,0 +1,10 @@
+[Unit]
+Description=Behind the Posts: team sheets (Thursday and Friday 5pm AWST)
+
+[Timer]
+OnCalendar=Thu,Fri *-*-* 17:00:00 Australia/Perth
+Persistent=true
+Unit=btp-job@update-lineups.service
+
+[Install]
+WantedBy=timers.target

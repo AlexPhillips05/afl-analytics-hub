@@ -1,0 +1,9 @@
+[Unit]
+Description=Behind the Posts pipeline job: %i
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/behindtheposts/deploy/run_job.sh %i
+TimeoutStartSec=4h
