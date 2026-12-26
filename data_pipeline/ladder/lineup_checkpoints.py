@@ -5,9 +5,9 @@ live ladder's last run before a round has the team sheets). Every later game, in
 earlier round, uses an expected lineup from each player's chance of playing. Expected sides fill their team's
 baseline size and are centred on each round's league mean, as live (lineups/live.py). Sheet sides are not centred.
 
-Known leak (found after the 2026-12-23 run): "next round" is every game with the first remaining game's round number,
-so a game of that round played weeks later (2025 Opening Round: Gold Coast v Essendon in August) gets its actual side.
-It touched 4 of 2,052 sheet sides. Before any re-run, limit the sheet to next-round games within ~6 days of cp.games[0].
+"Next round" = games with the first remaining game's round number dated within SHEET_WINDOW_DAYS of it. (The
+2026-12-23 sigma refit counted every game of that round, so a game postponed weeks later, 2025 Opening Round Gold Coast
+v Essendon in August, got its actual side: 4 of 2,052 sheet sides. Fixed 2026-12-25.)
 """
 import dataclasses
 from collections import Counter
@@ -23,6 +23,18 @@ from lineups.model import LineupSettings
 from lineups.strength import LINEUP_SIZE, expected_strength, match_strengths, sheet_strength
 from lineups.values import value_track
 from predictions.build import apply_lineup
+
+
+SHEET_WINDOW_DAYS = 6   # a round's games fall within a week; a later one was postponed and its sheet wasn't known
+
+
+def next_round_ids(cp: Checkpoint) -> set[str]:
+    """Match ids of the next round's games whose team sheets the checkpoint can use (see the module note)."""
+    if not cp.games:
+        return set()
+    first = cp.games[0]
+    return {g.match_id for g in cp.games
+            if g.round_number == first.round_number and (g.date - first.date).days <= SHEET_WINDOW_DAYS}
 
 
 @dataclass(frozen=True)
@@ -55,9 +67,9 @@ def club_chances(rows: pd.DataFrame, remaining_games: dict[str, int]) -> dict[st
     return out
 
 
-def _side(game, team: str, next_round: int, inputs: LineupInputs) -> tuple[float | None, str, str]:
+def _side(game, team: str, next_ids: set[str], inputs: LineupInputs) -> tuple[float | None, str, str]:
     """(adjustment or None, source for centring, count key)."""
-    if game.round_number == next_round:
+    if game.match_id in next_ids:
         players = inputs.sheets.get(game.match_id, {}).get(team)
         if not players:
             return None, NONE, "none_no_sheet"
@@ -80,11 +92,11 @@ def checkpoint_adjustments(cp: Checkpoint, inputs: LineupInputs):
     counts: Counter = Counter()
     if not cp.games:
         return [], counts
-    next_round = cp.games[0].round_number
+    next_ids = next_round_ids(cp)
     sides, rounds = {}, {}
     for i, g in enumerate(cp.games):
-        home, hsrc, hkey = _side(g, g.home_team, next_round, inputs)
-        away, asrc, akey = _side(g, g.away_team, next_round, inputs)
+        home, hsrc, hkey = _side(g, g.home_team, next_ids, inputs)
+        away, asrc, akey = _side(g, g.away_team, next_ids, inputs)
         counts[hkey] += 1
         counts[akey] += 1
         sides[str(i)] = (home, away, hsrc, asrc)
@@ -127,8 +139,7 @@ def asof_inputs(games: pd.DataFrame, cp: Checkpoint, settings: LineupSettings, r
         values, baselines, sizes = {}, {}, {}
     sheets: dict[str, dict[str, list[tuple[str, str | None]]]] = {}
     if cp.games:
-        next_ids = {g.match_id for g in cp.games if g.round_number == cp.games[0].round_number}
-        played = games[games["match_id"].isin(next_ids)]
+        played = games[games["match_id"].isin(next_round_ids(cp))]
         for (mid, team), group in played.groupby(["match_id", "team"], sort=False):
             sheets.setdefault(mid, {})[team] = list(zip(group["player_id"], group["position"]))
     return LineupInputs(values=values, replacement=replacement, baselines=baselines, sizes=sizes, beta=beta,

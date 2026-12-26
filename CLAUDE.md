@@ -70,8 +70,8 @@ This file provides full project context for Claude Code. Read this before making
     re-run (ladder look 3), use the sheet only for next-round games within about 6 days of the round's first game
 - Ladder sorting and replays (`model-tweaks`; specs/plans 2026-12-23): Part A: every ladder heading sorts (`sort`/`dir` in the URL; default
   pre-season `projpts`, else ladder order; projected columns Proj Pts · Proj % · Proj W after Pts and %). Part B: `ladder_projections` keyed by `after_round` (−1 pre-season, 0 Opening Round, 1–24) and `source`;
-  `seed_ladder_backtest.py` writes 2022–2026 backtest rows (2,196 rows; Stage A Elo frozen per round, Stage A margin line, no lineups, 10,000 runs,
-  fixed seed; not a holdout look); live rounds are kept from 2027 (a live run replaces only its round). `/api/ladder?round=`, `/api/ladder/rounds`;
+  `seed_ladder_backtest.py` writes 2022–2026 backtest rows (2,196 rows; Stage A Elo frozen per round, Stage A margin line, 10,000 runs,
+  fixed seed; not a holdout look; lineups since 2026-12-25, below); live rounds are kept from 2027 (a live run replaces only its round). `/api/ladder?round=`, `/api/ladder/rounds`;
   the page has an "After round" select at every width (a complete season ends with "Round 24 (final ladder)", from `final_round` in `/api/ladder`), a Finished column (actual final place) and a "Reconstructed" line on backtest rounds; a replay's Rating is each club's rating as at that round; sigma refit with lineups done 2026-12-23: kept 110 (see Projected ladder, Lineup refit)
 - Frontend polish (`frontend-polish`): fluoro warmed to #edff33 (the limit before it clashes with Richmond, Delta E
   30.4); dark mode is a charcoal ground (#1d1d1a) under the same #141414 band as light mode; fluoro blocks and the seam
@@ -385,6 +385,52 @@ This file provides full project context for Claude Code. Read this before making
   - Run order: `update_round.sh` tips right after `load_player_matches.py` (needs `player_matches`); `predict_round.py` skips lineups
     (plain Elo, `lineup_source` null, no `+lineup` in `model_version`, warning on stderr) if `player_matches` is empty or older than
     the latest match, or if computing them fails. A side with no adjustment has source none; a game is labelled by its adjusted sides
+- Cleanup tweaks (`cleanup`, 2026-12-25):
+  - Wet weather (This round): `fetch_weather.R` (Open-Meteo, free non-commercial API, User-Agent with
+    contact@behindtheposts.au; daily rain + max wind per open-air ground: observed archive for every game day since 2012,
+    backfilled once (~2,440 days, pauses for the per-minute limit), forecasts for grounds with a fixture in the next 15
+    days; Docklands has a roof: skipped; ground coordinates live in the R script) -> `raw_venue_weather` ->
+    `load_weather.py` (`weather/link.py`: observed once the archive has the day, else forecast) -> `fixture_weather`.
+    `fit_fantasy_wet.py` (`weather/wet.py`): per-stat multipliers by band (wet 5-15mm, very wet 15mm+ on the day) =
+    game totals over their season's average game, fitted 2012-2021 without 2020 (118 wet, 32 very wet games); very wet:
+    marks 0.747, tackles 1.222, goals 0.843, handballs 0.904, kicks 1.046. Check (preset z <= -2, clustered by game) on
+    the 2022-2026 backtest next-game estimates with observed rain: 5,168 wet player-games in 113 games, MAE 16.096 ->
+    15.983 (diff -0.113, SE 0.019, z -6.08), bias -1.56 -> -0.64 -> **ADOPTED** (`data/fantasy_wet.json`, wet look 1).
+    Placebo: dry open-air games with the wet multipliers -0.032 (the backtest runs ~1.3 high everywhere), so about
+    -0.08 is the rain; a level-only shift on wet games gives -0.074 (the stat mix adds the rest). Earlier the same day
+    a scratch analysis had looked at the backtest's wet mark/tackle bias. `adjust_fantasy_weather.py` writes
+    `fantasy_estimates.wet_expected_score` (backtest: observed rain; live: forecast, only until first bounce, so a locked
+    row keeps its value; cleared if not adopted); the model's `expected_score` is untouched. Re-run it after
+    `seed_fantasy_backtest.py` (the re-seed clears the column). `/api/fantasy/round` fixtures gain `weather`, estimates
+    `wet_expected_score` (ordered by the score shown). This round: a "Wet · 12mm forecast" tag (drawn rain cloud, ink ring)
+    on wet games, the cloud beside the opponent in Players, a one-line key linking to the About section; the tips page
+    shows the cloud alone beside the venue (`/api/tips` games gain `weather`); the wet-adjusted score and range are shown (the
+    model's in the tooltip; the player panel keeps the model's working). `/about/fantasy#wet-weather` (the page's last section). Tipping: no
+    weather (the 2022-2026 backtest showed no tip/bits effect and at most 0.06 MAE from shrinking wet margins)
+  - Ladder replays with lineups: `seed_ladder_backtest.py` shifts each checkpoint's remaining games by the lineups expected
+    then (the refit's `lineup_checkpoint`: next round = the sides that played, later games = the fantasy replay's chances,
+    centred per round, lineup `holdout_beta` 5.626), as the live ladder's tips are; `--no-lineups` gives the plain replay.
+    Needs player_matches, the fantasy backtest season rows and `lineup_model.joblib`. Sides: 2,048 sheet, 24,494 expected,
+    none without. The refit's leak is fixed (`ladder/lineup_checkpoints.py` `next_round_ids`: sheets only for next-round
+    games within `SHEET_WINDOW_DAYS` 6 of the round's first remaining game). Against the plain replay: finals chances move
+    2.2 pp on average (pre-season 4.7, max 18.9), expected points 0.9. Calibration evidence is unchanged from ladder look 2
+    (lineups +0.0021 log loss vs none, z +0.49: no measurable gain); the point is that replays now match the live ladder.
+    The page's line: "Reconstructed: past projections use ratings frozen at each round, with the team selections expected
+    at the time."
+  - Ladder movement: `/api/ladder` teams carry `rank_change` (places moved since the previous round, + up: the ladder as
+    shown vs the same ladder without the latest round's results; null pre-season and until two rounds have results; replays
+    compare with the round before). The ladder shows "▲2" / "▼1" beside the rank (`--up` / `--down` arrow, ink count)
+  - Bookmakers' record (display only; odds stay out of the model): `fetch_market_tips.R` (Squiggle API source 5 "Punters",
+    a consensus of bookmakers' head-to-head odds; User-Agent "Behind the Posts - contact@behindtheposts.au"; default the
+    seasons that can still change, `--all` from 2022; a season is replaced only when Squiggle returns tips) ->
+    `raw_squiggle_tips` -> `load_market_tips.py` (`market/`: Squiggle names, linked to fixtures by season, club pair either way
+    round and nearest local date within 3 days) -> `market_tips`. Both run in `update_round.sh` after the fixture load.
+    `/api/tips` games gain `market` (tip, chance, margin, outcome); `/api/accuracy` and its rounds gain `market` (the market's
+    metrics on the same scored games it tipped). The record bar's Bookmakers group is hidden until its button is pressed (remembered per browser, localStorage `btp-record-bookmakers`; developer's call 2026-12-26; from 1024px How we measure over the button sit in the bar's last column so a collapsed bar is one line; bits per game is dropped at 640-767 and 1024-1439px (the `wide` breakpoint, 1440px, in globals.css) to make room; opening animates, 300ms); a game where the market tips the
+    other club gets a "Bookmakers: GEE 54%" line under its tip; Working shows the market's tip for every game. Our scoring
+    of the market matches Squiggle's own exactly. 2022–2026: market 754/1,073 (70.3%), bits 210.6, vs ours 760 (70.8%),
+    201.0; it tips the other club on 89 games (8.3%). Squiggle and OddsPortal/OddsHistory/Betfair/AusSportsBetting were
+    compared (2026-12-25): only Squiggle is free, has history and allows reuse on a public site
 - Attack/defence ratings (`model-tweaks`, experiment, 2026-12-23; spec `docs/superpowers/specs/2026-12-23-offdef-ratings-design.md`,
   plan `docs/superpowers/plans/2026-12-23-offdef-ratings.md`): per-team attack and defence ratings in points (`offdef/`:
   expected score = league average + attack − opponent's defence ± home points; updated from scoring shots + score, variant B
@@ -471,6 +517,12 @@ afl-analytics-hub/
 │   ├── run_elo_history.py      # Runs EloEngine over all results, prints sanity-check report
 │   ├── tune_elo.py             # Two-stage constant tuning (Stage A holdout gate, Stage B refit)
 │   ├── fetch_lineups.R         # R: next round's team sheets (AFL API) -> raw_afl_lineups (fully replaced)
+│   ├── fetch_market_tips.R     # R: bookmakers' tips (Squiggle "Punters") -> raw_squiggle_tips (display only)
+│   ├── fetch_weather.R         # R: Open-Meteo daily rain/wind per open-air ground -> raw_venue_weather
+│   ├── load_weather.py         # raw_venue_weather -> fixture_weather
+│   ├── fit_fantasy_wet.py      # wet multipliers (2012-2021) + backtest check -> data/fantasy_wet.json (adopted)
+│   ├── adjust_fantasy_weather.py # fantasy_estimates.wet_expected_score
+│   ├── load_market_tips.py     # raw_squiggle_tips -> market_tips, linked to fixtures
 │   ├── train_elo_lineup.py     # Phase 2 lineup-aware Elo (shared β): CV + holdout -> data/elo_lineup_model.joblib, elo_lineup_report.json (not adopted)
 │   ├── train_offdef.py         # Attack/defence ratings blended with Elo + lineups: CV + holdout (only if CV passes) + refit -> data/offdef_model.joblib, offdef_report.json (not adopted)
 │   ├── train_lineup.py         # Lineup model: grid CV + single holdout + refit -> data/lineup_model.joblib, lineup_report.json
@@ -533,6 +585,8 @@ afl-analytics-hub/
 │   │                           # calibration.py (SETTINGS), debias.py, replay.py, run.py
 │   ├── lineups/                # lineup-aware tipping (pure except run.py, which reads the database): values, strength (sub weight), baseline, model (beta, folds, artifact), elo_link.py + elo_model.py (phase 2, not adopted),
 │   │                           # live (sheet/expected sides, centring), notes, run (live adjustments)
+│   ├── weather/                # pure: link.py (fixture weather), wet.py (bands, multipliers, adjusted score, clustered check)
+│   ├── market/                 # bookmakers' tips (pure): names.py (Squiggle -> AFL Tables), link.py (to fixtures)
 │   ├── offdef/                 # attack/defence ratings (pure, not adopted): config, engine, tuning, blend (shifted_prob), artifact
 │   ├── predictions/            # prediction rows from Elo + margin model (build.py); rating_scale.py (points per Elo)
 │   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), runner (run.py),
@@ -671,8 +725,14 @@ python data_pipeline/replay_fantasy_season.py  # by hand: 2022–2026 season rep
 python data_pipeline/replay_fantasy_season.py --final # by hand: only each replay season's after-final-round rows (seconds)
 Rscript data_pipeline/fetch_injury_list.R      # AFL.com.au injury list -> raw_afl_injury_list (--backfill 2020: Wayback, ~3.5 h)
 python data_pipeline/load_injury_list.py       # injury list snapshots -> injury_reports (seconds)
+Rscript data_pipeline/fetch_market_tips.R      # bookmakers' tips (Squiggle "Punters") -> raw_squiggle_tips (--all: 2022 on; seconds)
+python data_pipeline/load_market_tips.py       # raw_squiggle_tips -> market_tips, linked to fixtures (display only)
+Rscript data_pipeline/fetch_weather.R          # Open-Meteo daily rain/wind per open-air ground -> raw_venue_weather (first run backfills 2012 on, ~10 min)
+python data_pipeline/load_weather.py           # raw_venue_weather -> fixture_weather (observed, else forecast)
+python data_pipeline/fit_fantasy_wet.py        # by hand: wet multipliers (2012-2021) + check on the 2022-2026 backtest -> data/fantasy_wet.json (wet look 1 done)
+python data_pipeline/adjust_fantasy_weather.py # wet-adjusted next-game scores (backtest + live still to start); run by update_round/lineups/injuries
 python data_pipeline/project_ladder.py         # optional: ladder only (predict_round.py already runs it)
-python data_pipeline/seed_ladder_backtest.py  # by hand: 2022-2026 ladder replays (backtest rows; re-run after load_matches.py)
+python data_pipeline/seed_ladder_backtest.py  # by hand: 2022-2026 ladder replays with lineups (backtest rows; re-run after load_matches.py; --no-lineups: plain Elo; ~30 s)
 python data_pipeline/calibrate_ladder.py       # optional: re-fit the ladder's strength spread (several minutes)
 python data_pipeline/calibrate_ladder_lineups.py # by hand: ladder sigma refit with lineups (2022-2026, ~2 min; look 2 done, a re-run is look 3)
 python data_pipeline/tune_elo.py               # optional: re-run tuning (~1 min)
@@ -722,7 +782,7 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `player_matches` | `load_player_matches.py` | One row per player per played match (2012+) with coaches and Brownlow votes, and role stats (CBAs, kick-ins and `kick_ins_play_on` 2021+, `ruck_contests` 2012+); rebuilt each load; cascades from `matches` |
 | `brownlow_projections` | `project_brownlow.py`, `replay_brownlow.py` | One row per season x round x source x player (contenders with p_win > 0 plus the top 30): votes so far, expected total, 10th/90th pct, p_win (null if ineligible), p_top3; live re-run replaces that round only, replay replaces all backtest rows |
 | `raw_afl_lineups` | `fetch_lineups.R` | Next round's team sheets (AFL API); fully replaced each fetch; no FKs |
-| `fantasy_estimates` | `project_fantasy.py`, `seed_fantasy_backtest.py` | One per player per fixture per source (`live` / `backtest`); live rows rewritten until first bounce, then locked; keyed by fixture |
+| `fantasy_estimates` | `project_fantasy.py`, `seed_fantasy_backtest.py`, `adjust_fantasy_weather.py` | One per player per fixture per source (`live` / `backtest`); live rows rewritten until first bounce, then locked; keyed by fixture; `wet_expected_score` = the wet-adjusted expected score (5mm+ rain; null otherwise) |
 | `raw_afl_squads` | `fetch_squads.R` | AFL API club lists per season; the latest season replaced each run (`--all`: 2012 on); no FKs |
 | `raw_afl_fantasy_players` | `fetch_fantasy_players.R` | The AFL Fantasy player file (positions, status, projection); fully replaced each fetch; no FKs |
 | `club_lists` | `load_fantasy_lists.py` | Who is on each club's list each season (2012–2027); replaced per season |
@@ -734,6 +794,10 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `fantasy_season_projections` | `project_fantasy_season.py`, `replay_fantasy_season.py` | Per player per after-round (−1 = pre-season) x source: expected season average and total, 10–90% ranges, games, chance of playing; home-and-away games only |
 | `fantasy_round_projections` | `project_fantasy_season.py` | Live per-round projections for the rest of the season (replaced each run); a bye has no fixture |
 | `brownlow_estimates` | `estimate_brownlow.py`, `seed_brownlow_backtest.py` | One per player per home-and-away game per source (`live` / `backtest`): p3/p2/p1, expected votes; keyed by fixture (not match) so rebuilding matches keeps locked live rows; a live row is written once and never changed |
+| `raw_squiggle_tips` | `fetch_market_tips.R` | Squiggle API tips from source 5 "Punters" (bookmakers' consensus), as returned; a season's rows replaced when fetched; no FKs |
+| `market_tips` | `load_market_tips.py` | One per fixture per source (`punters`): the market's home win chance and margin; rebuilt from the raw rows each load; display only |
+| `raw_venue_weather` | `fetch_weather.R` | Daily rain (mm) and max wind (km/h) per open-air ground (AFL Tables name) per local date, `kind` observed (archive) / forecast; a ground's forecast rows replaced per fetch, observed upserted; no FKs |
+| `fixture_weather` | `load_weather.py` | One per fixture at an open-air ground with weather: observed once the archive has the day, else the forecast; rebuilt each load |
 | `fantasy_adp` | (none yet: empty) | ADP per player per platform (`afl` / `keeper`) per `as_of`; the latest `as_of` per platform is served as `adp` on `/api/fantasy/players` |
 | `player_trends` | `project_trends.py`, `seed_trends_backtest.py` | Per season x after-round (−1 = pre-season) x window (`window_games`) x source (`live` / `backtest`) x listed player: games, season/recent fantasy points, every measure's season and recent values (`measures` jsonb), `unusual` (largest standardised gap, signed; in the impact's direction when the model is used), `drivers` (jsonb), `impact` (lasting impact; filled in-season, null pre-season), `prior_games` (last-season games in the baseline), `last_round`, `games_missed`; the "model agrees" cue is computed in `frontend/lib/trends.ts` (`agrees`), not stored; live re-run replaces that round only |
 
@@ -747,7 +811,8 @@ R and Python never create or alter tables. R must never use `dbWriteTable(overwr
 |---|---|---|---|
 | fitzRoy (R package) | `library(fitzRoy)` | Historical match results, player stats, fixtures, ladder | Primary extraction tool (see the coaches-votes note below) |
 | Fryzigg API | via fitzRoy `fetch_player_stats_fryzigg()` | Rich historical player stats (81 columns) | Does NOT update in-season — training data only |
-| Squiggle API | via fitzRoy `fetch_squiggle_data()` in R or direct HTTP | Fixtures, live scores, ladder, tips, standings | Free, well-documented, reliable. Exploration paused for now; fitzRoy/AFL API are the primary sources |
+| Open-Meteo | direct HTTP (`fetch_weather.R`, httr2): archive + forecast APIs by ground coordinates | Daily rain and wind at each open-air ground (wet tags, wet-adjusted fantasy scores) | Free for non-commercial use, no key; a per-minute limit weighted by the data asked for (the backfill pauses between grounds) |
+| Squiggle API | direct HTTP (`fetch_market_tips.R`, httr2) | The bookmakers' tips ("Punters", source 5) shown beside ours | Free; commercial use allowed. Rules: a User-Agent with a contact (contact@behindtheposts.au), cache, no polling. Fixtures, scores and ladder still come from fitzRoy/AFL API |
 | AFL official API | `aflapi.afl.com.au/afl/v2/` | Fixtures, results, ladder | Undocumented, can break without notice, could be used for live data? |
 | AFL Fantasy player file | `fantasy.afl.com.au/data/afl/players.json` (via `fetch_fantasy_players.R`) | Fantasy positions, status, AFL Fantasy's own projection | Public, undocumented. **Treated as dead** (not updated at all in 2026; no known replacement): don't plan on it for positions, injuries or benchmarks |
 | FootyWire | Previously via fitzRoy | Player stats | **BLOCKED** — FootyWire now blocks automated scraping via ModSecurity/Cloudflare. Do not attempt. |
@@ -813,7 +878,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── fantasy-improvements-2           ✅ merged (spec 5 ramp-up; development adjustment not adopted; last-season column; player trends)
 ├── model-tweaks                     ✅ merged (Squiggle comparison; mid-season K, margin shrink and attack/defence ratings tried, none adopted)
 ├── fantasy-pre-draft-list           ✅ merged (pre-draft list, ADP table, My list in draft mode)
-├── fantasy-role-data                ← CURRENT (/fantasy/data: fantasy points, CBAs, kick-ins, ruck contests; two new player_matches columns)
+├── fantasy-role-data                ✅ merged (/fantasy/data: fantasy points, CBAs, kick-ins, ruck contests; two new player_matches columns)
+├── cleanup                          ← CURRENT (ladder movement markers; bookmakers' record; ladder replays with lineups; wet weather on This round)
 └── ...
 ```
 
@@ -1034,9 +1100,9 @@ For an honest Layer 2 holdout, build features with the Stage A Elo settings (`TU
 since `TUNED_CONFIG` itself was refitted on 2022–2026.
 
 ### Exclusions (deliberate)
-- **No bookmaker odds** — model independence
+- **No bookmaker odds as inputs** — model independence (the tips page shows the market's tips beside ours for comparison only)
 - **Individual player stats in the tipping model: lineup adjustment only** (decided 2026-12-18, `tips-experimental`; Elo and the margin model stay team-level, the lineup shifts each side's Elo) — team aggregates are otherwise more robust and available earlier
-- **No weather data** — tested by community, noisy with low marginal predictive lift
+- **No weather data in the tipping model** — checked 2026-12-25 on the 2022-2026 backtest: no tip/bits effect, at most 0.06 MAE from shrinking wet margins. Fantasy This round does use it (wet adjustment, adopted)
 
 ### Evaluation Metrics
 - The values are subject to change and are placeholder for now

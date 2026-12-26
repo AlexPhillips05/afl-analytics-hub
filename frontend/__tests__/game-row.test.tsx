@@ -93,3 +93,43 @@ describe("tipColumnWidth", () => {
     expect(tipColumnWidth([WRONG, DRAW])).toBe("8.125rem");
   });
 });
+
+describe("GameRow market flag", () => {
+  test("the market tips the other club: flagged under the tip, before the game", () => {
+    const market = { tip: "Geelong", home_win_prob: 0.45, pred_home_margin: -3, tip_correct: null, margin_error: null, bits: null };
+    render(<GameRow game={{ ...UPCOMING, market }} />);
+
+    expect(screen.getByRole("article")).toHaveTextContent("Bookmakers: GEE 55%");
+  });
+
+  test("the market tips the other club: its outcome once played", () => {
+    const market = { tip: "Fremantle", home_win_prob: 0.48, pred_home_margin: -1, tip_correct: true, margin_error: 11, bits: 0.06 };
+    render(<GameRow game={{ ...WRONG, market }} />);
+
+    const row = screen.getByRole("article");
+    expect(row).toHaveTextContent("Bookmakers: FRE");
+    expect(row).not.toHaveTextContent("FRE 52%");
+    expect(row).toHaveTextContent("Bookmakers' tip correct");
+  });
+
+  test("no flag when the market agrees or has no tip", () => {
+    const market = { tip: "Sydney", home_win_prob: 0.66, pred_home_margin: 12, tip_correct: null, margin_error: null, bits: null };
+    const { unmount } = render(<GameRow game={{ ...UPCOMING, market }} />);
+    expect(screen.getByRole("article")).not.toHaveTextContent("Bookmakers:");
+    unmount();
+    render(<GameRow game={UPCOMING} />);
+    expect(screen.getByRole("article")).not.toHaveTextContent("Bookmakers");
+  });
+});
+
+describe("GameRow wet tag", () => {
+  test("a wet game carries the rain cloud beside its venue (the amount in its title only); a dry one none", () => {
+    const { unmount } = render(<GameRow game={{ ...UPCOMING, weather: { kind: "forecast", rain_mm: 16.2, wind_kmh: 35 } }} />);
+    const mark = screen.getByTitle("Very wet: 16mm of rain forecast at the ground on the day");
+    expect(mark.parentElement).toHaveTextContent(/^SCG/);
+    expect(screen.getByRole("article")).not.toHaveTextContent("Very wet · 16mm");
+    unmount();
+    render(<GameRow game={{ ...UPCOMING, weather: { kind: "forecast", rain_mm: 2, wind_kmh: 10 } }} />);
+    expect(screen.getByRole("article")).not.toHaveTextContent(/wet/i);
+  });
+});

@@ -10,6 +10,8 @@ import { PIN_EDGE } from "@/components/pin-edge";
 import { TopScrollbar } from "@/components/top-scrollbar";
 import type { FantasyRound, InjuryNote, Source } from "@/lib/api";
 import { InjuryKeyItem, InjuryTag } from "@/components/fantasy-injury-tag";
+import { WetKeyItem, WetMark } from "@/components/wet-tag";
+import { applyWet, wetScoreTitle, wetTag } from "@/lib/weather";
 import {
   groupRound, matchesSearch, PHONE_NAME_BUDGET, roundLabel, roundList, roundScale, shortName, type FantasyParams,
 } from "@/lib/fantasy";
@@ -36,7 +38,9 @@ type Props = {
  * club, AFL Fantasy positions, status tag, opponent, expected score and its 10–90% Outcome Range on the round's scale.
  * The position filter and search narrow it; ranks stay overall. The arrow opens his panel under his row.
  */
-export function FantasyRoundList({ data, roundName, params, ...props }: Props) {
+export function FantasyRoundList({ data: raw, roundName, params, ...props }: Props) {
+  // Wet games show the wet-adjusted figures (lib/weather.ts): ranks, order and the shared scale follow them.
+  const data = { ...raw, games: raw.games.map(applyWet) };
   const name = roundName ?? roundLabel(data.round);
   const groups = groupRound(data).filter((g) => g.home.length + g.away.length > 0);
   if (groups.length === 0) {
@@ -67,6 +71,9 @@ export function FantasyRoundList({ data, roundName, params, ...props }: Props) {
         {unnamed ? <p className="text-sm leading-6 text-muted">{NOT_NAMED}</p> : null}
         {rows.some((r) => r.estimate.player_id && props.injuries?.has(r.estimate.player_id)) ? (
           <p className="mt-1"><InjuryKeyItem /></p>
+        ) : null}
+        {data.fixtures.some((f) => wetTag(f.weather) && rows.some((r) => r.fixture.fixture_id === f.fixture_id)) ? (
+          <p className="mt-1"><WetKeyItem /></p>
         ) : null}
       </div>
       <FantasyPanels player={params.player}>
@@ -152,8 +159,8 @@ export function FantasyRoundList({ data, roundName, params, ...props }: Props) {
                       </th>
                       <td className={`${ruled} px-2 py-1`}>{tags}</td>
                       <td className={`${ruled} px-2 py-1 text-right sm:pl-3`}>
-                        <span className="cond text-lg leading-none">
-                          <span className="sr-only">Expected score </span>
+                        <span className="cond text-lg leading-none" title={wetScoreTitle(e)}>
+                          <span className="sr-only">{e.unadjusted ? "Wet-adjusted expected score " : "Expected score "}</span>
                           {Math.round(e.expected_score)}
                         </span>
                       </td>
@@ -168,6 +175,7 @@ export function FantasyRoundList({ data, roundName, params, ...props }: Props) {
                           </span>
                           <ClubChip club={opponent} colour={opponent.colour} />
                           <span className="sr-only">{r.side === "home" ? "vs" : "at"} {opponent.name}</span>
+                          <WetMark weather={r.fixture.weather} />
                         </span>
                       </td>
                     </tr>
@@ -178,7 +186,8 @@ export function FantasyRoundList({ data, roundName, params, ...props }: Props) {
                             row={{ player_id: id, name: e.name ?? "", team: r.fixture[r.side] }}
                             detail={props.detail ?? "error"} params={params} season={props.season}
                             round={props.panelRound} source={props.source}
-                            game={{ title: name, estimate: { ...e, start_time: r.fixture.start_time, home: r.side === "home",
+                            game={{ title: name, estimate: { ...(e.unadjusted ?? e), start_time: r.fixture.start_time,
+                              home: r.side === "home",
                               opponent: r.fixture[r.side === "home" ? "away" : "home"] } }} />
                         ) : null}
                       </FantasyPanelRow>

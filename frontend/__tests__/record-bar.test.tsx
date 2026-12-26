@@ -1,12 +1,15 @@
 import { render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test } from "vitest";
 
 import { RecordBar } from "@/components/record-bar";
 import { BACKTEST_2026 } from "@/lib/samples";
 
+beforeEach(() => localStorage.clear());
+
 const round = (n: number, correct: number) => ({
   round_number: n, round_name: `Round ${n}`, games: 9, tips_correct: correct, tip_accuracy: correct / 9,
-  bits_per_game: null, mae: null,
+  bits_per_game: null, mae: null, market: null,
 });
 const schedule = (n: number) => Array.from({ length: n }, (_, i) => ({ round_number: i + 1, round_name: `Round ${i + 1}` }));
 
@@ -18,7 +21,9 @@ test("shows the season's record, labelled as a backtest, with a link to the defi
   expect(bar).toHaveTextContent("72.0%");
   expect(bar).toHaveTextContent("25.8");
   expect(bar).toHaveTextContent("0.216");
-  expect(screen.getByRole("link", { name: "How we measure" })).toHaveAttribute("href", "/about#how-we-measure");
+  for (const link of screen.getAllByRole("link", { name: "How we measure" })) {
+    expect(link).toHaveAttribute("href", "/about#how-we-measure");
+  }
   expect(screen.queryByRole("img")).toBeNull(); // no rounds and no schedule: no strip
 });
 
@@ -42,7 +47,8 @@ test("the round strip has a slot for every round of the season, played or not", 
   expect(strip.children).toHaveLength(24);
   expect(strip.children[0]).toHaveAttribute("title", "Round 1: 6 of 9");
   expect(strip.children[2]).toHaveAttribute("title", "Round 3: to come");
-  expect(screen.getByText("Correct by round")).toBeInTheDocument();
+  // The caption may break before "by round" (a nested span), so match the whole text.
+  expect(screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === "Correct by round" && el.children.length === 1)).toBeInTheDocument();
 });
 
 test("one round played still shows the strip, with the rest of the season to come", () => {
@@ -52,4 +58,43 @@ test("one round played still shows the strip, with the rest of the season to com
 
   expect(screen.getByRole("img", { name: "Tips correct by round: 1 of 3 rounds played; best 77.8%, worst 77.8%" }))
     .toBeInTheDocument();
+});
+
+// The bar renders two placements of the toggle (below 1440px and from 1440px; CSS shows one), so the DOM has two.
+test("the bookmakers' record is hidden until its button is pressed, then sits beside ours; the choice is kept", async () => {
+  const market = { games: 218, tips_correct: 162, tip_accuracy: 162 / 218, bits_per_game: 0.2459, mae: 24.96 };
+  const { unmount } = render(<RecordBar accuracy={{ ...BACKTEST_2026, market }} />);
+
+  const buttons = screen.getAllByRole("button", { name: /Bookmakers/ });
+  expect(buttons).toHaveLength(2);
+  expect(buttons.map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
+  // Closed: the figures are out of the page (they are mounted to open, and removed once the close has animated).
+  expect(screen.queryByRole("group", { name: "Bookmakers" })).toBeNull();
+  expect(screen.queryByText("162/218")).toBeNull();
+  await userEvent.setup().click(buttons[1]);
+
+  expect(screen.getAllByRole("button", { name: /Bookmakers/ }).map((b) => b.getAttribute("aria-expanded")))
+    .toEqual(["true", "true"]);                                   // both placements follow one choice
+  for (const figure of screen.getAllByText("162/218")) expect(figure.closest("[aria-hidden='true']")).toBeNull();
+  // The figures mount a frame after the press (then fade and grow in).
+  await screen.findAllByText("162/218");
+  const group = screen.getAllByRole("group", { name: "Bookmakers" })[0];
+  expect(group).toHaveTextContent("162/218");
+  expect(group).toHaveTextContent("74.3%");    // 162 / 218
+  expect(group).toHaveTextContent("25.0");     // MAE
+  expect(group).toHaveTextContent("53.6");     // total bits: 0.2459 x 218
+  expect(group).toHaveTextContent("0.246");    // bits per game: the same five figures as ours
+  expect(screen.getByText("157/218")).toBeInTheDocument();    // ours unchanged
+  expect(localStorage.getItem("btp-record-bookmakers")).toBe("show");
+
+  unmount();
+  render(<RecordBar accuracy={{ ...BACKTEST_2026, market }} />);    // remembered on the next visit
+  await screen.findAllByText("162/218");
+  expect(screen.getAllByRole("group", { name: "Bookmakers" })[0]).toHaveTextContent("162/218");
+});
+
+test("no bookmakers group without a market record", () => {
+  render(<RecordBar accuracy={BACKTEST_2026} />);
+  expect(screen.queryByRole("group", { name: "Bookmakers" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Bookmakers/ })).toBeNull();
 });

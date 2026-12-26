@@ -2,6 +2,7 @@ import { GameTime } from "@/components/game-time";
 import { RowDisclosure } from "@/components/row-disclosure";
 import { TeamFields } from "@/components/team-fields";
 import { TipDetail, TipMarker } from "@/components/tip-marker";
+import { WetMark } from "@/components/wet-tag";
 import { WorkingPanel } from "@/components/working-panel";
 import type { Game } from "@/lib/api";
 import { team, venueName } from "@/lib/teams";
@@ -18,7 +19,12 @@ export function GameRow({ game, row = 0 }: { game: Game; row?: number }) {
             <span className="font-semibold">
               <GameTime iso={game.start_time} confirmed={game.time_confirmed} />
             </span>
-            <span className="text-muted">{venueName(game.venue) ?? "Venue TBC"}</span>
+            {/* A wet game (5mm+ of rain at the ground on the day): the rain cloud beside the venue; the amount is in its
+                title and screen-reader text. */}
+            <span className="inline-flex items-center gap-1.5 text-muted">
+              {venueName(game.venue) ?? "Venue TBC"}
+              <WetMark weather={game.weather} />
+            </span>
           </p>
         }
         fields={<TeamFields home={home} away={away} homeWinProb={game.home_win_prob} row={row} />}

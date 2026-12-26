@@ -8,6 +8,7 @@ import { GameTime } from "@/components/game-time";
 import { CrossIcon, EqualsIcon, TickIcon } from "@/components/icons";
 import { Notice } from "@/components/notice";
 import { TeamFields } from "@/components/team-fields";
+import { WetKeyItem, WetTag } from "@/components/wet-tag";
 import type { FantasyEstimate, FantasyFixture, FantasyRound, InjuryNote, Source } from "@/lib/api";
 import { InjuryKeyItem, InjuryTag } from "@/components/fantasy-injury-tag";
 import { isPale, readableTextOn } from "@/lib/color";
@@ -17,6 +18,7 @@ import {
   type Scale,
 } from "@/lib/fantasy";
 import { fieldColours, team, type Team, venueName } from "@/lib/teams";
+import { applyWet, wetScoreTitle, wetTag } from "@/lib/weather";
 
 export const NOT_NAMED = "Teams not named yet: projecting each club's listed players most likely to play";
 
@@ -94,8 +96,8 @@ function PlayerRow({ estimate, club, colour, params, open, status, scale, positi
           <span className={`${tag} font-semibold text-muted ring-1 ring-muted ring-inset`}>{status}</span>
         ) : null}
       </span>
-      <span className={`cond ${COL.score} text-lg leading-none`}>
-        <span className="sr-only">Expected score </span>
+      <span className={`cond ${COL.score} text-lg leading-none`} title={wetScoreTitle(estimate)}>
+        <span className="sr-only">{estimate.unadjusted ? "Wet-adjusted expected score " : "Expected score "}</span>
         {Math.round(estimate.expected_score)}
       </span>
       <RangeMark estimate={estimate} scale={scale} />
@@ -227,7 +229,8 @@ function GameBlock({ group, row, scale, roundName, ...props }: BlockProps) {
                         detail={props.detail ?? "error"} params={params} season={props.season}
                         round={props.panelRound} source={props.source}
                         // This round's estimate is the working: the game's time and opponent come from the fixture.
-                        game={{ title: roundName, estimate: { ...e, start_time: fixture.start_time, home: side === "home",
+                        game={{ title: roundName, estimate: { ...(e.unadjusted ?? e), start_time: fixture.start_time,
+                          home: side === "home",
                           opponent: fixture[other] } }} />
                     </FantasyPanelBlock>
                   </div>
@@ -245,6 +248,7 @@ function GameBlock({ group, row, scale, roundName, ...props }: BlockProps) {
       <p className="flex flex-wrap items-baseline gap-x-3 text-[0.8125rem] leading-5 font-semibold">
         <GameTime iso={fixture.start_time} confirmed />
         {venue ? <span className="font-normal text-muted">{venue}</span> : null}
+        <WetTag weather={fixture.weather} />
         {/* Once played, the result at the right, as on the Brownlow page's games. */}
         {result ? <span data-result="" className="cond ml-auto text-lg leading-none tabular-nums">{result}</span> : null}
       </p>
@@ -277,7 +281,9 @@ function GameBlock({ group, row, scale, roundName, ...props }: BlockProps) {
  * This round's games: each fixture's tip as the club fields, then both clubs' projected players by expected score,
  * each with his next-game range on one scale for the round. A name opens his panel under his row.
  */
-export function FantasyRoundGames({ data, roundName, ...props }: Props & { data: FantasyRound; roundName?: string }) {
+export function FantasyRoundGames({ data: raw, roundName, ...props }: Props & { data: FantasyRound; roundName?: string }) {
+  // Wet games show the wet-adjusted figures (lib/weather.ts): grouping, order and the shared scale follow them.
+  const data = { ...raw, games: raw.games.map(applyWet) };
   const name = roundName ?? roundLabel(data.round);
   const groups = groupRound(data).filter((g) => g.home.length + g.away.length > 0);
   if (groups.length === 0) {
@@ -298,6 +304,9 @@ export function FantasyRoundGames({ data, roundName, ...props }: Props & { data:
         </p>
         {groups.some((g) => [...g.home, ...g.away].some((e) => e.player_id && props.injuries?.has(e.player_id))) ? (
           <p className="mt-1"><InjuryKeyItem /></p>
+        ) : null}
+        {groups.some((g) => wetTag(g.fixture.weather)) ? (
+          <p className="mt-1"><WetKeyItem /></p>
         ) : null}
       </div>
       <FantasyPanels player={props.params.player}>

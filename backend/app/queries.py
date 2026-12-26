@@ -8,7 +8,8 @@ _GAMES = """
     SELECT f.id, f.season, f.round_number, f.round_name, f.start_time, f.time_confirmed, v.name,
            ht.name, at.name, tt.name, p.home_win_prob, p.pred_home_margin, p.locked_at IS NOT NULL,
            p.home_elo, p.away_elo, p.home_vai, p.away_vai, p.home_lineup, p.away_lineup, p.lineup_source, p.lineup_notes,
-           m.home_goals * 6 + m.home_behinds, m.away_goals * 6 + m.away_behinds
+           m.home_goals * 6 + m.home_behinds, m.away_goals * 6 + m.away_behinds,
+           mt.home_win_prob, mt.pred_home_margin, w.kind, w.rain_mm, w.wind_kmh
     FROM predictions p
     JOIN fixtures f ON f.id = p.fixture_id
     JOIN teams ht ON ht.id = f.home_team_id
@@ -16,12 +17,15 @@ _GAMES = """
     JOIN teams tt ON tt.id = p.tip_team_id
     LEFT JOIN venues v ON v.id = f.venue_id
     LEFT JOIN matches m ON m.id = f.match_id
+    LEFT JOIN market_tips mt ON mt.fixture_id = f.id AND mt.source = 'punters'   -- display only, never a model input
+    LEFT JOIN fixture_weather w ON w.fixture_id = f.id                            -- display only (the wet tag)
     WHERE p.source = %s
 """
 GAME_FIELDS = (
     "fixture_id", "season", "round_number", "round_name", "start_time", "time_confirmed", "venue", "home_team",
     "away_team", "tip", "home_win_prob", "pred_home_margin", "locked", "home_elo", "away_elo",
     "home_vai", "away_vai", "home_lineup", "away_lineup", "lineup_source", "lineup_notes", "home_score", "away_score",
+    "market_home_win_prob", "market_pred_home_margin", "weather_kind", "weather_rain_mm", "weather_wind_kmh",
 )
 
 
@@ -99,10 +103,10 @@ def ladder_seasons(conn) -> list[int]:
     return [s for (s,) in _all(conn, "SELECT season FROM matches UNION SELECT season FROM fixtures ORDER BY 1 DESC")]
 
 
-def ladder_rows(conn, season: int, through: date | None = None) -> list[tuple]:
+def ladder_rows(conn, season: int, through: date | None = None, before_round: int | None = None) -> list[tuple]:
     """(team, played, wins, losses, draws, points_for, points_against) for every club with a home-and-away result or
     fixture in the season. Unordered: main.py applies the ladder order. `through` counts only results on or before
-    that date (None: every result)."""
+    that date (None: every result); `before_round` only results of earlier rounds (None: every round)."""
     return _all(conn, """
         WITH clubs AS (
             SELECT home_team_id AS team_id FROM matches WHERE season = %(s)s AND NOT is_final
@@ -112,15 +116,17 @@ def ladder_rows(conn, season: int, through: date | None = None) -> list[tuple]:
         ), games AS (
             SELECT home_team_id AS team_id, home_goals * 6 + home_behinds AS pf, away_goals * 6 + away_behinds AS pa
             FROM matches WHERE season = %(s)s AND NOT is_final AND (%(t)s::date IS NULL OR date <= %(t)s)
+                AND (%(r)s::int IS NULL OR round_number < %(r)s)
             UNION ALL
             SELECT away_team_id, away_goals * 6 + away_behinds, home_goals * 6 + home_behinds
             FROM matches WHERE season = %(s)s AND NOT is_final AND (%(t)s::date IS NULL OR date <= %(t)s)
+                AND (%(r)s::int IS NULL OR round_number < %(r)s)
         )
         SELECT t.name, count(g.team_id), coalesce(sum((g.pf > g.pa)::int), 0), coalesce(sum((g.pf < g.pa)::int), 0),
                coalesce(sum((g.pf = g.pa)::int), 0), coalesce(sum(g.pf), 0), coalesce(sum(g.pa), 0)
         FROM clubs c JOIN teams t ON t.id = c.team_id LEFT JOIN games g ON g.team_id = c.team_id
         GROUP BY t.name
-    """, {"s": season, "t": through})
+    """, {"s": season, "t": through, "r": before_round})
 
 
 def ladder_meta(conn, season: int) -> tuple:
@@ -133,6 +139,14 @@ def ladder_meta(conn, season: int) -> tuple:
     unplayed = _all(conn, "SELECT count(*) FROM fixtures WHERE season = %s AND NOT is_final AND match_id IS NULL",
                     (season,))[0][0]
     return as_of, latest[0][0] if latest else None, unplayed
+
+
+def ladder_rounds_played(conn, season: int, through: date | None = None) -> list[int]:
+    """Home-and-away round numbers with a result (on or before `through`; None: any), ascending."""
+    return [r for (r,) in _all(conn, """
+        SELECT DISTINCT round_number FROM matches
+        WHERE season = %s AND NOT is_final AND (%s::date IS NULL OR date <= %s) ORDER BY 1
+    """, (season, through, through))]
 
 
 def ladder_final_round(conn, season: int) -> int | None:
@@ -552,7 +566,8 @@ FANTASY_ESTIMATE_STATS = ("kicks", "handballs", "marks", "tackles", "frees_for",
 
 
 def fantasy_round_estimates(conn, season: int, round_: int) -> list[tuple]:
-    """Spec 1 next-game projections of a round's fixtures (live rows, else backtest), by expected score."""
+    """Spec 1 next-game projections of a round's fixtures (live rows, else backtest), by the score shown (the
+    wet-adjusted expected score where there is one)."""
     stats = ", ".join(f"e.{s}" for s in FANTASY_ESTIMATE_STATS)
     return _all(conn, f"""
         WITH src AS (
@@ -561,7 +576,7 @@ def fantasy_round_estimates(conn, season: int, round_: int) -> list[tuple]:
                 WHERE f.season = %(s)s AND f.round_number = %(r)s AND e.source = 'live') THEN 'live' ELSE 'backtest' END
         )
         SELECT e.fixture_id, e.player_id, p.given_name || ' ' || p.surname, e.status, e.position, e.expected_tog,
-               e.expected_score, e.p10, e.p50, e.p90, {stats}, t.name
+               e.expected_score, e.p10, e.p50, e.p90, {stats}, t.name, e.wet_expected_score
         FROM fantasy_estimates e
         JOIN fixtures f ON f.id = e.fixture_id
         JOIN players p ON p.id = e.player_id
@@ -573,14 +588,14 @@ def fantasy_round_estimates(conn, season: int, round_: int) -> list[tuple]:
             (SELECT cl.team_id FROM club_lists cl WHERE cl.season = f.season AND cl.player_id = e.player_id
              ORDER BY cl.team_id LIMIT 1))
         WHERE f.season = %(s)s AND f.round_number = %(r)s AND e.source = (SELECT * FROM src)
-        ORDER BY e.expected_score DESC, p.surname
+        ORDER BY COALESCE(e.wet_expected_score, e.expected_score) DESC, p.surname
     """, {"s": season, "r": round_})
 
 
 def fantasy_round_fixtures(conn, season: int, round_: int) -> list[tuple]:
     """Fixtures of a round that have estimates (live rows, else backtest), by start time, with the stored tip's win
-    chance and predicted margin (the live tip, else the backtest one) and the score once the fixture links to a played
-    match (null until then)."""
+    chance and predicted margin (the live tip, else the backtest one), the score once the fixture links to a played
+    match (null until then) and its weather on the day (kind, rain, wind; null for a roofed ground or no data)."""
     return _all(conn, """
         WITH src AS (
             SELECT CASE WHEN EXISTS (
@@ -588,8 +603,9 @@ def fantasy_round_fixtures(conn, season: int, round_: int) -> list[tuple]:
                 WHERE f.season = %(s)s AND f.round_number = %(r)s AND e.source = 'live') THEN 'live' ELSE 'backtest' END
         )
         SELECT f.id, f.start_time, h.name, a.name, v.name, tip.home_win_prob, tip.pred_home_margin,
-               m.home_goals * 6 + m.home_behinds, m.away_goals * 6 + m.away_behinds
+               m.home_goals * 6 + m.home_behinds, m.away_goals * 6 + m.away_behinds, w.kind, w.rain_mm, w.wind_kmh
         FROM fixtures f
+        LEFT JOIN fixture_weather w ON w.fixture_id = f.id
         JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id
         LEFT JOIN venues v ON v.id = f.venue_id
         LEFT JOIN matches m ON m.id = f.match_id

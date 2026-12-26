@@ -11,7 +11,7 @@ beforeEach(() => localStorage.clear());
 function club(rank: number, team: string, points: number, projection = true): LadderTeam {
   return {
     rank, team, played: 3, wins: points / 4, losses: 3 - points / 4, draws: 0, points_for: 240, points_against: 220,
-    percentage: 109.09, points, rating: 1617.3, finished: null,
+    percentage: 109.09, points, rating: 1617.3, finished: null, rank_change: null,
     projection: projection
       ? { expected_wins: 14.2, expected_points: 56.8, expected_percentage: 112.4, finals: 0.81, top4: 0.32,
           first: 0.05, positions: [0.05, 0.27, 0.3, 0.38] }
@@ -37,6 +37,22 @@ describe("LadderTable", () => {
     expect(sydney).toHaveTextContent("14.2");      // projected wins
     expect(sydney).toHaveTextContent("81%");       // finals chance
     expect(screen.getByRole("columnheader", { name: "Finals" })).toBeInTheDocument();
+  });
+
+  test("movement since the previous round: green up, red down, nothing for no move", () => {
+    const moved = { ...LIVE, teams: LIVE.teams.map((t, i) => ({ ...t, rank_change: [2, -1, 0, null][i] })) };
+    render(<LadderTable ladder={moved} sort={DEFAULT} />);
+
+    const header = (club: string) =>
+      within(screen.getAllByRole("row").find((r) => r.dataset.club === club)!).getByRole("rowheader");
+    const up = within(header("Sydney")).getByTitle("Up 2 places since last round");
+    expect(up).toHaveTextContent("▲2");
+    expect(up.querySelector(".text-up")).toHaveTextContent("▲");
+    const down = within(header("Geelong")).getByTitle("Down 1 place since last round");
+    expect(down).toHaveTextContent("▼1");
+    expect(down.querySelector(".text-down")).toHaveTextContent("▼");
+    expect(header("Footscray").querySelector("[data-move]")).toBeNull();
+    expect(header("West Coast").querySelector("[data-move]")).toBeNull();
   });
 
   test("the finals line sits under the last finals spot, the top-4 line under 4th", () => {

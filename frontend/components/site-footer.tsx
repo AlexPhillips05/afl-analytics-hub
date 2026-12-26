@@ -22,6 +22,7 @@ export function SiteFooter() {
         <p className="max-w-[60ch] sm:text-right">
           Results, player stats and Brownlow votes from AFL Tables; fixture, player stats and team sheets from the AFL;
           coaches votes from the AFLCA, mostly via the fitzRoy R package. Fantasy positions as AFL Fantasy publishes them.
+          Bookmakers&apos; tips from Squiggle.
         </p>
       </div>
     </footer>

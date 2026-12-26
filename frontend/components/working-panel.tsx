@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Game, LineupNote } from "@/lib/api";
 import { isPale } from "@/lib/color";
 import { percent, percentOneDp, signedBits, tipMarginText } from "@/lib/format";
+import { marketView } from "@/lib/market";
 import { fieldColours, team, venueName, type Team } from "@/lib/teams";
 import { eloPoints, working } from "@/lib/working";
 
@@ -61,6 +62,22 @@ function Stack({ club, colour, elo, vai, lineup, notes, venue, strength }: {
  * the arithmetic adds up; when the whole-point rounding shifts the chance enough to change the tip's whole
  * percentage, the stored (unrounded) figure is shown beside it. Then the margin, and the result.
  */
+/** The betting market's tip for comparison (display only; never an input to ours). */
+function MarketLine({ game }: { game: Game }) {
+  const m = marketView(game);
+  if (!m) return null;
+  return (
+    <p className="text-muted">
+      Bookmakers (Squiggle&apos;s consensus of the odds):{" "}
+      <span className="font-semibold text-ink">
+        {m.tipped.short} {percent(m.chance)}
+        {m.margin !== null ? `, ${tipMarginText(m.margin, m.tipIsHome)}` : ""}
+      </span>
+      {m.correct !== null ? <>, {m.correct ? "correct" : "wrong"}</> : null}
+    </p>
+  );
+}
+
 export function WorkingPanel({ game }: { game: Game }) {
   const home = team(game.home_team);
   const away = team(game.away_team);
@@ -93,6 +110,7 @@ export function WorkingPanel({ game }: { game: Game }) {
         <p className="text-muted">
           Margin model, from the same gap: <span className="font-semibold text-ink">{tipIsHome ? home.short : away.short} {tipMarginText(game.pred_home_margin, tipIsHome)}</span>
         </p>
+        <MarketLine game={game} />
         {game.result ? (
           <p className="text-muted">
             Result: margin off by <span className="font-semibold text-ink">{game.result.margin_error.toFixed(1)} pts</span>,{" "}

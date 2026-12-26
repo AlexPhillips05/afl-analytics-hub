@@ -43,6 +43,7 @@ const WITH_ROUNDS: Accuracy = {
     games: 9,
     tips_correct: correct,
     tip_accuracy: correct / 9,
+    market: null,
     bits_per_game: null,
     mae: null,
   })),

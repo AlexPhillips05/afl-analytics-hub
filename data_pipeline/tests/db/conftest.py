@@ -6,7 +6,7 @@ TABLES = (
     "player_trends, fantasy_round_projections, fantasy_season_projections, fantasy_benchmarks, fantasy_positions, club_lists, "
     "raw_afl_fantasy_players, raw_afl_squads, raw_fantasy_position_lists, raw_afl_injury_list, injury_reports, "
     "fantasy_estimates, raw_afl_lineups, brownlow_projections, brownlow_estimates, player_matches, players, raw_afl_player_stats, raw_coaches_votes, "
-    "ladder_projections, predictions, elo_current, elo_season_ratings, rating_scale, fixtures, raw_afl_fixture, "
+    "ladder_projections, market_tips, raw_squiggle_tips, fixture_weather, raw_venue_weather, predictions, elo_current, elo_season_ratings, rating_scale, fixtures, raw_afl_fixture, "
     "elo_ratings, elo_runs, team_match_stats, matches, raw_afltables_results, raw_afltables_player_stats, teams, venues"
 )
 

@@ -11,7 +11,7 @@ beforeEach(() => push.mockClear());
 
 const fixture = (id: string, home: string, away: string): FantasyFixture => ({
   fixture_id: id, start_time: "2027-03-17T08:30:00Z", home, away, venue: "S.C.G.", home_win_prob: 0.6,
-  pred_home_margin: 9.4, home_score: null, away_score: null,
+  pred_home_margin: 9.4, home_score: null, away_score: null, weather: null,
 });
 const est = (fixture_id: string, team: string, name: string, score: number,
   over: Partial<FantasyEstimate> = {}): FantasyEstimate => ({
@@ -79,4 +79,14 @@ test("the position filter and search narrow the list, ranks stay overall", () =>
 test("search by name", () => {
   render(<FantasyRoundList {...props({ q: "bont" })} />);
   expect(rows().map((r) => r.getAttribute("data-player"))).toEqual(["Marcus Bontempelli"]);
+});
+
+test("a player in a wet game carries the drop beside his opponent, with the forecast for screen readers", () => {
+  const wet = { ...data, fixtures: [{ ...data.fixtures[0], weather: { kind: "forecast" as const, rain_mm: 18, wind_kmh: 40 } },
+    data.fixtures[1]] };
+  render(<FantasyRoundList {...props()} data={wet} />);
+  const warner = rows().find((r) => r.getAttribute("data-player") === "Chad Warner")!;
+  expect(within(warner).getByTitle("Very wet: 18mm of rain forecast at the ground on the day")).toBeInTheDocument();
+  const serong = rows().find((r) => r.getAttribute("data-player") === "Caleb Serong")!;
+  expect(within(serong).queryByTitle(/wet/i)).toBeNull();
 });

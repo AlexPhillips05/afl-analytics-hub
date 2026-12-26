@@ -255,6 +255,8 @@ model Fixture {
   venue         Venue?       @relation(fields: [venueId], references: [id])
   match         Match?       @relation(fields: [matchId], references: [id], onDelete: SetNull)
   predictions   Prediction[]
+  marketTips    MarketTip[]
+  weather       FixtureWeather?
   brownlowEstimates BrownlowEstimate[]
   fantasyEstimates  FantasyEstimate[]
 
@@ -287,6 +289,78 @@ model Prediction {
 
   @@id([fixtureId, source])
   @@map("predictions")
+}
+
+// ---------- Weather (data_pipeline/fetch_weather.R, load_weather.py) ----------
+
+// Daily rain and wind at each open-air ground (Open-Meteo, by the ground's coordinates; Docklands has a roof and is
+// skipped). kind "observed" = the historical archive (reanalysis), "forecast" = the forecast API's latest run. A
+// ground's forecast rows are replaced when fetched; observed rows are upserted. No FKs (AFL Tables venue names).
+model RawVenueWeather {
+  venue     String // AFL Tables name
+  date      DateTime @db.Date // local date at the ground
+  kind      String // "observed" or "forecast"
+  rainMm    Float?   @map("rain_mm") // daily precipitation sum, mm
+  windKmh   Float?   @map("wind_kmh") // daily maximum wind at 10 m, km/h
+  fetchedAt DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@id([venue, date, kind])
+  @@map("raw_venue_weather")
+}
+
+// Each fixture's weather on its local date at its ground: observed once the archive has the day, else the latest
+// forecast. No row for a roofed ground or a day with neither. Rebuilt by load_weather.py.
+model FixtureWeather {
+  fixtureId String   @id @map("fixture_id")
+  kind      String // "observed" or "forecast"
+  rainMm    Float?   @map("rain_mm")
+  windKmh   Float?   @map("wind_kmh")
+  loadedAt  DateTime @default(now()) @map("loaded_at") @db.Timestamptz(6)
+  fixture   Fixture  @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+
+  @@map("fixture_weather")
+}
+
+// ---------- Market tips (display only: never a model input) ----------
+
+// Squiggle API tips (https://api.squiggle.com.au/?q=tips) from bookmaker-derived sources, as returned
+// (data_pipeline/fetch_market_tips.R). Source 5 "Punters" = Squiggle's consensus of bookmakers' head-to-head odds.
+// A season's rows are replaced when it is fetched; no FKs.
+model RawSquiggleTip {
+  gameId      Int      @map("game_id") // Squiggle game id
+  sourceId    Int      @map("source_id")
+  source      String // Squiggle source name, e.g. "Punters"
+  year        Int
+  round       Int // Squiggle round number (not AFL API numbering)
+  date        String // Squiggle's game time as printed ("2025-03-16 12:35:00")
+  hteam       String // Squiggle team names (market/names.py maps them)
+  ateam       String
+  tip         String?
+  hconfidence Float? // home win chance, 0-100
+  hmargin     Float? // predicted home margin
+  correct     Int?
+  bits        Float?
+  err         Float?
+  updated     String? // when Squiggle last changed the tip, as printed
+  fetchedAt   DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@id([gameId, sourceId])
+  @@map("raw_squiggle_tips")
+}
+
+// One market tip per fixture per source (data_pipeline/load_market_tips.py): the market's last tip before the game
+// (Squiggle stops changing a tip at the bounce). Rebuilt from raw_squiggle_tips on every load.
+model MarketTip {
+  fixtureId      String   @map("fixture_id")
+  source         String // "punters"
+  homeWinProb    Float    @map("home_win_prob")
+  predHomeMargin Float?   @map("pred_home_margin")
+  squiggleGameId Int      @map("squiggle_game_id")
+  loadedAt       DateTime @default(now()) @map("loaded_at") @db.Timestamptz(6)
+  fixture        Fixture  @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+
+  @@id([fixtureId, source])
+  @@map("market_tips")
 }
 
 // Each team's Elo rating after the latest match, written by data_pipeline/predict_round.py.
@@ -585,6 +659,7 @@ model FantasyEstimate {
   p10           Float
   p50           Float
   p90           Float
+  wetExpectedScore Float? @map("wet_expected_score") // expected score adjusted for 5mm+ rain at the ground (adjust_fantasy_weather.py; fit_fantasy_wet.py adopted it); null: dry, roofed or no weather
   modelVersion  String   @map("model_version")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6) // set by db/fantasy.py on rewrite

@@ -316,3 +316,29 @@ def test_players_adp_latest_snapshot_per_platform(fantasy_client, test_url):
     assert p["p1"]["adp"] == {"afl": 2.5, "keeper": None, "slyder": None}
     assert p["p2"]["adp"] == {"afl": None, "keeper": 4.0, "slyder": None}
     assert p["p3"]["adp"] == {"afl": None, "keeper": None, "slyder": None}      # 2026 doesn't leak into 2027
+
+
+def test_round_fixtures_carry_their_weather(fantasy_client, test_url):
+    rnd = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()
+    assert rnd["fixtures"][0]["weather"] is None                  # no weather row: roofed ground or no data
+    _run(test_url, "INSERT INTO fixture_weather (fixture_id, kind, rain_mm, wind_kmh) VALUES ('F27-1b', 'forecast', 12.4, 31)")
+    rnd = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()
+    assert rnd["fixtures"][0]["weather"] == {"kind": "forecast", "rain_mm": pytest.approx(12.4),
+                                             "wind_kmh": pytest.approx(31.0)}
+
+
+def test_round_estimates_carry_the_wet_adjusted_score_and_order_by_it(fantasy_client, test_url):
+    _run(test_url, """
+        DELETE FROM club_lists WHERE player_id = 'p1';
+        INSERT INTO fantasy_estimates (fixture_id, player_id, source, status, position, expected_tog, kicks, handballs,
+          marks, tackles, frees_for, frees_against, hitouts, goals, behinds, expected_score, p10, p50, p90,
+          model_version) VALUES
+          ('F27-1a', 'p1', 'live', 'selected', 'MID', 85, 5, 6, 3, 3, 1, 1, 0, 0.5, 0.4, 99.0, 70, 99, 125, 'v');
+    """)
+    rnd = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()
+    assert [(g["player_id"], g["wet_expected_score"]) for g in rnd["games"]] == [("p2", None), ("p1", None)]
+    _run(test_url, "UPDATE fantasy_estimates SET wet_expected_score = 104.5 WHERE player_id = 'p1'")
+    rnd = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()
+    # p1's wet-adjusted 104.5 now outranks p2's 101: the round is ordered by the score shown
+    assert [(g["player_id"], g["expected_score"], g["wet_expected_score"]) for g in rnd["games"]] == [
+        ("p1", 99.0, 104.5), ("p2", 101.0, None)]

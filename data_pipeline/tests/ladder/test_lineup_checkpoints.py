@@ -130,3 +130,30 @@ def test_asof_inputs_ignore_a_remaining_game_played_on_the_checkpoint_day():
 def test_with_lineups_rejects_mismatched_lengths():
     with pytest.raises(ValueError):
         with_lineups(_cp(), [(1.0, 1.0)], MARGIN)
+
+
+def test_a_next_round_game_played_weeks_later_uses_an_expected_side_not_its_sheet():
+    # m5 is a round-5 game (the next round) moved to late May: its team sheet was not known at the checkpoint.
+    late = dataclasses.replace(_game(5, "Carlton", "Geelong", "m5"), date=date(2026, 5, 28))
+    cp = _cp()
+    pre = _pre(1550, 1500)
+    cp = dataclasses.replace(cp, games=cp.games + (late,), pres=cp.pres + (pre,),
+                             remaining=cp.remaining + [Remaining("Carlton", "Geelong", 0.5, 0.0)])
+    sheets = {"m1": {"Sydney": [("a", None)], "Geelong": [("b", None)]},
+              "m5": {"Carlton": [("a", None)], "Geelong": [("a", None)]}}
+    adj, counts = checkpoint_adjustments(cp, _inputs(sheets=sheets))
+    assert counts["sheet"] == 2                    # m1 only
+    assert counts["expected"] == 8                 # m5's two sides join the expected ones
+    assert adj[0] == (pytest.approx(10.0), pytest.approx(-10.0))   # m1 unchanged
+
+
+def test_asof_inputs_take_sheets_only_for_next_round_games_within_the_window():
+    settings = LineupSettings(ValueSettings(metric="rating_points", half_life=50, shrink=0.0,
+                                            replacement_quantile=0.2), baseline_half_life=8)
+    late = dataclasses.replace(_game(5, "Sydney", "Geelong", "m5"), date=date(2026, 5, 28))
+    cp = dataclasses.replace(_cp(), as_of=date(2026, 4, 2))
+    cp = dataclasses.replace(cp, games=cp.games + (late,))
+    pm = _pm()
+    extra = pm[pm["match_id"] == "m1"].assign(match_id="m5", date=date(2026, 5, 28))
+    inputs = asof_inputs(pd.concat([pm, extra], ignore_index=True), cp, settings, 2.0, 5.0, None)
+    assert set(inputs.sheets) == {"m1"}

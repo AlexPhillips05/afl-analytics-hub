@@ -24,6 +24,16 @@ class LineupNote(BaseModel):
     since: str | None = None      # out_since: round of his last game for the club ("2026 R20")
 
 
+class MarketTip(BaseModel):
+    """The betting market's tip (Squiggle's "Punters": a consensus of bookmakers' odds). Display only."""
+    tip: str                      # AFL Tables name; home at 50%, as our own tipping rule
+    home_win_prob: float
+    pred_home_margin: float | None
+    tip_correct: bool | None      # null until played (a draw counts as correct)
+    margin_error: float | None
+    bits: float | None
+
+
 class Game(BaseModel):
     fixture_id: str
     start_time: datetime
@@ -44,6 +54,8 @@ class Game(BaseModel):
     lineup_source: Literal["sheet", "expected", "none"] | None
     lineup_notes: list[LineupNote]
     result: Result | None         # null until played
+    market: MarketTip | None = None   # null when the market has no tip for the game
+    weather: "FixtureWeather | None" = None   # rain and wind at the ground on the day; null: a roof, or no data
 
 
 class RoundTips(BaseModel):
@@ -65,12 +77,14 @@ class Metrics(BaseModel):
 class RoundAccuracy(Metrics):
     round_number: int
     round_name: str
+    market: Metrics | None = None   # the market on this round's scored games that it tipped; null if none
 
 
 class Accuracy(Metrics):
     season: int
     source: Source
     rounds: list[RoundAccuracy]
+    market: Metrics | None = None   # the market's record on the same scored games (those it tipped); null if none
 
 
 class SeasonInfo(BaseModel):
@@ -159,6 +173,7 @@ class LadderTeam(BaseModel):
     rating: float | None            # Elo (see queries.ladder_ratings); None if not rated in the season
     projection: LadderProjection | None
     finished: int | None = None   # actual final home-and-away place; replays of completed seasons only
+    rank_change: int | None = None   # places moved since the previous round (+ up); None until two rounds are played
 
 
 class LadderRun(BaseModel):
@@ -395,6 +410,8 @@ class FantasyEstimateRow(BaseModel):
     p90: float
     stats: dict[str, float]
     team: str | None = None
+    # This round: the expected score adjusted for 5mm+ of rain at the ground (null: dry, roofed or no weather)
+    wet_expected_score: float | None = None
     start_time: datetime | None = None
     opponent: str | None = None
     home: bool | None = None  # next game: his club at home
@@ -422,6 +439,13 @@ class FantasyFixture(BaseModel):
     pred_home_margin: float | None  # the same stored tip's predicted home margin
     home_score: int | None          # once played (the fixture's linked match); null until then
     away_score: int | None
+    weather: "FixtureWeather | None" = None   # rain and wind at the ground on the day; null: a roof, or no data
+
+
+class FixtureWeather(BaseModel):
+    kind: Literal["observed", "forecast"]   # observed (the archive) once the day is in, else the latest forecast
+    rain_mm: float | None                   # daily rain at the ground, mm (the wet tag: 5mm+)
+    wind_kmh: float | None                  # daily maximum wind, km/h
 
 
 class FantasyRound(BaseModel):

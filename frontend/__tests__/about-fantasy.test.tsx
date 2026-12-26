@@ -21,6 +21,7 @@ test("explains the fantasy model in sections, shows the replay table and links b
     "Your pre-draft list",
     "Player trends",
     "Fantasy data",
+    "Wet weather"
   ]);
   expect(screen.getByRole("table", { name: /replay by stage of the season/i })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Back to the fantasy rankings" })).toHaveAttribute("href", "/fantasy");

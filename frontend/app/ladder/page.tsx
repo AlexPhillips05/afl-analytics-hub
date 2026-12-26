@@ -85,7 +85,7 @@ export default async function LadderPage({ searchParams }: { searchParams: Searc
           </div>
           <p className="max-w-[70ch] text-sm leading-6 text-muted">
             {ladder.source === "backtest" ? (
-              "Reconstructed: past projections use ratings frozen at each round, without team selections."
+              "Reconstructed: past projections use ratings frozen at each round, with the team selections expected at the time."
             ) : run ? (
               <>
                 Projected from {run.simulations.toLocaleString("en-AU")}{" "}
