@@ -166,3 +166,42 @@ def test_live_projection_only_while_the_season_is_in_progress(client, test_url):
     assert all(t["projection"] is None for t in done["teams"])
     replay = client.get("/api/ladder", params={"season": 2026, "round": 2}).json()
     assert (replay["after_round"], replay["source"]) == (2, "live")
+
+
+def test_rank_change_is_movement_since_the_previous_round(client, test_url):
+    # Season 2018 is added inside the test so the shared SEED stays as it is.
+    import psycopg2
+
+    conn = psycopg2.connect(test_url)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("""
+                INSERT INTO teams (id, name, state) VALUES (21, 'Ant', 'VIC'), (22, 'Bee', 'VIC'), (23, 'Cat', 'VIC'),
+                    (24, 'Dog', 'VIC');
+                INSERT INTO matches (id, afltables_game, season, round_number, round_code, is_final, date, venue_id,
+                                     home_team_id, away_team_id, home_goals, home_behinds, away_goals, away_behinds)
+                VALUES ('t18-1', 201, 2018, 1, 'R1', false, '2018-03-22', 1, 21, 22, 16, 4, 8, 2),   -- Ant 100-50 Bee
+                       ('t18-2', 202, 2018, 1, 'R1', false, '2018-03-23', 1, 23, 24, 10, 0, 9, 0),   -- Cat 60-54 Dog
+                       ('t18-3', 203, 2018, 2, 'R2', false, '2018-03-29', 1, 24, 21, 20, 0, 5, 0),   -- Dog 120-30 Ant
+                       ('t18-4', 204, 2018, 2, 'R2', false, '2018-03-30', 1, 22, 23, 10, 0, 9, 0);   -- Bee 60-54 Cat
+            """)
+    finally:
+        conn.close()
+
+    body = client.get("/api/ladder", params={"season": 2018}).json()
+
+    # After R1: Ant 1 (200%), Cat 2 (111%), Dog 3, Bee 4. After R2, all on 4 points: Dog 193%, Cat 100%, Ant 76%,
+    # Bee 71%. Positive = moved up.
+    ranks = {t["team"]: (t["rank"], t["rank_change"]) for t in body["teams"]}
+    assert ranks == {"Dog": (1, 2), "Cat": (2, 0), "Ant": (3, -2), "Bee": (4, 0)}
+
+
+def test_rank_change_is_null_before_a_second_round(client):
+    after_first = client.get("/api/ladder", params={"season": 2027}).json()       # only round 1 played
+    assert {t["rank_change"] for t in after_first["teams"]} == {None}
+    pre_season = client.get("/api/ladder", params={"season": 2028}).json()
+    assert {t["rank_change"] for t in pre_season["teams"]} == {None}
+    replay_r1 = client.get("/api/ladder", params={"season": 2026, "round": 1}).json()
+    assert {t["rank_change"] for t in replay_r1["teams"]} == {None}
+    final = client.get("/api/ladder", params={"season": 2026}).json()            # round 2 vs round 1: no one moved
+    assert {t["team"]: t["rank_change"] for t in final["teams"]} == {"Sydney": 0, "Geelong": 0, "West Coast": 0}

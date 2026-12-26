@@ -58,7 +58,7 @@ describe("ladder helpers", () => {
 function row(team: string, o: Partial<LadderTeam> = {}, proj: Partial<NonNullable<LadderTeam["projection"]>> | null = {}): LadderTeam {
   return {
     rank: 0, team, played: 3, wins: 1, losses: 2, draws: 0, points_for: 250, points_against: 260, percentage: 96.2,
-    points: 4, rating: 1500, finished: null, ...o,
+    points: 4, rating: 1500, finished: null, rank_change: null, ...o,
     projection: proj === null ? null : { expected_wins: 10, expected_points: 40, expected_percentage: 100, finals: 0.5,
                                          top4: 0.2, first: 0.05, positions: [1], ...proj },
   };

@@ -15,16 +15,41 @@ const headBase = "px-2 pb-2 align-bottom text-xs font-semibold tracking-wide upp
 const head = `${headBase} text-right`;
 const headLeft = `${headBase} text-left`;
 
+/**
+ * Places moved since the previous round, beside the rank: the arrow in `--up` green / `--down` red and the count in ink
+ * (the ratings' change convention). An empty slot of the same width when the club didn't move or there is no previous
+ * round, so the swatches stay in line.
+ */
+function Movement({ change }: { change: number | null }) {
+  if (!change) return <span className="w-5 sm:w-6" aria-hidden="true" />;
+  const up = change > 0;
+  const n = Math.abs(change);
+  const label = `${up ? "Up" : "Down"} ${n} ${n === 1 ? "place" : "places"} since last round`;
+  return (
+    <span data-move={change} title={label} className="w-5 text-xs font-semibold whitespace-nowrap text-ink tabular-nums sm:w-6">
+      <span aria-hidden="true">
+        <span className={up ? "text-up" : "text-down"}>{up ? "▲" : "▼"}</span>
+        {n}
+      </span>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
 function ClubCell({ row }: { row: LadderTeam }) {
   const club = clubFor(row.team);
   return (
     <th
       scope="row"
-      className={`sticky left-0 z-[1] bg-ground py-2.5 pr-3 text-left font-semibold whitespace-nowrap ${PIN_EDGE}`}
+      className={`sticky left-0 z-[1] bg-ground py-2.5 pr-2 text-left font-semibold whitespace-nowrap sm:pr-3 ${PIN_EDGE}`}
     >
-      <span className="flex items-center gap-2.5">
-        <span className="cond w-6 text-right text-lg leading-none text-muted">{row.rank}</span>
-        <ClubSwatch club={club} />
+      {/* Tighter on phones (rank, movement and chip closer together) so the scrolling columns get the room. */}
+      <span className="flex items-center gap-1.5 sm:gap-2.5">
+        <span className="flex items-center gap-1 sm:gap-1.5">
+          <span className="cond w-5 text-right text-lg leading-none text-muted sm:w-6">{row.rank}</span>
+          <Movement change={row.rank_change} />
+        </span>
+        <ClubSwatch club={club} compactOnPhone />
         <span className="text-sm">
           <span className="sm:hidden">{club.short}</span>
           <span className="hidden sm:inline">{club.name}</span>
