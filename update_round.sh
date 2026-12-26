@@ -2,8 +2,8 @@
 # Bring everything up to date after a round of games: fetch results, player stats and the fixture, rebuild the
 # clean tables, re-run Elo, then re-tip the remaining games and re-project the ladder.
 #
-#   ./update_round.sh            # run every step (~19 minutes over ./prod.sh's tunnel; a few on the server)
-#   ./update_round.sh --full     # also re-fetch every season of AFL API player stats and coaches votes (+~10 min)
+#   ./update_round.sh            # run every step (~5.5 minutes on the server; longer over ./prod.sh's tunnel)
+#   ./update_round.sh --full     # also re-fetch every season of AFL API player stats and coaches votes (+~6 min on the server)
 #   ./update_round.sh --dry-run  # list the steps without running them
 #
 # Steps 5-14 leave player_matches empty (load_matches.py cascades it away) until "Load player match stats and votes"

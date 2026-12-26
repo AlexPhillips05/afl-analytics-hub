@@ -446,7 +446,11 @@ This file provides full project context for Claude Code. Read this before making
 - Hosting stage 1 live (2026-12-26; `hosting-stage-1`, `hosting-aws`, `hosting-followups`): **www.behindtheposts.au**
   on Vercel, API at **api.behindtheposts.au** on AWS EC2 (Sydney) with the live database, `./prod.sh` as the PC's only
   door to live, nightly S3 backups (restore tested), GitHub Actions CI on pull requests. See Hosting below and
-  `deploy/README.md`. Stage 2 (pipeline on the server, timers, pre-game runs) and stage 3 (ordered deploy job) not started
+  `deploy/README.md`
+- Hosting stage 2 live (2026-12-26; `hosting-stage-2`): the pipeline runs on the server in a container, by systemd
+  timer (update-round Mon/Tue, injuries Wed, lineups Thu/Fri, pre-game runs 50 minutes before each first bounce), one
+  job at a time under a lock, each with a Healthchecks check. A week of unattended runs to 2027-01-02. Vercel Web
+  Analytics and Speed Insights on the site (`vercel-analytics`). Stage 3 (ordered deploy job) not started
 ---
 
 ## Tech Stack
@@ -460,7 +464,7 @@ This file provides full project context for Claude Code. Read this before making
 | Data Extraction | R + fitzRoy package |
 | Database | PostgreSQL 16 (native WSL2 Ubuntu install); R writes via DBI/RPostgres, Python via psycopg2 |
 | Environment | WSL2 Ubuntu 24.04, VS Code |
-| Hosting | Vercel (website), AWS EC2 t4g.small Sydney + Docker Compose (Postgres, API, Caddy), S3 backups, GitHub Actions CI |
+| Hosting | Vercel (website, Web Analytics, Speed Insights), AWS EC2 t4g.small Sydney + Docker Compose (Postgres, API, Caddy, pipeline image) + systemd timers, S3 backups, Healthchecks.io, GitHub Actions CI |
 
 ### Key Package Versions
 - Next.js: 16.x (create-next-app@16.2.9)
@@ -479,13 +483,15 @@ afl-analytics-hub/
 ├── .gitignore                  # Main ignore file (covers venv/, .env, node_modules/, etc.)
 ├── README.md                   # Main project introduction
 ├── CLAUDE.md                   # Overall project development description, references & commands
-├── .gitattributes              # Keeps LF (core.autocrlf): Prisma migrations, *.sh, *.env.example, deploy/**
+├── .gitattributes              # Keeps LF (core.autocrlf): Prisma migrations, *.sh, *.env.example, deploy/**, .dockerignore, data_pipeline/Dockerfile
+├── .dockerignore               # for any build with the repo root as context (the pipeline image): only the update scripts and data_pipeline/, no .env/venv/tests/data
 ├── .github/workflows/ci.yml    # CI on pull requests: pytest (both suites, Postgres service), lint/typecheck/Vitest, R lint
 ├── prod.sh                     # the PC's only door to live: run / upload-models / refresh-local / psql (see Hosting)
 ├── prod.env.example            # template for prod.env (gitignored; server address, no secrets)
 │
-├── deploy/                     # live server (AWS EC2): compose.yml (postgres, api, caddy, migrate), Caddyfile,
-│                               # .env.example, backup.sh (S3), rowcounts.sql, systemd/ (backup timer), README.md (runbook)
+├── deploy/                     # live server (AWS EC2): compose.yml (postgres, api, caddy, migrate, pipeline), Caddyfile,
+│                               # .env.example, backup.sh (S3), rowcounts.sql, job_lib.sh + run_job.sh (pipeline jobs: lock,
+│                               # Healthchecks), pregame_scheduler.sh, systemd/ (backup and pipeline timers), README.md (runbook)
 │
 ├── backend/                    # FastAPI — serves predictions as JSON (read-only; no model code)
 │   ├── Dockerfile              # API image for the server (python:3.12-slim, non-root); .dockerignore
@@ -507,7 +513,10 @@ afl-analytics-hub/
 │   ├── exploreFitzRoy.R        # R script exploring fitzRoy data endpoints (writes sample_*.csv)
 │   ├── exploreSquiggle.py      # Empty placeholder: Squiggle exploration is paused
 │   ├── .env.example            # template for data_pipeline/.env (DATABASE_URL, TEST_DATABASE_URL), the one secrets file
-│   ├── db_connection.R         # R: shared connect_db() / replace_table_rows() for the fetch scripts
+│   ├── Dockerfile              # the pipeline image btp-pipeline (Ubuntu 24.04, R 4.3.3 + fitzRoy 1.7.0, Python 3.12)
+│   ├── pipeline_env.sh         # sourced by the update scripts: database check (DATABASE_URL, else local PostgreSQL), venv if present
+│   ├── pregame_times.py        # today's pre-game run times (PREGAME_MINUTES 50 before each first bounce) for the scheduler
+│   ├── db_connection.R         # R: shared connect_db() / replace_table_rows() / replace_season_rows() / fetch_seasons() for the fetch scripts
 │   ├── fetch_results.R         # R: AFL Tables results 2000–present -> raw_afltables_results
 │   ├── fetch_player_stats.R    # R: AFL Tables player stats 2000–present -> raw_afltables_player_stats
 │   ├── fetch_fixture.R         # R: AFL fixture (AFL API) 2022–next season -> raw_afl_fixture
@@ -684,13 +693,13 @@ npm run lint && npm run typecheck
 ```
 
 ### Running the data pipeline
-After a round: `./update_round.sh` runs the after-results steps below in order (fetch results, player stats and fixture;
-load; Elo history; fetch AFL API player stats and coaches votes; load player matches; tips + ladder; Brownlow steps; fetch club lists; load lists; injury list; "Project fantasy (pre-lineups)"; "Project fantasy season"; then tips again with expected lineups and the Brownlow projection again) and stops at the first failure (`--dry-run` lists them). `./dev.sh` starts PostgreSQL,
+After a round: `./update_round.sh` runs the after-results steps below in order (fetch results, AFL Tables player stats, fixture and AFL API player stats, all before the loads that empty the player tables; load matches, team stats, fixture; market tips; weather; Elo history; fetch coaches votes; load player matches; tips + ladder; Brownlow steps; fetch club lists; load lists; injury list; "Project fantasy (pre-lineups)"; wet adjustment; "Project fantasy season"; then tips again with expected lineups, the Brownlow projection again and player trends) and stops at the first failure (`--dry-run` lists them; `--full` re-fetches every season of AFL API player stats and coaches votes, once each off-season). `./dev.sh` starts PostgreSQL,
 the API and the website for local development; `./stop.sh` stops any API or website left running (ports 8000, 3000,
 3200).
 `./update_lineups.sh` (fetch lineups, tip with the sheets, project fantasy) runs after Thursday's extended squads and Friday's final teams.
 `./update_injuries.sh` (fetch + load the injury list, project fantasy season, tip, project Brownlow, project fantasy next round) runs on Wednesday evenings
 (AFL.com.au usually updates the list Wednesday afternoon AWST).
+On the live site these run on the server by timer (see Hosting); the commands below are for the local sandbox or `./prod.sh run`.
 ```bash
 cd ~/PersonalProjects/afl-analytics-hub/database && npm run migrate:deploy   # apply schema migrations
 cd ~/PersonalProjects/afl-analytics-hub
@@ -706,8 +715,8 @@ python data_pipeline/report_features.py        # Layer 2 feature report (2010–
 python data_pipeline/train_layer2.py           # Layer 2 CV + holdout + final model (~20 s)
 python data_pipeline/seed_backtest.py          # 2022–2026 backtest tips (re-run after load_matches.py + load_fixture.py)
 python data_pipeline/predict_round.py          # live tips + current ratings: run before each round and after results
-Rscript data_pipeline/fetch_player_stats_afl.R # AFL API player stats 2012–present -> raw_afl_player_stats (several minutes)
-Rscript data_pipeline/fetch_coaches_votes.R    # coaches votes -> raw_coaches_votes (per played round)
+Rscript data_pipeline/fetch_player_stats_afl.R # AFL API player stats, latest season -> raw_afl_player_stats (~30 s; --all: 2012 on, ~8 min)
+Rscript data_pipeline/fetch_coaches_votes.R    # coaches votes, latest season -> raw_coaches_votes (per played round; --all: 2012 on)
 python data_pipeline/load_player_matches.py    # players + player_matches with coaches and Brownlow votes (~16 s)
 python data_pipeline/estimate_brownlow.py      # live Brownlow estimates for played games (locked once written)
 python data_pipeline/project_brownlow.py       # live Brownlow count projection for the latest season (replaces that round only)
@@ -755,15 +764,16 @@ Integration tests use `afl_analytics_test` and empty it on each run. After addin
 
 ---
 
-## Hosting (stage 1 live since 2026-12-26)
+## Hosting (stages 1 and 2 live since 2026-12-26)
 
-Spec: `docs/superpowers/specs/2026-12-26-hosting-design.md`; plan `docs/superpowers/plans/2026-12-26-hosting-stage-1.md`;
+Spec: `docs/superpowers/specs/2026-12-26-hosting-design.md`; plans `docs/superpowers/plans/2026-12-26-hosting-stage-1.md`, `…-stage-2.md`;
 server runbook: `deploy/README.md`.
 - **Website:** Vercel, Hobby plan (project `behind-the-posts`, root `frontend/`, functions in `syd1`, env `API_URL`
   = `https://api.behindtheposts.au` and `API_KEY` for Production and Preview). `www.behindtheposts.au` is the main
   address; `behindtheposts.au` redirects to it (308). Deploys itself on merge to `main` (preview deployments for
   other branches also read the live API) until stage 3 adds the ordered deploy job. Until then, when a release changes
-  the API or schema, update the server first, then merge
+  the API or schema, update the server first, then merge. Vercel Web Analytics and Speed Insights (`@vercel/analytics`,
+  `@vercel/speed-insights`, in `app/layout.tsx`; cookieless; enabled in the Vercel dashboard; report only on Vercel)
 - **DNS:** Porkbun: A `@` 216.198.79.1 and CNAME `www` (Vercel's values), A `api` 3.105.63.128; MX/SPF are Porkbun's
   email forwarding (contact@behindtheposts.au): keep them
 - **Server:** AWS EC2 t4g.small (arm64, Ubuntu 24.04 LTS), Sydney `ap-southeast-2`, Elastic IP `3.105.63.128`,
@@ -782,20 +792,29 @@ server runbook: `deploy/README.md`.
   every `DATABASE_URL` connection (Python `db/connection.py`, R `db_connection.R`; default `afl_analytics`).
   `prod.env` (gitignored) holds `PROD_SSH=deploy@3.105.63.128`. The SSH key has a passphrase: `eval "$(ssh-agent -s)"
   && ssh-add` once per terminal. `PROD_DRY_RUN=1` prints the commands
-- **Pipeline (stage 1):** run the update scripts from the PC against live: `./prod.sh run ./update_round.sh` etc.
-  (first full run 2026-12-26: all 27 steps in 18 min 50 s; ~10 min is the AFL API player stats and coaches votes
-  re-fetching every season since 2012, ~6 min is small loads paying a Perth-Sydney round trip per query).
-  `update_round.sh` empties and rebuilds tables (`load_matches.py` cascades away player_matches, team stats and Elo
-  ratings, and unlinks fixtures), so the live site shows partial data during a run (player_matches was empty ~12 min):
-  run it at quiet times. The tunnel has keepalives; if a run fails midway, re-run it. Stage 2 moves the pipeline onto
-  the server
+- **Pipeline (stage 2, on the server since 2026-12-26):** image `btp-pipeline` (`data_pipeline/Dockerfile`:
+  Ubuntu 24.04, R 4.3.3 + fitzRoy 1.7.0, Python 3.12; models mounted read-only from `/srv/behindtheposts/models`),
+  run by `deploy/run_job.sh <job>` under the lock `/srv/behindtheposts/pipeline.lock` with a Healthchecks check per
+  job (`HC_<JOB>_URL` in `deploy/.env`; email + ntfy). Timers (AWST): `update-round` Mon and Tue 20:00,
+  `update-injuries` Wed 19:00, `update-lineups` Thu and Fri 17:00, `pregame-scheduler` daily 06:00 (and 2 min after
+  boot), which refreshes the fixture and sets `pregame` runs (`update_lineups.sh`) 50 minutes before each first bounce
+  (`data_pipeline/pregame_times.py`, `PREGAME_MINUTES`). A job waits up to 2 h for the lock (pre-game 40 min).
+  `update_round.sh` takes 5 min 28 s on the server, peak memory 908 MiB (resize to t4g.medium if a peak passes
+  1.5 GiB); the AFL API player stats and coaches votes fetch only the latest season (`--full` / `--all` for every
+  season: 11 min 27 s; once each off-season), and a fetch never empties a season the table holds. The fetches run
+  before `load_matches.py` empties the player tables (empty from "Load matches" to "Load player match stats", no
+  longer during the big fetches; was ~12 min over the tunnel). By hand:
+  `sudo ./run_job.sh <job> [command...]` on the server. `./prod.sh run` is the fallback and holds the same lock
+  (it refuses while a job runs). Pause the `btp pregame` check in the off-season
 - **Backups:** nightly 03:00 AWST to `s3://btp-backups-xzrymn` (`deploy/backup.sh`, `btp-backup.timer`; `daily/` 15
   days, `weekly/` 57, `pre-migrate/` 31 by lifecycle rules; versioned, old versions kept 7 days; the role can't delete).
   Healthchecks.io check "btp backup" (1 day + 2 h grace) alerts by email and ntfy. Restore tested 2026-12-26 (40 tables
   matched)
-- **Releases:** additive migrations (`./backup.sh --pre-migrate && docker compose --profile tools run --rm migrate` on
-  the server), then pipeline/models, then API (`docker compose up -d --build`), then website. Model changes only between
-  the Grand Final and Round 1
+- **Releases:** additive migrations under the pipeline lock (`flock /srv/behindtheposts/pipeline.lock sh -c
+  './backup.sh --pre-migrate && docker compose --profile tools run --rm migrate'` on the server), then pipeline/models
+  (`docker compose --profile tools build pipeline` if `data_pipeline/` or the update scripts changed; models by
+  `./prod.sh upload-models`), then API (`docker compose up -d --build`), then website. Model changes only between the
+  Grand Final and Round 1
 - **CI:** `.github/workflows/ci.yml` on pull requests: data_pipeline and backend pytest (Postgres service,
   `migrate:deploy:test`), frontend lint + typecheck + Vitest, R lint of changed R files
 
@@ -835,8 +854,8 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `ladder_projections` | `predict_round.py`, `project_ladder.py`, `seed_ladder_backtest.py` | One row per season × `after_round` (−1 pre-season) × `source` (`live` / `backtest`) × club: expected wins/points/percentage, finals/top-4/first chances, finishing-place shares; a live run replaces only its round; `seed_ladder_backtest.py` replaces every backtest row |
 | `rating_scale` | `predict_round.py` | One row: points of predicted margin per Elo point (margin model's `elo_diff` slope, or Elo's own scale) |
 | `elo_season_ratings` | `predict_round.py` | Each club's rating for its next game in the latest fixtured season (carried over before it starts) |
-| `raw_afl_player_stats` | `fetch_player_stats_afl.R` | AFL API player stats per player per match, 2012 onwards (incl. `kick_ins_play_on` 2021+, `ruck_contests` 2012+); values untouched apart from renaming; fully replaced each fetch; no FKs |
-| `raw_coaches_votes` | `fetch_coaches_votes.R` | AFL Coaches Association votes (5-4-3-2-1) for home-and-away games as fitzRoy returns them; `round_index` = position in the season; fully replaced; no FKs |
+| `raw_afl_player_stats` | `fetch_player_stats_afl.R` | AFL API player stats per player per match, 2012 onwards (incl. `kick_ins_play_on` 2021+, `ruck_contests` 2012+); values untouched apart from renaming; latest season replaced each fetch (`--all`: every season); refuses to empty a stored season; no FKs |
+| `raw_coaches_votes` | `fetch_coaches_votes.R` | AFL Coaches Association votes (5-4-3-2-1) for home-and-away games as fitzRoy returns them; `round_index` = position in the season; latest season replaced each fetch (`--all`: every season); refuses to empty a stored season; no FKs |
 | `players` | `load_player_matches.py`, `load_fantasy_lists.py` | AFL API players; upserted, never deleted (estimates reference them); the lists load adds `date_of_birth`, `debut_year`, `draft_year` (the AFL position stays in `raw_afl_squads`) |
 | `player_matches` | `load_player_matches.py` | One row per player per played match (2012+) with coaches and Brownlow votes, and role stats (CBAs, kick-ins and `kick_ins_play_on` 2021+, `ruck_contests` 2012+); rebuilt each load; cascades from `matches` |
 | `brownlow_projections` | `project_brownlow.py`, `replay_brownlow.py` | One row per season x round x source x player (contenders with p_win > 0 plus the top 30): votes so far, expected total, 10th/90th pct, p_win (null if ineligible), p_top3; live re-run replaces that round only, replay replaces all backtest rows |
@@ -941,7 +960,9 @@ main        — always working; merge a feature branch in once its tests pass
 ├── cleanup                          ✅ merged (ladder movement markers; bookmakers' record; ladder replays with lineups; wet weather on This round)
 ├── hosting-stage-1                  ✅ merged (API key, name guard, Dockerfile, compose, prod.sh, backups, CI)
 ├── hosting-aws                      ✅ merged (backups to S3 through the server's IAM role)
-├── hosting-followups                ← CURRENT (site live; migrate image node:24, LF line endings, server runbook, Hosting section)
+├── hosting-followups                ✅ merged (site live; migrate image node:24, LF line endings, server runbook, Hosting section)
+├── hosting-stage-2                  ✅ merged (pipeline on the server: image, timers, pre-game scheduler, latest-season fetches)
+├── vercel-analytics                 ← CURRENT (Vercel Web Analytics + Speed Insights; stage 2 docs)
 └── ...
 ```
 

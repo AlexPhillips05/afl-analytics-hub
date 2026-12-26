@@ -14,21 +14,65 @@ docker compose ps                         # postgres (healthy), api, caddy shoul
 docker compose logs --tail 50 api         # API errors
 docker compose logs --tail 50 caddy       # HTTPS certificate problems
 curl -s https://api.behindtheposts.au/health   # {"status":"ok","database":"ok"}
-systemctl list-timers btp-backup.timer    # next backup, 03:00 AWST
+systemctl list-timers 'btp-*'             # next backup (03:00 AWST) and pipeline jobs
 ```
 
-## Release (stage 1, by hand)
+## Release (by hand until stage 3)
 
 Order: migration, then pipeline/models, then API, then website.
 
 ```bash
 git pull --ff-only
-./backup.sh --pre-migrate && docker compose --profile tools run --rm migrate   # only if the release adds a migration
-docker compose up -d --build                                                   # rebuild and restart the API
+# only if the release adds a migration: under the pipeline lock, so it never lands in the middle of a job
+flock /srv/behindtheposts/pipeline.lock sh -c './backup.sh --pre-migrate && docker compose --profile tools run --rm migrate'
+docker compose --profile tools build pipeline   # only if the release changes data_pipeline/ or the update scripts
+docker compose up -d --build                    # rebuild and restart the API
 ```
 
-Pipeline steps and model files go from the PC: `./prod.sh run <command>` and `./prod.sh upload-models` (repo root).
-The website deploys itself when the branch is merged to `main` (Vercel).
+The next pipeline job uses the rebuilt image. New model files go from the PC: `./prod.sh upload-models` (repo root;
+between seasons only). The website deploys itself when the branch is merged to `main` (Vercel).
+
+## Pipeline jobs
+
+The pipeline runs in the `pipeline` container (image `btp-pipeline`, `data_pipeline/Dockerfile`), one job at a time
+(lock `/srv/behindtheposts/pipeline.lock`), each pinging its Healthchecks check (`HC_<JOB>_URL` in `.env`, pasted
+unquoted; email + ntfy). Models are mounted read-only from `/srv/behindtheposts/models`.
+
+| Timer | When (AWST) | Runs |
+|---|---|---|
+| `btp-update-round.timer` | Mon, Tue 20:00 | `./update_round.sh` |
+| `btp-update-injuries.timer` | Wed 19:00 | `./update_injuries.sh` |
+| `btp-update-lineups.timer` | Thu, Fri 17:00 | `./update_lineups.sh` |
+| `btp-pregame-scheduler.timer` | daily 06:00 (and 2 min after boot) | refreshes the fixture, sets `btp-pregame-*` one-off timers 50 min before each first bounce, each running `./update_lineups.sh` |
+
+```bash
+systemctl list-timers 'btp-*'                              # what runs next (pre-game timers appear after 6am on game days)
+sudo journalctl -u 'btp-job@*' -u 'btp-pregame-*' --since today --no-pager   # today's job output
+sudo ./run_job.sh update-round                             # a job by hand (waits if another is running)
+sudo ./run_job.sh update-round ./update_round.sh --full    # once each off-season: re-fetch every season
+docker compose --profile tools build pipeline              # after a merge that changes data_pipeline/ or the update scripts
+```
+
+- A job waits up to 2 hours for the lock (a pre-game run 40 minutes), then fails and alerts.
+- `./prod.sh run` from the PC is the fallback. It holds the same lock and refuses while a job runs.
+- The `btp pregame` check matters only in season: pause it after the Grand Final (its first ping in March un-pauses it).
+- The timer unit files live in `systemd/`. After changing one: `sudo cp systemd/<unit> /etc/systemd/system/ && sudo
+  systemctl daemon-reload`.
+
+Trouble:
+- A start time moved after 6am, or the scheduler failed: `sudo ./pregame_scheduler.sh` (runs already set are
+  skipped). If the 6am fixture refresh fails, the scheduler still schedules from the stored fixture and then alerts.
+- A dropped `./prod.sh run` can hold the lock until sshd drops the session: `sudo fuser -v /srv/behindtheposts/pipeline.lock`.
+- A job killed by its timeout can leave its container running: `docker ps --filter name=btp-pipeline-run`.
+- The deploy user reads the journal only with `sudo`.
+
+### Stage 2 rolled out
+
+- 2026-12-26: image built on the server in 11 min 38 s (disk 56% used afterwards). `update_round.sh` 5 min 28 s,
+  peak memory 908 MiB (t4g.small is enough; resize to t4g.medium if a peak passes 1.5 GiB); `--full` 11 min 27 s.
+  A deliberate failure alerted (email + ntfy). The scheduler set two fake pre-game runs 50 minutes ahead; both waited
+  on a held lock, then ran one after the other (about 50 s each). `./prod.sh run` was refused while the lock was held
+  and released it after a normal finish and after Ctrl+C. Timers enabled; a week of unattended runs to 2027-01-02.
 
 ## Backups
 
