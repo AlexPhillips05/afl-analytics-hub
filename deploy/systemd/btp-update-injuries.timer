@@ -1,0 +1,10 @@
+[Unit]
+Description=Behind the Posts: injury list (Wednesday 7pm AWST)
+
+[Timer]
+OnCalendar=Wed *-*-* 19:00:00 Australia/Perth
+Persistent=true
+Unit=btp-job@update-injuries.service
+
+[Install]
+WantedBy=timers.target

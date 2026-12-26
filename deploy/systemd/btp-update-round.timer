@@ -1,0 +1,10 @@
+[Unit]
+Description=Behind the Posts: update after the round (Monday and Tuesday 8pm AWST)
+
+[Timer]
+OnCalendar=Mon,Tue *-*-* 20:00:00 Australia/Perth
+Persistent=true
+Unit=btp-job@update-round.service
+
+[Install]
+WantedBy=timers.target
