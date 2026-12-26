@@ -7,7 +7,6 @@ from itertools import groupby
 
 import psycopg2
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import queries
@@ -25,11 +24,13 @@ from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlay
                          TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason, TrendBoard, TrendSeason,
                          RoleBoard, RoleSeason)
 from app.roles import FIRST_SEASON as ROLE_FIRST_SEASON, STATS as ROLE_STATS, RoleGame, build_board
+from app.security import api_key_middleware
 from app.trends import (DEFAULT_MEASURE, DEFAULT_WINDOW, DIRECTIONS, VIEW_MEASURES, VIEWS, WINDOWS, TrendRecord, gap,
                         matches, rank_records, values)
 
 app = FastAPI(title="AFL Analytics Hub API", version="0.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["GET"])  # Next.js dev
+# Only the website's server calls the API (browsers never do), so no CORS; every path but /health needs X-API-Key.
+app.middleware("http")(api_key_middleware)
 
 
 @app.exception_handler(psycopg2.OperationalError)
