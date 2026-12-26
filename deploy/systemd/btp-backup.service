@@ -1,5 +1,5 @@
 [Unit]
-Description=Behind the Posts: back up the live database to B2
+Description=Behind the Posts: back up the live database to S3
 After=docker.service
 Requires=docker.service
 
