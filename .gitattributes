@@ -3,3 +3,8 @@ database/prisma/migrations/** text eol=lf
 
 # Shell scripts must stay LF or bash fails on the carriage returns.
 *.sh text eol=lf
+
+# Files the server reads or bash sources: keep LF on every checkout (core.autocrlf would add \r, which breaks
+# `source` and SSH port specs; prod.env copied from a CRLF template failed on 2026-12-26).
+*.env.example text eol=lf
+deploy/** text eol=lf

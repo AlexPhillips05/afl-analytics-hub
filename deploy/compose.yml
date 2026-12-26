@@ -45,7 +45,7 @@ services:
       - api
 
   migrate:
-    image: node:24-slim
+    image: node:24                     # full image: Prisma needs OpenSSL (slim lacks it: "failed to detect openssl")
     profiles: ["tools"]
     working_dir: /database
     environment:

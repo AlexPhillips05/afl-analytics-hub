@@ -3,7 +3,8 @@
 # Pings Healthchecks at start and end, and /fail with the log tail on any error.
 # rclone authenticates with the server's IAM role (RCLONE_CONFIG_S3_ENV_AUTH=true: no stored keys). The role may only
 # list, read and write the bucket, never delete: retention is the bucket's lifecycle rules (daily/ 15 days, weekly/
-# 57 days, pre-migrate/ 31 days; see the plan's Task 12), so a compromised server can't wipe the backups.
+# 57 days, pre-migrate/ 31 days; see the plan's Task 12), so a compromised server can't wipe the backups. The bucket
+# is versioned and the role can't delete versions, so an overwritten dump also survives (old versions kept 7 days).
 set -euo pipefail
 case "$#:${1:-}" in
   0:|1:--pre-migrate) ;;
