@@ -31,3 +31,23 @@ def test_a_later_result_does_not_change_an_earlier_checkpoint():
     b = backtest_runs(season(2021) + season(2022, d_goals=20), LINE, seasons=[2022], simulations=200)   # round 2 game
     assert a[:2] == b[:2]
     assert a[2] != b[2]
+
+
+def test_each_checkpoint_goes_through_the_lineup_shift_before_simulating():
+    import dataclasses
+
+    from ladder.simulate import Remaining
+
+    seen = []
+
+    def home_always_wins(cp):
+        seen.append(cp.after_round)
+        return dataclasses.replace(cp, remaining=[Remaining(r.home, r.away, 1.0, 30.0) for r in cp.remaining])
+
+    plain = backtest_runs(season(2021) + season(2022), LINE, seasons=[2022], simulations=200)
+    shifted = backtest_runs(season(2021) + season(2022), LINE, seasons=[2022], simulations=200,
+                            lineups=home_always_wins)
+    assert seen == [None, 1, 2]
+    a_first = {p.team: p.first for p in shifted[0][3]}
+    assert a_first["A"] == 1.0                       # A is home in every round: wins all three
+    assert plain[0][3] != shifted[0][3]
