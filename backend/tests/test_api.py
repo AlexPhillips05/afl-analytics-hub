@@ -124,3 +124,16 @@ def test_tips_round_trip_every_note_tag(client, test_url):
     assert [n["change"] for n in got] == ["out", "left", "back", "new", "out_since", "in"]
     assert got[4]["elo"] is None and got[4]["since"] == "2026 R20"
     assert got[5]["since"] is None
+
+
+def test_tips_games_carry_their_weather(client, test_url):
+    body = client.get("/api/tips", params={"season": 2027, "round": 1}).json()
+    assert {g["weather"] is None for g in body["games"]} == {True}
+    conn = psycopg2.connect(test_url)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("INSERT INTO fixture_weather (fixture_id, kind, rain_mm, wind_kmh) VALUES ('F27-1b', 'forecast', 9.6, 22)")
+    finally:
+        conn.close()
+    games = {g["fixture_id"]: g for g in client.get("/api/tips", params={"season": 2027, "round": 1}).json()["games"]}
+    assert games["F27-1b"]["weather"] == {"kind": "forecast", "rain_mm": pytest.approx(9.6), "wind_kmh": pytest.approx(22.0)}

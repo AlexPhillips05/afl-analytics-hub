@@ -348,6 +348,24 @@ export default function AboutFantasyPage() {
         </p>
       </Section>
 
+      <Section id="wet-weather" title="Wet weather">
+        <p>
+          Rain changes what players do more than how many points get scored. In 2012 to 2021, games with 15mm or more of
+          rain at the ground had about 25% fewer marks, 16% fewer goals and 10% fewer handballs than an average game, and
+          22% more tackles. So the This round view tags a game &ldquo;Wet&rdquo; when 5mm or more of rain is forecast at
+          the ground that day (Docklands has a roof, so never), and adjusts each player&apos;s score in it by his own mix
+          of stats: a marking forward drops, a tackling midfielder rises. The model&apos;s own figure is still in each
+          score&apos;s tooltip, and the season rankings aren&apos;t adjusted.
+        </p>
+        <p>
+          The adjustment was fitted on 2012 to 2021 and tested once on the 2022 to 2026 projections, using the rain
+          that fell: in the 113 wet games it lowered the average miss from 16.10 to 15.98 points. Part of that comes
+          from those seasons&apos; projections running a little high everywhere; giving dry games the same adjustment
+          helps about a third as much, so most of the gain is the rain. Forecasts come from Open-Meteo and are only
+          as good as the forecast: rain a few days out is uncertain, and the tag updates as the game gets closer.
+        </p>
+      </Section>
+
       <p className="text-sm">
         <Link href="/fantasy" className="font-semibold underline">
           Back to the fantasy rankings

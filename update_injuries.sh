@@ -18,20 +18,23 @@ fi
 # shellcheck disable=SC1091
 source data_pipeline/venv/bin/activate
 
-echo "== 1/6 Fetch the injury list (AFL.com.au)"
+echo "== 1/7 Fetch the injury list (AFL.com.au)"
 Rscript data_pipeline/fetch_injury_list.R
 echo
-echo "== 2/6 Load injury reports"
+echo "== 2/7 Load injury reports"
 python data_pipeline/load_injury_list.py
 echo
-echo "== 3/6 Project fantasy season"
+echo "== 3/7 Project fantasy season"
 python data_pipeline/project_fantasy_season.py
 echo
-echo "== 4/6 Tip with the new chances of playing (and project the ladder)"
+echo "== 4/7 Tip with the new chances of playing (and project the ladder)"
 python data_pipeline/predict_round.py
 echo
-echo "== 5/6 Project Brownlow count"
+echo "== 5/7 Project Brownlow count"
 python data_pipeline/project_brownlow.py
 echo
-echo "== 6/6 Project fantasy (next round)"
+echo "== 6/7 Project fantasy (next round)"
 python data_pipeline/project_fantasy.py
+echo
+echo "== 7/7 Wet-weather adjustment of the fantasy projections (this week's forecasts)"
+python data_pipeline/adjust_fantasy_weather.py

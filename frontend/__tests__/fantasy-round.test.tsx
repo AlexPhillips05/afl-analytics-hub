@@ -13,7 +13,7 @@ beforeEach(() => push.mockClear());
 
 const fixture = (id: string, home: string, away: string, over: Partial<FantasyFixture> = {}): FantasyFixture => ({
   fixture_id: id, start_time: "2027-03-17T08:30:00Z", home, away, venue: "S.C.G.", home_win_prob: 0.6, pred_home_margin: 9.4,
-  home_score: null, away_score: null, ...over,
+  home_score: null, away_score: null, weather: null, ...over,
 });
 
 const est = (fixture_id: string, team: string, name: string, score: number,
@@ -101,6 +101,36 @@ describe("lib: round view helpers", () => {
 
 describe("FantasyRoundGames", () => {
   const params = parseFantasyParams({ view: "round", game: "10" });
+
+  test("a wet game carries the wet tag on its time line, and the key explains it; dry games carry none", () => {
+    const wet = round(twoGames.games, [
+      fixture("f1", "Sydney", "Geelong", { weather: { kind: "forecast", rain_mm: 12.4, wind_kmh: 30 } }),
+      fixture("f2", "Fremantle", "Footscray", { start_time: "2027-03-18T09:10:00Z",
+        weather: { kind: "forecast", rain_mm: 1.2, wind_kmh: 10 } }),
+    ]);
+    render(<FantasyRoundGames data={wet} params={params} season={2026} panelRound={9} source="backtest" />);
+    const [first, second] = screen.getAllByRole("article");
+    expect(within(first).getByTitle("Wet: 12mm of rain forecast at the ground on the day")).toHaveTextContent("Wet · 12mm forecast");
+    expect(within(second).queryByText(/Wet/)).toBeNull();
+    expect(screen.getByText(/^Wet: 5mm or more of rain/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Read about weather effects on fantasy" })).toHaveAttribute(
+      "href", "/about/fantasy#wet-weather");
+  });
+
+  test("a wet-adjusted score is the one shown, ranked by it, with the model's own in its title", () => {
+    const games = twoGames.games.map((g) => (g.name === "Errol Gulden" ? { ...g, wet_expected_score: 113.4 } : g));
+    render(<FantasyRoundGames data={round(games, twoGames.fixtures)} params={params} season={2026} panelRound={9}
+                              source="backtest" />);
+    const [first] = screen.getAllByRole("article");
+    const names = within(first).getAllByRole("link").map((a) => a.getAttribute("data-player-link"));
+    expect(names).toEqual(["errol-gulden", "chad-warner", "max-holmes"]);   // Sydney: Gulden 113 (wet, model 104) > Warner 112
+    expect(within(first).getByTitle("Wet-adjusted from the model's 104")).toHaveTextContent("113");
+  });
+
+  test("no wet key when no game is wet", () => {
+    render(<FantasyRoundGames data={twoGames} params={params} season={2026} panelRound={9} source="backtest" />);
+    expect(screen.queryByText(/^Wet: 5mm or more of rain/)).toBeNull();
+  });
 
   test("a block per fixture with its clubs' columns, sorted by expected score", () => {
     render(<FantasyRoundGames data={twoGames} params={params} season={2026} panelRound={9} source="backtest" />);

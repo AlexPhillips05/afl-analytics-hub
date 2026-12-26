@@ -18,11 +18,21 @@ fi
 # shellcheck disable=SC1091
 source data_pipeline/venv/bin/activate
 
-echo "== 1/3 Fetch team sheets (AFL API)"
+echo "== 1/6 Fetch team sheets (AFL API)"
 Rscript data_pipeline/fetch_lineups.R
 echo
-echo "== 2/3 Tip with the team sheets (and project the ladder)"
+echo "== 2/6 Tip with the team sheets (and project the ladder)"
 python data_pipeline/predict_round.py
 echo
-echo "== 3/3 Project fantasy scores"
+echo "== 3/6 Project fantasy scores"
 python data_pipeline/project_fantasy.py
+echo
+# The forecast closest to the game: This round's wet tags (display only; Open-Meteo, one request per ground)
+echo "== 4/6 Fetch the weather (Open-Meteo)"
+Rscript data_pipeline/fetch_weather.R
+echo
+echo "== 5/6 Load fixture weather"
+python data_pipeline/load_weather.py
+echo
+echo "== 6/6 Wet-weather adjustment of the fantasy projections"
+python data_pipeline/adjust_fantasy_weather.py

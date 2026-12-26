@@ -103,3 +103,14 @@ export const MenuIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M2 3.5h12M2 8h12M2 12.5h12" />
   </Icon>
 );
+
+/**
+ * A rain cloud: the wet-weather tag. The cloud on the grid's upper two thirds, three slanted strokes of rain below with
+ * round caps (the one exception to the square caps, so the rain reads as falling drops; developer's call 2026-12-25).
+ */
+export const RainCloudIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M4.5 9.5h7.25a2.75 2.75 0 0 0 0-5.5h-.4A3.75 3.75 0 0 0 4.2 5.1 2.25 2.25 0 0 0 4.5 9.5Z" />
+    <path d="M4.9 12.3 4.1 14.2M8.4 12.3 7.6 14.2M11.9 12.3 11.1 14.2" strokeLinecap="round" />
+  </Icon>
+);
