@@ -29,7 +29,8 @@ test("2027 Round 1: nine games, opening with Sydney v Geelong", async ({ page })
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Round 1 · 2027");
   await expect(page.getByRole("article")).toHaveCount(9);
-  await expect(page.getByRole("article", { name: "Sydney Swans v Geelong Cats" })).toContainText("SYD 62%");
+  // Live tips are re-predicted until first bounce, so check the shape, not today's numbers.
+  await expect(page.getByRole("article", { name: "Sydney Swans v Geelong Cats" })).toContainText(/(SYD|GEE) \d{1,2}%/);
 });
 
 test("a backtest round shows results", async ({ page }) => {
@@ -46,7 +47,7 @@ test("a game's working opens on demand", async ({ page }) => {
 
   const row = page.getByRole("article", { name: "Sydney Swans v Geelong Cats" });
   await row.getByRole("button", { name: "Working" }).click();
-  await expect(row.getByText("Gap 82 Elo points to Sydney")).toBeVisible();
+  await expect(row.getByText(/^Gap \d+ Elo points to (Sydney|Geelong)$/)).toBeVisible();
 });
 
 test("choosing a round in the picker navigates to it", async ({ page }) => {
