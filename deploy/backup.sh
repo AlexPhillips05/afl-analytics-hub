@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Nightly backup of the live database to Backblaze B2 (run by btp-backup.timer; --pre-migrate before migrations).
+# Nightly backup of the live database to Amazon S3 (run by btp-backup.timer; --pre-migrate before migrations).
 # Pings Healthchecks at start and end, and /fail with the log tail on any error.
+# rclone authenticates with the server's IAM role (RCLONE_CONFIG_S3_ENV_AUTH=true: no stored keys). The role may only
+# list, read and write the bucket, never delete: retention is the bucket's lifecycle rules (daily/ 15 days, weekly/
+# 57 days, pre-migrate/ 31 days; see the plan's Task 12), so a compromised server can't wipe the backups.
 set -euo pipefail
 case "$#:${1:-}" in
   0:|1:--pre-migrate) ;;
@@ -22,13 +25,10 @@ kind=daily; name="btp-$(date +%F).dump"
 [[ "${1:-}" == "--pre-migrate" ]] && { kind=pre-migrate; name="btp-$(date +%Y%m%d-%H%M%S).dump"; }
 dump="/tmp/$name"
 docker compose -f "$DIR/compose.yml" exec -T postgres pg_dump -Fc -U afl_user afl_analytics_live > "$dump" 2>>"$LOG"
-rclone copyto "$dump" "b2:$B2_BUCKET/$kind/$name" 2>>"$LOG"
+# --s3-no-check-bucket: the bucket exists (Task 12), and the role has no CreateBucket permission.
+rclone copyto --s3-no-check-bucket "$dump" "s3:$S3_BUCKET/$kind/$name" 2>>"$LOG"
 if [[ "$kind" == daily && "$(date +%u)" == 7 ]]; then
-  rclone copyto "$dump" "b2:$B2_BUCKET/weekly/$name" 2>>"$LOG"
+  rclone copyto --s3-no-check-bucket "$dump" "s3:$S3_BUCKET/weekly/$name" 2>>"$LOG"
 fi
 rm -f "$dump"
-# Exit 3 = directory not found (a prefix with no files yet); any other failure still fails the run.
-rclone delete --b2-hard-delete --min-age 15d "b2:$B2_BUCKET/daily" 2>>"$LOG" || [[ $? -eq 3 ]]
-rclone delete --b2-hard-delete --min-age 57d "b2:$B2_BUCKET/weekly" 2>>"$LOG" || [[ $? -eq 3 ]]
-rclone delete --b2-hard-delete --min-age 31d "b2:$B2_BUCKET/pre-migrate" 2>>"$LOG" || [[ $? -eq 3 ]]
 ping "" "$LOG"
