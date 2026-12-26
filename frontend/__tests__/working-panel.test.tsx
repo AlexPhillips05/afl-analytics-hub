@@ -57,3 +57,9 @@ test("each ins-and-outs tag renders", () => {
   expect(text("Out since 2026 R20: Callum Mills")).toBeInTheDocument();
   expect(text("In: Old Mate +5")).toBeInTheDocument();
 });
+
+test("the working shows the bookmakers' tip whether or not they agree", () => {
+  const market = { tip: "Sydney", home_win_prob: 0.66, pred_home_margin: 12.4, tip_correct: null, margin_error: null, bits: null };
+  render(<WorkingPanel game={{ ...UPCOMING, market }} />);
+  expect(screen.getByText(/Bookmakers/).closest("p")).toHaveTextContent("Bookmakers (Squiggle's consensus of the odds): Sydney 66%, by 12 pts");
+});

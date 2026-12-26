@@ -99,6 +99,11 @@
   --share-4: light-dark(#9fd8a4, #2d6a37);
 }
 
+/* 1440px: the record bar folds its bookmakers button and How we measure into its first line (record-market.tsx). */
+@theme {
+  --breakpoint-wide: 90rem;
+}
+
 @theme inline {
   --color-ground: var(--ground);
   --color-surface: var(--surface);

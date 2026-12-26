@@ -19,16 +19,18 @@ def match_bits(p_home: float, home_score: int, away_score: int) -> float:
     return 1 + math.log2(1 - p_home)
 
 
-def summarise(games: list[tuple[float, float, int, int]]) -> dict:
-    """games: (home_win_prob, pred_home_margin, home_score, away_score). Empty -> zero games and null metrics."""
+def summarise(games: list[tuple[float, float | None, int, int]]) -> dict:
+    """games: (home_win_prob, pred_home_margin, home_score, away_score). Empty -> zero games and null metrics.
+    MAE counts the games with a predicted margin (ours always have one; a market tip may not)."""
     n = len(games)
     if n == 0:
         return {"games": 0, "tips_correct": 0, "tip_accuracy": None, "bits_per_game": None, "mae": None}
     correct = sum(tip_correct(p, h, a) for p, _, h, a in games)
+    errors = [abs(m - (h - a)) for _, m, h, a in games if m is not None]
     return {
         "games": n,
         "tips_correct": correct,
         "tip_accuracy": correct / n,
         "bits_per_game": sum(match_bits(p, h, a) for p, _, h, a in games) / n,
-        "mae": sum(abs(m - (h - a)) for _, m, h, a in games) / n,
+        "mae": sum(errors) / len(errors) if errors else None,
     }

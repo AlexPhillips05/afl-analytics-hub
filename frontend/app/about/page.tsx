@@ -139,6 +139,14 @@ export default function AboutPage() {
             </a>{" "}
             uses to rank AFL models.
           </Term>
+          <Term term="Bookmakers">
+            Beside the season record, the betting market&apos;s record on the same games: Squiggle&apos;s
+            &quot;Punters&quot; tips, a consensus of bookmakers&apos; head-to-head odds turned into a win chance and
+            margin, scored the same way. A game where the bookmakers tip the other club is marked under its tip. It is
+            there for comparison only: the model never uses odds. Over 2022 to 2026 they tipped{" "}
+            <strong>70.3%</strong>{" "}(754 of 1,073) to the model&apos;s 70.8%, but scored more bits (210.6 to 201.0):
+            the market&apos;s chances were the better guide, helped by team news and money the model doesn&apos;t see.
+          </Term>
           <Term term="The round strip">
             In the season record, one bar per round: the fluoro part is the share of that round&apos;s tips that came
             in.

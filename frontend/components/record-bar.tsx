@@ -1,15 +1,14 @@
 import type { CSSProperties } from "react";
-import Link from "next/link";
 
-import { ArrowIcon } from "@/components/icons";
-import type { Accuracy, RoundInfo } from "@/lib/api";
+import { RecordTail } from "@/components/record-market";
+import type { Accuracy, Metrics, RoundInfo } from "@/lib/api";
 import { percentOneDp } from "@/lib/format";
 
-function Stat({ value, label }: { value: string; label: string }) {
+function Stat({ value, label, className = "flex" }: { value: string; label: React.ReactNode; className?: string }) {
   return (
-    <div className="flex items-baseline gap-1.5">
-      <dd className="cond order-first text-2xl leading-none text-band-ink">{value}</dd>
-      <dt className="text-xs text-band-muted">{label}</dt>
+    <div className={`${className} items-baseline gap-1.5`}>
+      <dd className="cond order-first text-2xl leading-none text-band-ink lg:text-xl xl:text-2xl">{value}</dd>
+      <dt className="text-xs whitespace-nowrap text-band-muted">{label}</dt>
     </div>
   );
 }
@@ -32,7 +31,7 @@ function RoundStrip({ scored, schedule }: { scored: Accuracy["rounds"]; schedule
       <div
         role="img"
         aria-label={`Tips correct by round: ${scored.length} of ${slots.length} rounds played${summary}`}
-        className="flex h-7 items-end gap-[3px]"
+        className="flex h-7 items-end gap-[3px] lg:gap-[2px] xl:gap-[3px]"
       >
         {slots.map((slot, i) => {
           const r = byRound.get(slot.round_number);
@@ -40,7 +39,7 @@ function RoundStrip({ scored, schedule }: { scored: Accuracy["rounds"]; schedule
             <span
               key={slot.round_number}
               title={r ? `${r.round_name}: ${r.tips_correct} of ${r.games}` : `${slot.round_name}: to come`}
-              className={`flex h-full w-[5px] flex-col justify-end ${r ? "bg-band-track" : "bg-band-slot"}`}
+              className={`flex h-full w-[5px] flex-col justify-end lg:w-1 xl:w-[5px] ${r ? "bg-band-track" : "bg-band-slot"}`}
             >
               {r ? (
                 <span
@@ -53,41 +52,55 @@ function RoundStrip({ scored, schedule }: { scored: Accuracy["rounds"]; schedule
         })}
       </div>
       {/* Lifted 2px so it sits on the same baseline as the stat labels beside it. */}
-      <span aria-hidden="true" className="pb-[2px] text-xs text-band-muted">
-        Correct by round
+      {/* Breaks as "Correct / by round" when the line is short (1024-1439px), one line otherwise. */}
+      <span aria-hidden="true" className="pb-[2px] text-xs leading-4 text-band-muted">
+        Correct <span className="whitespace-nowrap">by round</span>
       </span>
     </div>
+  );
+}
+
+/** The five figures of a record, ours or the bookmakers', in the same order so the two rows line up. */
+function Figures({ m }: { m: Metrics }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-7 lg:col-span-4 lg:grid lg:grid-cols-subgrid lg:gap-x-[normal] wide:col-span-5">
+      <Stat value={`${m.tips_correct}/${m.games}`} label="Tips" />
+      <Stat value={percentOneDp(m.tip_accuracy ?? 0)} label="Correct" />
+      <Stat value={m.mae !== null ? m.mae.toFixed(1) : "–"} label={<>MAE<span className="lg:hidden xl:inline"> (pts)</span></>} />
+      <Stat value={((m.bits_per_game ?? 0) * m.games).toFixed(1)} label="Total bits" />
+      {/* Bits per game: phones (a third row in their 2-column grid), 768-1023px and from 1440px. 640-767px drops it (five
+          figures don't fit one line) and so does 1024-1439px (the room goes to the How we measure / Bookmakers stack). */}
+      <Stat value={(m.bits_per_game ?? 0).toFixed(3)} label="Bits per game" className="flex sm:hidden md:flex lg:hidden wide:flex" />
+    </dl>
   );
 }
 
 /**
  * The season record on the ink band. Pass only an accuracy with games > 0 (see lib/home.ts firstWithGames), and the
  * season's full list of rounds as `schedule` so the round strip can show the rounds still to come.
+ *
+ * Our record and its round strip; then "How we measure" and the bookmakers' record (when there is one: a button that
+ * shows it, hidden by default). From 1024px the bar is one grid: heading, the figures (four to 1439px, five from 1440px),
+ * the strip, and How we measure over the Bookmakers button in the last column; opened, the bookmakers' figures form a
+ * second row in our columns (record-market.tsx). 1024-1279px sets the figures, gaps and strip a little smaller so the
+ * first line fits. Phones and tablets: the button and link on a line of their own.
  */
 export function RecordBar({ accuracy, schedule = [] }: { accuracy: Accuracy; schedule?: RoundInfo[] }) {
-  const { season, source, games, tips_correct, tip_accuracy, bits_per_game, mae, rounds } = accuracy;
-  const label = `${season} season · ${source === "backtest" ? "Backtest" : "Live tips"}`;
+  const { season, source, rounds, market } = accuracy;
+  const heading = "cond text-sm tracking-wide text-band-muted";
   return (
     <section aria-labelledby="record-heading" className="on-band bg-band text-band-ink">
-      <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center gap-x-8 gap-y-3 border-t border-band-rule px-4 py-3 sm:px-8 lg:px-12">
-        <h2 id="record-heading" className="cond text-sm tracking-wide text-band-muted">
-          {label}
+      <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center gap-x-8 gap-y-3 border-t border-band-rule px-4 py-3 sm:px-8 lg:grid lg:grid-cols-[auto_repeat(4,auto)_minmax(0,1fr)_auto] lg:gap-x-4 wide:grid-cols-[auto_repeat(5,auto)_minmax(0,1fr)_auto] lg:px-12 xl:gap-x-7 lg:grid-rows-[auto_0fr] lg:gap-y-0 lg:transition-[grid-template-rows,row-gap] lg:duration-300 lg:ease-out-quart motion-reduce:transition-none lg:has-[[data-bookmakers-open]]:grid-rows-[auto_1fr] lg:has-[[data-bookmakers-open]]:gap-y-3">
+        <h2 id="record-heading" className={heading}>
+          {season} season ·{" "}
+          {/* Two lines between 1024 and 1279px, to leave the first line room for the strip. */}
+          <span className="lg:block xl:inline">{source === "backtest" ? "Backtest" : "Live tips"}</span>
         </h2>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:flex sm:gap-x-7">
-          <Stat value={`${tips_correct}/${games}`} label="Tips" />
-          <Stat value={percentOneDp(tip_accuracy ?? 0)} label="Correct" />
-          <Stat value={(mae ?? 0).toFixed(1)} label="MAE (pts)" />
-          <Stat value={((bits_per_game ?? 0) * games).toFixed(1)} label="Total bits" />
-          <Stat value={(bits_per_game ?? 0).toFixed(3)} label="Bits per game" />
-        </dl>
-        {rounds.length || schedule.length ? <RoundStrip scored={rounds} schedule={schedule} /> : null}
-        <Link
-          href="/about#how-we-measure"
-          className="flex items-center gap-1.5 text-sm font-semibold text-band-ink underline-offset-4 hover:underline lg:ml-auto"
-        >
-          How we measure
-          <ArrowIcon className="size-3.5" />
-        </Link>
+        <Figures m={accuracy} />
+        {rounds.length || schedule.length ? <RoundStrip scored={rounds} schedule={schedule} /> : <span className="hidden lg:block" />}
+        {/* How we measure and the bookmakers' record (hidden until its button is pressed): a line of their own on phones
+            and tablets, stacked in the last column from 1024px (record-market.tsx). */}
+        <RecordTail figures={market ? <Figures m={market} /> : null} />
       </div>
     </section>
   );

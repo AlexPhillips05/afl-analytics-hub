@@ -1,6 +1,7 @@
 import { CrossIcon, EqualsIcon, LockIcon, TickIcon } from "@/components/icons";
 import type { Game } from "@/lib/api";
 import { capitalise, percent, signedBits, tipMarginText } from "@/lib/format";
+import { marketView } from "@/lib/market";
 import { team } from "@/lib/teams";
 
 /** Who was tipped, at what chance, and how it came out. */
@@ -60,7 +61,31 @@ export function TipMarker({ game }: { game: Game }) {
   );
 }
 
-/** The line under the marker: the margin before the game, the result after it. */
+/**
+ * When the betting market tips the other club, one more line under the detail: its club and chance before the game,
+ * its club and a tick or cross once played. Graphite and ink only: the market is never the model's voice (no fluoro).
+ */
+function MarketFlag({ game }: { game: Game }) {
+  const m = marketView(game);
+  if (!m?.disagrees) return null;
+  const Icon = m.correct === null ? null : m.correct ? TickIcon : CrossIcon;
+  return (
+    <span className="flex items-center gap-1 text-xs leading-5 text-muted">
+      Bookmakers:{" "}
+      {/* Once played, the tick or cross replaces the chance (the column is too narrow for both; Working has it). */}
+      <span className="font-semibold text-ink">
+        {m.tipped.code}
+        {Icon ? null : ` ${percent(m.chance)}`}
+      </span>
+      {Icon ? <Icon className="size-3 shrink-0 text-ink" /> : null}
+      {m.correct !== null ? (
+        <span className="sr-only">{m.correct ? " Bookmakers' tip correct" : " Bookmakers' tip wrong"}</span>
+      ) : null}
+    </span>
+  );
+}
+
+/** The line under the marker: the margin before the game, the result after it; a market flag when it disagrees. */
 export function TipDetail({ game }: { game: Game }) {
   const { tipIsHome } = tipOf(game);
   const { result } = game;
@@ -75,22 +100,26 @@ export function TipDetail({ game }: { game: Game }) {
         <span className="text-muted">
           Off by {Math.round(result.margin_error)} pts · {signedBits(result.bits)} bits
         </span>
+        <MarketFlag game={game} />
       </div>
     );
   }
   const margin = capitalise(tipMarginText(game.pred_home_margin, tipIsHome));   // starts its own item: "By 9 pts"
   return (
-    <p className="flex items-center gap-1.5 text-[0.8125rem] leading-5 whitespace-nowrap text-muted">
-      {game.locked ? (
-        <>
-          <LockIcon className="size-3.5" />
-          <span>
-            Locked{" "}<span className="sr-only">at first bounce{" "}</span>· {margin}
-          </span>
-        </>
-      ) : (
-        <span className="font-semibold text-ink">{margin}</span>
-      )}
-    </p>
+    <div className="flex min-w-0 flex-col whitespace-nowrap">
+      <p className="flex items-center gap-1.5 text-[0.8125rem] leading-5 whitespace-nowrap text-muted">
+        {game.locked ? (
+          <>
+            <LockIcon className="size-3.5" />
+            <span>
+              Locked{" "}<span className="sr-only">at first bounce{" "}</span>· {margin}
+            </span>
+          </>
+        ) : (
+          <span className="font-semibold text-ink">{margin}</span>
+        )}
+      </p>
+      <MarketFlag game={game} />
+    </div>
   );
 }
