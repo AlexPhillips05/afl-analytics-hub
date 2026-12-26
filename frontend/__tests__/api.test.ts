@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { API_URL, ApiError, getTips } from "@/lib/api";
 
 afterEach(() => vi.unstubAllGlobals());
+afterEach(() => vi.unstubAllEnvs());
 
 test("builds the URL from the given params and returns the JSON", async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ season: 2026 }), { status: 200 }));
@@ -26,4 +27,22 @@ test("an unreachable API becomes an ApiError with status 0", async () => {
   const error = await getTips({}).catch((e: unknown) => e);
   expect(error).toBeInstanceOf(ApiError);
   expect((error as ApiError).status).toBe(0);
+});
+
+test("sends the API key header when API_KEY is set", async () => {
+  vi.stubEnv("API_KEY", "s3cret");
+  const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await getTips({});
+  expect(fetchMock.mock.calls[0][1]).toEqual({ headers: { "X-API-Key": "s3cret" } });
+});
+
+test("sends no key header when API_KEY is not set (local development)", async () => {
+  vi.stubEnv("API_KEY", "");
+  const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await getTips({});
+  expect(fetchMock.mock.calls[0][1]).toEqual({});
 });
