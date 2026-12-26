@@ -1,6 +1,7 @@
 # data_pipeline/fetch_coaches_votes.R
-# Fetch the AFL Coaches Association votes for every home-and-away round already in `matches`, from 2012, and land
-# them in raw_coaches_votes (a few minutes: one request per round).
+# Fetch the AFL Coaches Association votes for the home-and-away rounds already in `matches` and land them in
+# raw_coaches_votes: by default the latest season only (seconds); --all every season from 2012 (a few minutes: one
+# request per round). A database with no earlier season yet gets every season.
 #
 # Not fitzRoy::fetch_coaches_votes(): it treats every round above 23 as a final, so since 2023 (24-25 home-and-away
 # rounds) the last rounds come back as a stale page. This calls fitzRoy's per-round scraper with finals = FALSE for
@@ -11,7 +12,7 @@
 #
 # The table is owned by Prisma (database/): this script only replaces rows (see db_connection.R).
 #
-# Run from the repo root, after load_matches.py:  Rscript data_pipeline/fetch_coaches_votes.R
+# Run from the repo root, after load_matches.py:  Rscript data_pipeline/fetch_coaches_votes.R [--all]
 
 suppressPackageStartupMessages(library(fitzRoy))
 source("data_pipeline/db_connection.R")
@@ -20,10 +21,15 @@ first_season <- 2012
 
 con <- connect_db()
 on.exit(dbDisconnect(con))
-rounds <- dbGetQuery(con, sprintf(paste(
+rounds_sql <- paste(
   "SELECT season, COUNT(DISTINCT round_number) AS rounds FROM matches",
-  "WHERE NOT is_final AND season >= %d GROUP BY season ORDER BY season"), first_season))
+  "WHERE NOT is_final AND season >= %d GROUP BY season ORDER BY season"
+)
+rounds <- dbGetQuery(con, sprintf(rounds_sql, first_season))
 if (nrow(rounds) == 0) stop("No matches: run load_matches.py first")
+latest <- max(rounds$season)
+wanted <- fetch_seasons(first_season, latest, has_earlier_seasons(con, "raw_coaches_votes", latest))
+rounds <- rounds[rounds$season %in% wanted, , drop = FALSE]
 
 fetch_round <- function(season, round_index) {
   votes <- tryCatch(suppressMessages(fitzRoy:::scrape_coaches_votes(season, round_index, "AFLM", FALSE)),
@@ -54,9 +60,12 @@ for (i in seq_len(nrow(rounds))) {
     pieces[[length(pieces) + 1]] <- piece
   }
 }
-if (length(pieces) == 0) stop("No coaches votes fetched")
-votes <- do.call(rbind, pieces)
+# Nothing at all is a failure when every season was asked for; for the latest season alone it can be a season whose
+# first round isn't published yet (replace_season_rows still refuses to empty a season the table holds).
+if (length(pieces) == 0 && length(wanted) > 1) stop("No coaches votes fetched")
+votes <- if (length(pieces) > 0) do.call(rbind, pieces) else NULL
 
-replace_table_rows(con, "raw_coaches_votes", votes)
-cat(sprintf("Wrote %d coaches-vote rows (%d rounds) to raw_coaches_votes\n", nrow(votes), length(pieces)))
+replace_season_rows(con, "raw_coaches_votes", votes, wanted)
+cat(sprintf("Wrote %d coaches-vote rows (%d rounds) to raw_coaches_votes\n",
+            if (is.null(votes)) 0L else nrow(votes), length(pieces)))
 if (length(missing) > 0) cat(sprintf("Not published (or failed): %s\n", paste(missing, collapse = ", ")))

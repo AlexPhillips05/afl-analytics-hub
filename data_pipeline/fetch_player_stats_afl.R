@@ -1,12 +1,14 @@
 # data_pipeline/fetch_player_stats_afl.R
 # Fetch every AFL player-match stat line from the AFL API (via fitzRoy) from 2012 (the first season it has) to the
-# current year and land the raw rows in raw_afl_player_stats (~140k rows; several minutes, one season at a time).
+# current year and land the raw rows in raw_afl_player_stats. By default only the latest season is fetched and
+# replaced (about 30 s; earlier seasons don't change); --all fetches and replaces every season (~140k rows, about
+# 7 minutes). A database with no earlier season yet gets every season.
 # Values are untouched (columns are only selected and renamed to snake_case; the start time is parsed to UTC);
 # data_pipeline/load_player_matches.py links them to matches and Brownlow and coaches votes.
 #
 # The table is owned by Prisma (database/): this script only replaces rows (see db_connection.R).
 #
-# Run from the repo root:  Rscript data_pipeline/fetch_player_stats_afl.R
+# Run from the repo root:  Rscript data_pipeline/fetch_player_stats_afl.R [--all]
 
 suppressPackageStartupMessages(library(fitzRoy))
 source("data_pipeline/db_connection.R")
@@ -60,21 +62,23 @@ fetch_season <- function(season) {
   stats
 }
 
-cat(sprintf("Fetching AFL API player stats %d-%d...\n", first_season, last_season))
-seasons <- lapply(first_season:last_season, fetch_season)
-empty <- first_season:last_season
-empty <- empty[vapply(seasons, is.null, logical(1))]
+con <- connect_db()
+on.exit(dbDisconnect(con))
+wanted <- fetch_seasons(first_season, last_season, has_earlier_seasons(con, "raw_afl_player_stats", last_season))
+label <- if (length(wanted) == 1) as.character(wanted) else sprintf("%d-%d", min(wanted), max(wanted))
+cat(sprintf("Fetching AFL API player stats %s...\n", label))
+seasons <- lapply(wanted, fetch_season)
+empty <- wanted[vapply(seasons, is.null, logical(1))]
 # Only the current season may be empty (before round 1); any earlier one is a failed fetch.
 if (any(empty < last_season)) {
   stop(sprintf("No player stats returned for: %s", paste(empty[empty < last_season], collapse = ", ")))
 }
+if (last_season %in% empty) cat(sprintf("  %d: no games played yet\n", last_season))
 stats <- do.call(rbind, seasons[!vapply(seasons, is.null, logical(1))])
-if (is.null(stats) || any(is.na(stats$utc_start_time)) || any(is.na(stats$player_id))) {
-  stop("Player stats fetch failed, or a start time or player id is missing")
+if (!is.null(stats) && (any(is.na(stats$utc_start_time)) || any(is.na(stats$player_id)))) {
+  stop("A start time or player id is missing")
 }
 
-con <- connect_db()
-on.exit(dbDisconnect(con))
-replace_table_rows(con, "raw_afl_player_stats", stats)
-cat(sprintf("Wrote %d player-match rows (%d seasons) to raw_afl_player_stats\n",
-            nrow(stats), length(unique(stats$season))))
+replace_season_rows(con, "raw_afl_player_stats", stats, wanted)
+cat(sprintf("Wrote %d player-match rows for %s to raw_afl_player_stats\n",
+            if (is.null(stats)) 0L else nrow(stats), label))

@@ -2,10 +2,11 @@
 # Bring everything up to date after a round of games: fetch results, player stats and the fixture, rebuild the
 # clean tables, re-run Elo, then re-tip the remaining games and re-project the ladder.
 #
-#   ./update_round.sh            # run every step (~12-15 minutes; needs the internet for the R fetches)
+#   ./update_round.sh            # run every step (~19 minutes over ./prod.sh's tunnel; a few on the server)
+#   ./update_round.sh --full     # also re-fetch every season of AFL API player stats and coaches votes (+~10 min)
 #   ./update_round.sh --dry-run  # list the steps without running them
 #
-# Steps 3-9 leave player_matches empty (load_matches.py cascades it away) until "Load player match stats and votes"
+# Steps 5-14 leave player_matches empty (load_matches.py cascades it away) until "Load player match stats and votes"
 # succeeds, so a failure there leaves the Brownlow tables empty until it is fixed and re-run. The first tip step comes
 # straight after it because the lineup adjustments need player_matches (predict_round.py skips them, with a warning,
 # if it is empty or behind the matches); the later tip step adds expected lineups from the fantasy round projections.
@@ -24,17 +25,28 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DRY_RUN=false
-[[ "${1:-}" == "--dry-run" ]] && DRY_RUN=true
+FULL_ARG=""   # " --all" with --full: the per-season fetches refresh every season, not just the latest
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=true ;;
+    --full) FULL_ARG=" --all" ;;
+    *) echo "usage: ./update_round.sh [--dry-run] [--full]" >&2; exit 2 ;;
+  esac
+done
 
-# Order matters: load_matches.py rebuilds matches, which clears team stats and Elo ratings and unlinks fixtures, so
-# everything after it rebuilds those in turn. predict_round.py also re-projects the ladder. The next round's fantasy
-# projection follows the lists load: before team sheets it projects each club's listed players.
+# Order matters. Fetches that read no loaded table come first: they only write raw tables, so the site keeps its data
+# while they run. From "Load clean matches" to "Load player match stats and votes" the player data is rebuilt
+# (load_matches.py rebuilds matches, which clears team stats, player_matches and Elo ratings and unlinks fixtures):
+# keep that stretch short. fetch_weather.R and fetch_coaches_votes.R read matches/fixtures, so they come after the
+# loads. predict_round.py also re-projects the ladder. The next round's fantasy projection follows the lists load:
+# before team sheets it projects each club's listed players.
 STEPS=(
   "Fetch results (AFL Tables)|Rscript data_pipeline/fetch_results.R"
   "Fetch player stats (AFL Tables)|Rscript data_pipeline/fetch_player_stats.R"
+  "Fetch the fixture (AFL API)|Rscript data_pipeline/fetch_fixture.R"
+  "Fetch player stats (AFL API)|Rscript data_pipeline/fetch_player_stats_afl.R$FULL_ARG"
   "Load clean matches|python data_pipeline/load_matches.py"
   "Load team match stats|python data_pipeline/load_team_stats.py"
-  "Fetch the fixture (AFL API)|Rscript data_pipeline/fetch_fixture.R"
   "Load the fixture and link played games|python data_pipeline/load_fixture.py"
   # The betting market's tips (display only: never a model input); one Squiggle request per season, once a round
   "Fetch market tips (Squiggle)|Rscript data_pipeline/fetch_market_tips.R"
@@ -43,8 +55,7 @@ STEPS=(
   "Fetch the weather (Open-Meteo)|Rscript data_pipeline/fetch_weather.R"
   "Load fixture weather|python data_pipeline/load_weather.py"
   "Re-run Elo history|python data_pipeline/run_elo_history.py"
-  "Fetch player stats (AFL API)|Rscript data_pipeline/fetch_player_stats_afl.R"
-  "Fetch coaches votes|Rscript data_pipeline/fetch_coaches_votes.R"
+  "Fetch coaches votes|Rscript data_pipeline/fetch_coaches_votes.R$FULL_ARG"
   "Load player match stats and votes|python data_pipeline/load_player_matches.py"
   "Tip remaining games and project the ladder (player data now loaded)|python data_pipeline/predict_round.py"
   "Estimate Brownlow votes|python data_pipeline/estimate_brownlow.py"
@@ -75,13 +86,8 @@ fi
 
 cd "$ROOT"
 
-if ! pg_isready -q; then
-  echo "Starting PostgreSQL (may ask for your sudo password)..."
-  sudo service postgresql start
-fi
-
-# shellcheck disable=SC1091
-source data_pipeline/venv/bin/activate
+# shellcheck source=data_pipeline/pipeline_env.sh
+source data_pipeline/pipeline_env.sh
 
 started=$SECONDS
 for i in "${!STEPS[@]}"; do
