@@ -16,7 +16,7 @@ This file provides full project context for Claude Code. Read this before making
 5. Live and historical fantasy scores
 6. Potentially more features down the line
 
-### Current Status (updated 2026-12-24)
+### Current Status (updated 2026-12-26)
 - Project scaffold complete. `frontend/` is still the default create-next-app page; `backend/` serves predictions (FastAPI)
 - R exploration script written and tested (`data_pipeline/exploreFitzRoy.R`). It writes `sample_*.csv` files (gitignored)
 - Elo engine: design spec and 6-task implementation plan written (see `docs/superpowers/`)
@@ -443,6 +443,10 @@ This file provides full project context for Claude Code. Read this before making
   tuning hit no grid edges. `data/offdef_model.joblib` has `adopted=False` (its `blend_beta` is not a lineup beta; baseline coefficients stored for `shifted_prob`); nothing reads it. Design note: shifting the
   gap by γ·od_margin with γ = od coef / elo coef of the blend fit double-counts Elo when the extra input is correlated
   with it (first run: bits 0.066); it worked for lineups only because lineup_diff is nearly independent of Elo
+- Hosting stage 1 live (2026-12-26; `hosting-stage-1`, `hosting-aws`, `hosting-followups`): **www.behindtheposts.au**
+  on Vercel, API at **api.behindtheposts.au** on AWS EC2 (Sydney) with the live database, `./prod.sh` as the PC's only
+  door to live, nightly S3 backups (restore tested), GitHub Actions CI on pull requests. See Hosting below and
+  `deploy/README.md`. Stage 2 (pipeline on the server, timers, pre-game runs) and stage 3 (ordered deploy job) not started
 ---
 
 ## Tech Stack
@@ -456,6 +460,7 @@ This file provides full project context for Claude Code. Read this before making
 | Data Extraction | R + fitzRoy package |
 | Database | PostgreSQL 16 (native WSL2 Ubuntu install); R writes via DBI/RPostgres, Python via psycopg2 |
 | Environment | WSL2 Ubuntu 24.04, VS Code |
+| Hosting | Vercel (website), AWS EC2 t4g.small Sydney + Docker Compose (Postgres, API, Caddy), S3 backups, GitHub Actions CI |
 
 ### Key Package Versions
 - Next.js: 16.x (create-next-app@16.2.9)
@@ -474,9 +479,16 @@ afl-analytics-hub/
 ├── .gitignore                  # Main ignore file (covers venv/, .env, node_modules/, etc.)
 ├── README.md                   # Main project introduction
 ├── CLAUDE.md                   # Overall project development description, references & commands
-├── .gitattributes              # Keeps Prisma migration files LF (core.autocrlf)
+├── .gitattributes              # Keeps LF (core.autocrlf): Prisma migrations, *.sh, *.env.example, deploy/**
+├── .github/workflows/ci.yml    # CI on pull requests: pytest (both suites, Postgres service), lint/typecheck/Vitest, R lint
+├── prod.sh                     # the PC's only door to live: run / upload-models / refresh-local / psql (see Hosting)
+├── prod.env.example            # template for prod.env (gitignored; server address, no secrets)
+│
+├── deploy/                     # live server (AWS EC2): compose.yml (postgres, api, caddy, migrate), Caddyfile,
+│                               # .env.example, backup.sh (S3), rowcounts.sql, systemd/ (backup timer), README.md (runbook)
 │
 ├── backend/                    # FastAPI — serves predictions as JSON (read-only; no model code)
+│   ├── Dockerfile              # API image for the server (python:3.12-slim, non-root); .dockerignore
 │   ├── requirements.txt        # Backend python dependencies (incl. pytest, httpx2 for TestClient)
 │   ├── pyproject.toml          # pytest config
 │   ├── app/                    # main.py (routes), db.py, queries.py (SQL), schemas.py (Pydantic), metrics.py,
@@ -617,6 +629,7 @@ afl-analytics-hub/
     ├── package-lock.json
     ├── package.json            # Script definitions and npm dependencies
     ├── postcss.config.mjs      # Tailwind CSS styling setup
+    ├── vercel.json             # Vercel: functions in syd1 (Sydney, next to the API)
     └── tsconfig.json           # TypeScript compilation configurations
 ```
 
@@ -739,6 +752,50 @@ python data_pipeline/tune_elo.py               # optional: re-run tuning (~1 min
 ```
 Integration tests use `afl_analytics_test` and empty it on each run. After adding a migration, also run
 `npm run migrate:deploy:test` in `database/`.
+
+---
+
+## Hosting (stage 1 live since 2026-12-26)
+
+Spec: `docs/superpowers/specs/2026-12-26-hosting-design.md`; plan `docs/superpowers/plans/2026-12-26-hosting-stage-1.md`;
+server runbook: `deploy/README.md`.
+- **Website:** Vercel, Hobby plan (project `behind-the-posts`, root `frontend/`, functions in `syd1`, env `API_URL`
+  = `https://api.behindtheposts.au` and `API_KEY` for Production and Preview). `www.behindtheposts.au` is the main
+  address; `behindtheposts.au` redirects to it (308). Deploys itself on merge to `main` (preview deployments for
+  other branches also read the live API) until stage 3 adds the ordered deploy job. Until then, when a release changes
+  the API or schema, update the server first, then merge
+- **DNS:** Porkbun: A `@` 216.198.79.1 and CNAME `www` (Vercel's values), A `api` 3.105.63.128; MX/SPF are Porkbun's
+  email forwarding (contact@behindtheposts.au): keep them
+- **Server:** AWS EC2 t4g.small (arm64, Ubuntu 24.04 LTS), Sydney `ap-southeast-2`, Elastic IP `3.105.63.128`,
+  `deploy@3.105.63.128` (SSH key; port 22 from the developer's IP only), IAM role `btp-server` (S3 backups only),
+  budget alert US$20. Code at `/srv/behindtheposts` (a clone of `main`), `deploy/compose.yml`: `postgres`
+  (`afl_analytics_live`, loopback only), `api` (needs `X-API-Key` except `/health`; no key set = check off, but
+  compose refuses an empty key), `caddy` (HTTPS for `api.behindtheposts.au`, Let's Encrypt), `migrate` (profile
+  `tools`). Secrets only in `/srv/behindtheposts/deploy/.env`; models in `/srv/behindtheposts/models`
+  (`./prod.sh upload-models`). AWS account: Free plan until upgraded (upgrade to Paid before the credits or 183 days
+  run out, or AWS closes the account)
+- **Live vs local:** the PC's `data_pipeline/.env` points at local `afl_analytics` only; the live connection string is
+  never stored on the PC. Reach live only with `./prod.sh run <cmd>` / `upload-models` / `refresh-local` (drops and
+  replaces the LOCAL database with a copy of live) / `psql` (read-only); each asks you to type `live`, opens an SSH
+  tunnel to local port 15432 for that one command and reads the password from the server. `EXPECTED_DATABASE` guards
+  every `DATABASE_URL` connection (Python `db/connection.py`, R `db_connection.R`; default `afl_analytics`).
+  `prod.env` (gitignored) holds `PROD_SSH=deploy@3.105.63.128`. The SSH key has a passphrase: `eval "$(ssh-agent -s)"
+  && ssh-add` once per terminal. `PROD_DRY_RUN=1` prints the commands
+- **Pipeline (stage 1):** run the update scripts from the PC against live: `./prod.sh run ./update_round.sh` etc.
+  (tested 2026-12-26 with `load_weather.py` only; the first full `update_round.sh` over the tunnel is still to come).
+  `update_round.sh` empties and rebuilds tables (`load_matches.py` cascades away player_matches, team stats and Elo
+  ratings, and unlinks fixtures), so the live site shows partial data during a run (~15+ minutes over the tunnel):
+  run it at quiet times. The tunnel has keepalives; if a run fails midway, re-run it. Stage 2 moves the pipeline onto
+  the server
+- **Backups:** nightly 03:00 AWST to `s3://btp-backups-xzrymn` (`deploy/backup.sh`, `btp-backup.timer`; `daily/` 15
+  days, `weekly/` 57, `pre-migrate/` 31 by lifecycle rules; versioned, old versions kept 7 days; the role can't delete).
+  Healthchecks.io check "btp backup" (1 day + 2 h grace) alerts by email and ntfy. Restore tested 2026-12-26 (40 tables
+  matched)
+- **Releases:** additive migrations (`./backup.sh --pre-migrate && docker compose --profile tools run --rm migrate` on
+  the server), then pipeline/models, then API (`docker compose up -d --build`), then website. Model changes only between
+  the Grand Final and Round 1
+- **CI:** `.github/workflows/ci.yml` on pull requests: data_pipeline and backend pytest (Postgres service,
+  `migrate:deploy:test`), frontend lint + typecheck + Vitest, R lint of changed R files
 
 ---
 
@@ -879,7 +936,10 @@ main        — always working; merge a feature branch in once its tests pass
 ├── model-tweaks                     ✅ merged (Squiggle comparison; mid-season K, margin shrink and attack/defence ratings tried, none adopted)
 ├── fantasy-pre-draft-list           ✅ merged (pre-draft list, ADP table, My list in draft mode)
 ├── fantasy-role-data                ✅ merged (/fantasy/data: fantasy points, CBAs, kick-ins, ruck contests; two new player_matches columns)
-├── cleanup                          ← CURRENT (ladder movement markers; bookmakers' record; ladder replays with lineups; wet weather on This round)
+├── cleanup                          ✅ merged (ladder movement markers; bookmakers' record; ladder replays with lineups; wet weather on This round)
+├── hosting-stage-1                  ✅ merged (API key, name guard, Dockerfile, compose, prod.sh, backups, CI)
+├── hosting-aws                      ✅ merged (backups to S3 through the server's IAM role)
+├── hosting-followups                ← CURRENT (site live; migrate image node:24, LF line endings, server runbook, Hosting section)
 └── ...
 ```
 

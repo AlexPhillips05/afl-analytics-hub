@@ -16,7 +16,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 [[ -f prod.env ]] || { echo "prod.env missing: copy prod.env.example and fill it in" >&2; exit 1; }
 # shellcheck disable=SC1091
-source prod.env
+source <(tr -d '\r' < prod.env)   # tolerate Windows line endings (an editor or core.autocrlf can add them)
 : "${PROD_SSH:?}" "${PROD_DIR:?}" "${PROD_LOCAL_PORT:?}"
 
 LIVE_DB=afl_analytics_live
