@@ -151,7 +151,10 @@ async function get<T>(path: string, params: Params = {}): Promise<T> {
   }
   let response: Response;
   try {
-    response = await fetch(url); // Next.js 16: fetch is uncached by default, so data is fresh per request
+    // Next.js 16: fetch is uncached by default, so data is fresh per request. API_KEY (server-side only; set on
+    // Vercel) is the API's access key: backend/app/security.py.
+    const key = process.env.API_KEY;
+    response = await fetch(url, key ? { headers: { "X-API-Key": key } } : {});
   } catch {
     throw new ApiError(0, `Could not reach the API at ${API_URL}`);
   }

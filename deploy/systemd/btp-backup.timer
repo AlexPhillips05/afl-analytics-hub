@@ -1,0 +1,9 @@
+[Unit]
+Description=Behind the Posts: nightly database backup
+
+[Timer]
+OnCalendar=*-*-* 03:00 Australia/Perth
+Persistent=true
+
+[Install]
+WantedBy=timers.target

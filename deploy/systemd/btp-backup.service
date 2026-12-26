@@ -1,0 +1,9 @@
+[Unit]
+Description=Behind the Posts: back up the live database to B2
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/behindtheposts/deploy/backup.sh
+TimeoutStartSec=2h

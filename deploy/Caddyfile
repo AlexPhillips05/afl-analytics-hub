@@ -1,0 +1,5 @@
+# HTTPS for the API (certificates are automatic); the only public service besides SSH.
+{$API_HOST} {
+	encode gzip
+	reverse_proxy api:8000
+}

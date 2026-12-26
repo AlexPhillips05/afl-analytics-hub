@@ -65,3 +65,8 @@ docs/superpowers/*
 
 # brainstorm mockups (local only)
 .superpowers/
+
+# Hosting secrets
+deploy/.env
+prod.env
+/models/

@@ -1,0 +1,78 @@
+name: CI
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions: { contents: read }
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: afl_user
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: afl_analytics_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U afl_user" --health-interval 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://afl_user:ci@localhost:5432/afl_analytics_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: database/package-lock.json }
+      - run: npm ci && npm run migrate:deploy:test
+        working-directory: database
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - name: Pipeline tests
+        working-directory: data_pipeline
+        run: pip install -r requirements.txt && pytest -q
+      - name: API tests
+        working-directory: backend
+        run: pip install -r requirements.txt && pytest -q
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  r-lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: changed
+        env:
+          BASE_REF: ${{ github.base_ref || 'main' }}
+        run: |
+          files=$(git diff --name-only --diff-filter=AM "origin/${BASE_REF}...HEAD" -- 'data_pipeline/*.R' | tr '\n' ' ')
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+      - if: steps.changed.outputs.files != ''
+        uses: r-lib/actions/setup-r@v2
+        with: { r-version: "4.3.3" }
+      - if: steps.changed.outputs.files != ''
+        uses: r-lib/actions/setup-r-dependencies@v2
+        # The packages the R scripts use, so object_usage_linter can resolve their functions (as locally).
+        with:
+          packages: any::lintr, any::DBI, any::RPostgres, any::fitzRoy, any::httr2, any::jsonlite, any::dplyr, any::readr
+          dependencies: '"hard"'
+      - if: steps.changed.outputs.files != ''
+        name: Lint changed R files (existing scripts predate the linter config)
+        env:
+          FILES: ${{ steps.changed.outputs.files }}
+        run: |
+          Rscript -e 'files <- strsplit(Sys.getenv("FILES"), " ")[[1]]; files <- files[nzchar(files)]; l <- unlist(lapply(files, lintr::lint), recursive = FALSE); print(l); quit(status = as.integer(length(l) > 0))'

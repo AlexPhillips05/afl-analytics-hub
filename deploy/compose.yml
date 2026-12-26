@@ -1,0 +1,65 @@
+# Behind the Posts server stack (docs/superpowers/specs/2026-12-26-hosting-design.md). Run from deploy/:
+#   docker compose up -d                       # postgres, api, caddy
+#   ./backup.sh --pre-migrate && docker compose --profile tools run --rm migrate   # back up, then apply Prisma migrations
+name: btp
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: afl_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in deploy/.env}
+      POSTGRES_DB: afl_analytics_live
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"          # loopback only: the PC reaches it through an SSH tunnel (./prod.sh)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U afl_user -d afl_analytics_live"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://afl_user:${POSTGRES_PASSWORD}@postgres:5432/afl_analytics_live
+      API_KEY: ${API_KEY:?set in deploy/.env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      API_HOST: ${API_HOST:?set in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+  migrate:
+    image: node:24-slim
+    profiles: ["tools"]
+    working_dir: /database
+    environment:
+      DATABASE_URL: postgresql://afl_user:${POSTGRES_PASSWORD}@postgres:5432/afl_analytics_live
+    volumes:
+      - ../database:/database
+      - migrate_node_modules:/database/node_modules   # keeps npm ci's files (root-owned) out of the host's database/node_modules
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx prisma migrate deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+  migrate_node_modules:
