@@ -8,3 +8,7 @@ database/prisma/migrations/** text eol=lf
 # `source` and SSH port specs; prod.env copied from a CRLF template failed on 2026-12-26).
 *.env.example text eol=lf
 deploy/** text eol=lf
+
+# Docker build inputs: the Dockerfile and .dockerignore must be LF too.
+.dockerignore text eol=lf
+data_pipeline/Dockerfile text eol=lf
