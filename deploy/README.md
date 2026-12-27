@@ -126,6 +126,50 @@ Neither way rebuilds the website (Vercel doesn't deploy `main` by itself): after
 The next normal deploy sets `IMAGE_TAG` again. New model files: `./prod.sh upload-models` from the PC (between
 seasons only).
 
+## Website standby (Vercel down)
+
+The website can run here if Vercel pauses or loses it. It is **off**: each deploy only pulls its image
+(`ghcr.io/alexphillips05/btp-web:<commit>`; a failure there never stops a deploy). `standby.sh` runs two containers: `web`
+(the site, at most 600 MB) and `web-cache` (nginx, `standby/nginx.conf`: keeps each built page for 5 minutes as Vercel
+does, and turns AI crawlers away). Caddy serves them only while it is on (`standby/www.caddy`, copied to `sites/`).
+
+**Rehearse** (any time outside a pipeline job; the live site and API aren't touched):
+
+```bash
+/srv/behindtheposts/deploy/standby.sh test    # starts it privately, checks 10 pages, prints memory and disk, stops it
+```
+
+The checks should all say `ok`, and "available" memory should stay above about 300 MB while it runs.
+
+**Beforehand:** in Porkbun, note the two Vercel records and set their TTL to 600 (the switch then takes about 10 minutes):
+
+| Host | Vercel (normal) | Standby |
+|---|---|---|
+| `behindtheposts.au` | A `216.198.79.1` | A `3.105.63.128` |
+| `www` | CNAME (Vercel's value: write it down) | A `3.105.63.128` (delete the CNAME first) |
+
+Leave `api`, MX and SPF alone.
+
+**Turn it on**
+
+1. Change both records in Porkbun to the standby column.
+2. On the server: `/srv/behindtheposts/deploy/standby.sh on`. It starts the site, checks it, waits up to 30 minutes for DNS,
+   then turns on the public address and gets the certificate. The API drops for a few seconds as Caddy restarts. If it stops
+   partway, fix what it says and run it again.
+3. Open https://www.behindtheposts.au on a phone (mobile data, so no old DNS answer).
+
+While it is on, a merge deploys here too (`deploy.sh` moves the website to the new commit).
+
+**Turn it off**
+
+1. Resume the project in Vercel (Settings -> General; Hobby projects don't resume by themselves), check its
+   `.vercel.app` address, and run a deploy if commits were merged meanwhile.
+2. Put the Vercel records back in Porkbun and wait an hour.
+3. `/srv/behindtheposts/deploy/standby.sh off`
+
+Tested on the PC 2026-12-27 (site limited to 1 core): 200 visitors at once on cached pages, about 4,500 pages a second, no
+errors; nothing cached, about 10 Brownlow pages a second; the site peaked at about 240 MB. Not yet rehearsed on the server.
+
 ## Uptime
 
 UptimeRobot (free plan) checks `https://www.behindtheposts.au` (HTTP 200) and `https://api.behindtheposts.au/health`
