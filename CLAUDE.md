@@ -6,7 +6,7 @@ This file provides full project context for Claude Code. Read this before making
 
 ## Project Overview
 
-**afl-analytics-hub** is a full-stack AFL analytics platform whose outputs will be displayed on a modern web dashboard.
+**Behind the Posts** (GitHub repo `AlexPhillips05/behind-the-posts`, renamed from `afl-analytics-hub` on 2026-12-27; the local folder is still `afl-analytics-hub`) is a full-stack AFL analytics platform whose outputs will be displayed on a modern web dashboard.
 
 ### Planned Features (in rough build order)
 1. Game outcome predictions (win probability + predicted margin)
@@ -829,7 +829,7 @@ Spec: `docs/superpowers/specs/2026-12-26-hosting-design.md`; plans `docs/superpo
   matched)
 - **Releases (stage 3):** a merge to `main` runs `.github/workflows/deploy.yml`: build `btp-api` and `btp-pipeline`
   on `ubuntu-24.04-arm`, push to ghcr.io tagged with the commit; role `btp-deploy` (GitHub OIDC, environment
-  `production`, deployments from `main` only, SSM `SendCommand` on this instance only) runs `deploy.sh <commit>` as root: under the pipeline
+  `production`, deployments from `main` only; trust policy `sub` = `repo:AlexPhillips05/behind-the-posts:environment:production`, so a repo rename needs `aws iam update-assume-role-policy`; SSM `SendCommand` on this instance only) runs `deploy.sh <commit>` as root: under the pipeline
   lock (waits up to 2 h), code reset to the commit, images pulled, `IMAGE_TAG` set, pre-migrate backup + `prisma
   migrate deploy`, API restart, `/health` within 60 s; any failure restores the previous commit, tag and API.
   Then the Vercel deploy hook (main only). Rollback: Run workflow with `rollback_to` (no build, no migration) +

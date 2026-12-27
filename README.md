@@ -3,8 +3,8 @@
 **AFL tips, ratings, a projected ladder, the Brownlow count and fantasy projections, from models built and tested
 in the open.** Live at **[www.behindtheposts.au](https://www.behindtheposts.au)**.
 
-[![CI](https://github.com/AlexPhillips05/afl-analytics-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexPhillips05/afl-analytics-hub/actions/workflows/ci.yml)
-[![Deploy](https://github.com/AlexPhillips05/afl-analytics-hub/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/AlexPhillips05/afl-analytics-hub/actions/workflows/deploy.yml)
+[![CI](https://github.com/AlexPhillips05/behind-the-posts/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexPhillips05/behind-the-posts/actions/workflows/ci.yml)
+[![Deploy](https://github.com/AlexPhillips05/behind-the-posts/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/AlexPhillips05/behind-the-posts/actions/workflows/deploy.yml)
 
 Most tipping sites show a pick. This one shows the working: every tip opens up to the ratings, venue effects and
 team changes behind it, and every model on the site is scored on seasons it never saw while it was being built.
@@ -127,7 +127,7 @@ flowchart LR
 ## Repository layout
 
 ```
-afl-analytics-hub/
+behind-the-posts/
 ├── frontend/        Next.js site (pages in app/, components/, pure logic in lib/, tests in __tests__/ and e2e/)
 ├── backend/         FastAPI app: routes, SQL and response shaping (read-only)
 ├── data_pipeline/   R fetch scripts, Python loaders, models and their tests

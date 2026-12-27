@@ -1,7 +1,7 @@
 {
   "name": "afl-analytics-database",
   "private": true,
-  "description": "PostgreSQL schema and migrations (Prisma) for afl-analytics-hub",
+  "description": "PostgreSQL schema and migrations (Prisma) for Behind the Posts",
   "scripts": {
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
