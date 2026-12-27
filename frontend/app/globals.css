@@ -300,14 +300,15 @@
 
 /* Brownlow count sheet: on a round change the vote cells fill left to right, each 18ms after the cell to its left and
    the cell above (520ms each: the pace of the seams and ladder strips), so the season's votes sweep in on a diagonal
-   from the top left, as the ladder's finish strips do. The sheet remounts (keyed by season and round) to replay it. */
+   from the top left, as the ladder's finish strips do. The sheet remounts (keyed by season and round) to replay it.
+   `backwards`, not `both`: hundreds of finished animations would otherwise be held for as long as the page is open. */
 @keyframes vote-fill {
   from {
     clip-path: inset(0 100% 0 0);
   }
 }
 .vote-fill {
-  animation: vote-fill 520ms var(--ease-out-quart) both;
+  animation: vote-fill 520ms var(--ease-out-quart) backwards;
   animation-delay: calc((var(--col, 0) + var(--row, 0)) * 18ms);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -340,11 +341,11 @@ input[type="search"]::-webkit-search-decoration {
 /* --range-ms sets the pace: the Fantasy board's bars are up to 320px wide (the Brownlow bar 96px), so they take 750ms
    to cover the distance at a similar speed. */
 .range-wipe {
-  animation: range-wipe var(--range-ms, 520ms) var(--ease-out-quart) both;
+  animation: range-wipe var(--range-ms, 520ms) var(--ease-out-quart) backwards;
   animation-delay: calc(var(--row, 0) * 18ms);
 }
 .range-slide {
-  animation: range-slide var(--range-ms, 520ms) var(--ease-out-quart) both;
+  animation: range-slide var(--range-ms, 520ms) var(--ease-out-quart) backwards;
   animation-delay: calc(var(--row, 0) * 18ms);
 }
 .range-slide[data-mark="actual"] {

@@ -20,3 +20,20 @@ test("the top bar mirrors the box's sideways scroll, and is hidden while the box
   fireEvent.scroll(bar);
   expect(box.scrollLeft).toBe(40);
 });
+
+test("the bar's late echo never writes an old position back into the box (it stopped a swipe on phones)", async () => {
+  const { container } = render(
+    <TopScrollbar className="box"><table><tbody><tr><td>wide</td></tr></tbody></table></TopScrollbar>,
+  );
+  const bar = container.querySelector<HTMLElement>("[data-top-scrollbar]")!;
+  const box = container.querySelector<HTMLElement>(".box")!;
+  box.scrollLeft = 120;
+  fireEvent.scroll(box);
+  // The browser reports the bar's own scroll a frame later, when the swipe has already moved the box on.
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  box.scrollLeft = 160;
+  fireEvent.scroll(bar);
+  expect(box.scrollLeft).toBe(160);
+  fireEvent.scroll(box);
+  expect(bar.scrollLeft).toBe(160);
+});

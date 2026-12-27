@@ -228,7 +228,7 @@ export function PreDraftList({ board, params }: { board: FantasyBoard; params: F
             list, not the model). A tier break lifts as its caption. */}
         <DragOverlay>
           {active ? (
-            <div className="flex h-9 w-[min(22rem,80vw)] cursor-grabbing items-center gap-2 bg-surface px-3 ring-[1.5px] ring-ink">
+            <div className="flex h-9 pointer-coarse:h-12 w-[min(22rem,80vw)] cursor-grabbing items-center gap-2 bg-surface px-3 ring-[1.5px] ring-ink">
               {lifted ? <ClubChip club={team(lifted.team)} /> : null}
               <span className="text-sm font-semibold">{nameOf(active)}</span>
             </div>
