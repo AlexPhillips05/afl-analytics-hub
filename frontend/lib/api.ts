@@ -454,6 +454,53 @@ export type RoleBoard = {
   season: number; stat: "fantasy" | "cba" | "kickins" | "ruck"; team: string | null; rounds: RoleRound[]; players: RolePlayer[];
 };
 
+/** Defence vs position: how AFL Fantasy players score against each club. */
+export type DvpPosition = "ALL" | "DEF" | "MID" | "RUC" | "FWD";
+export type DvpFigures = {
+  avg: number | null; // average score of the opposing players
+  diff: number | null; // average difference from those players' own usual scores
+  scores: number;
+};
+export type DvpCell = {
+  position: DvpPosition;
+  season: DvpFigures;
+  last: DvpFigures; // the club's last five games
+  rounds: (DvpFigures & { opponent: string | null })[]; // aligned with DvpBoard.rounds; no opponent = bye
+};
+export type DvpTeam = { team: string; games: number; cells: DvpCell[] };
+export type DvpBoard = {
+  season: number; rounds: RoleRound[]; league: Record<DvpPosition, number | null>; teams: DvpTeam[];
+};
+
+export const getDvp = (p: { season?: number }) => get<DvpBoard>("/api/fantasy/dvp", p);
 export const getRoleSeasons = () => get<RoleSeason[]>("/api/fantasy/roles/seasons");
 export const getRoles = (p: { season?: number; stat?: string; team?: string }) =>
   get<RoleBoard>("/api/fantasy/roles", p);
+
+/** DPP watch: the role a player has been playing, against his AFL Fantasy positions. */
+export type PlayedRole = "DEF" | "INS" | "OUT" | "RUC" | "FWD"; // INS / OUT: inside / outside midfield
+export type ListedPosition = "DEF" | "MID" | "RUC" | "FWD";
+export type OutOfPositionPlayer = {
+  player_id: string; name: string; team: string;
+  listed: ListedPosition[];
+  role: PlayedRole;
+  evidence: "strong" | "possible"; // team sheet and stats agree / only one of them
+  group: "target" | "careful"; // the role usually scores more than his listed position / it doesn't
+  named: ListedPosition | null; // position named in for more than half of the window
+  named_games: number;
+  games: number;
+  last_round: number;
+  cba_share: number | null; ruck_share: number | null; kick_in_share: number | null;
+  stops: number | null; shots: number | null; // intercepts + spoils, goals + behinds, a game
+  recent_avg: number;
+  compared_with: ListedPosition;
+  was: "INS" | "OUT" | null; // compared as a midfielder: the kind he was before
+};
+export type OutOfPositionBoard = {
+  season: number; round: number; window: number; typical: Record<ListedPosition, number | null>; players: OutOfPositionPlayer[];
+};
+export type OutOfPositionSeason = { season: number; rounds: number[] };
+
+export const getOutOfPositionSeasons = () => get<OutOfPositionSeason[]>("/api/fantasy/out-of-position/seasons");
+export const getOutOfPosition = (p: { season?: number; round?: number; window?: number }) =>
+  get<OutOfPositionBoard>("/api/fantasy/out-of-position", p);

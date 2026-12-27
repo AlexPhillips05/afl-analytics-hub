@@ -15,7 +15,7 @@ import { team } from "@/lib/teams";
 
 // Share steps red -> orange -> yellow -> green (the --share-* tokens; developer's call, 2026-12-24: the fluoro washes
 // blurred together). Recorded stats, so never fluoro. Text stays ink: pastel fills in light mode, deep ones in dark.
-const SHADE: Record<ShadeStep, string> = {
+export const SHADE: Record<ShadeStep, string> = {
   0: "",
   1: "bg-share-1",
   2: "bg-share-2",
@@ -29,24 +29,24 @@ const NOUN: Record<RoleBoard["stat"], string> = {
   fantasy: "fantasy score", cba: "centre bounce attendance", kickins: "kick-in", ruck: "ruck contest",
 };
 const head = "border-b border-rule pb-2 align-bottom text-xs font-semibold tracking-wide uppercase whitespace-nowrap text-muted";
-const ruled = "border-b border-rule";
+export const ruled = "border-b border-rule";
 const num = `${ruled} px-1.5 py-1.5 text-right tabular-nums whitespace-nowrap`;
 // 32px rounds: with 25 of them the whole season fits a 1280px screen (Player 11.5rem, Gms, Avg, PO%/HO%, then rounds).
 // From 1280px a grid of 12+ rounds stretches to the page (fixed layout: the round columns share what is left), so a
 // wide monitor has no empty band at the right; a short early-season grid keeps its 32px columns.
-const ROUND_W = "w-8 min-w-8";
-const STRETCH_ROUNDS = 12;
-const roundCell = `${ruled} h-8 ${ROUND_W} px-0 text-center text-xs tabular-nums whitespace-nowrap`;
+export const ROUND_W = "w-8 min-w-8";
+export const STRETCH_ROUNDS = 12;
+export const roundCell = `${ruled} h-8 ${ROUND_W} px-0 text-center text-xs tabular-nums whitespace-nowrap`;
 
-function roundName(label: string) {
+export function roundName(label: string) {
   return label === "OR" ? "Opening Round" : label;
 }
 
-function SortHead({ label, sort, params, className = "", tight = false }: {
+export function SortHead({ label, sort, params, className = "", tight = false }: {
   label: string; sort: RolesSort; params: RolesParams; className?: string; tight?: boolean;
 }) {
   const current = activeSort(params) === sort;
-  const dir = current ? (params.dir === "desc" ? "asc" : "desc") : sort === "player" ? "asc" : "desc";
+  const dir = current ? (params.dir === "desc" ? "asc" : "desc") : sort === "player" || sort === "club" ? "asc" : "desc";
   const href = rolesHref(params, { sort, dir });
   return (
     <th scope="col" aria-sort={current ? (params.dir === "asc" ? "ascending" : "descending") : undefined}
