@@ -178,6 +178,7 @@ export function PreDraftList({ board, params }: { board: FantasyBoard; params: F
                 <tr>
                   <th scope="col" className={`${HEAD} ${RANK_CELL} pl-0 text-right`}>Rank</th>
                   <th scope="col" className={`${HEAD} ${PLAYER_CELL} pl-7 text-left`}>Player</th>
+                  <th scope="col" className={`${HEAD} px-0`}><span className="sr-only">Add a tier break</span></th>
                   <th scope="col" className={`${HEAD} text-left`}>Pos</th>
                   <th scope="col" className={`${HEAD} text-left`}>Pos rank</th>
                   <SortHead column="avg" label={"Avg"} sort={sort} onSort={onSort} />

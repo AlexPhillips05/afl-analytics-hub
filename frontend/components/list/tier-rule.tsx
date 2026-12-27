@@ -7,7 +7,7 @@ import { CrossIcon } from "@/components/icons";
 import { PIN_EDGE } from "@/components/pin-edge";
 import { GripIcon } from "@/components/list/grip-icon";
 
-export const LIST_COLUMNS = 10;
+export const LIST_COLUMNS = 11;
 
 const CAPTION = "cond text-[0.8125rem] leading-6 tracking-[0.08em] [word-spacing:0.15em] text-ink";
 const RULE = <span aria-hidden="true" className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 bg-rule-strong" />;

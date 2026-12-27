@@ -50,6 +50,19 @@ const cellOf = (name: string, round: number) =>
   row(name).querySelector<HTMLElement>(`[data-round="${round}"]`)!;
 
 describe("CountSheet", () => {
+  test("draws `limit` players, cut after sorting, and its links keep the limit", () => {
+    render(<CountSheet sheet={sheet(true)} projectedRounds={[1, 2]} limit={1} sort={{ key: "expected", dir: "asc" }} />);
+    expect(screen.getAllByRole("row")).toHaveLength(2); // the heading row and one player
+    expect(screen.getAllByRole("link", { name: /^Sort by win/ })[0]).toHaveAttribute("href", expect.stringContaining("limit=1"));
+  });
+  test("cells carry no visually hidden or positioned parts away from the AFTER rule (phones scroll them)", () => {
+    render(<CountSheet sheet={sheet(true)} projectedRounds={[1, 2]} />);
+    for (const td of document.querySelectorAll('td[data-round]:not([data-after])')) {
+      expect(td).not.toHaveClass("relative");
+      expect(td.querySelector(".sr-only")).toBeNull();
+    }
+  });
+
   test("a counted season's winner carries the medal beside the name; other rows and uncounted sheets do not", () => {
     const { unmount } = render(<CountSheet sheet={sheet(true)} projectedRounds={[1, 2]} />);
     const medal = within(row("Nick Daicos")).getByRole("img", { name: "Won the 2026 Brownlow Medal" });
@@ -78,12 +91,12 @@ describe("CountSheet", () => {
     expect(solid).toHaveAttribute("href", "/brownlow?season=2026&round=2&games=1&player=a#game-F1");
     expect(cellOf("Nick Daicos", 1).dataset.step).toBe("4");
     expect(cellOf("Nick Daicos", 1).querySelectorAll("[data-pip]")).toHaveLength(3);
-    expect(cellOf("Nick Daicos", 2)).toHaveTextContent("Round 2: did not play");
+    expect(within(cellOf("Nick Daicos", 2)).getByRole("img", { name: "Round 2: did not play" })).toBeInTheDocument();
     expect(cellOf("Nick Daicos", 2).dataset.status).toBe("dnp");
-    expect(cellOf("Nick Daicos", 3)).toHaveTextContent("Round 3: projected, 1.2 expected votes");
+    expect(within(cellOf("Nick Daicos", 3)).getByRole("img", { name: "Round 3: projected, 1.2 expected votes" })).toBeInTheDocument();
     expect(within(cellOf("Nick Daicos", 3)).queryByRole("link")).toBeNull();
-    expect(cellOf("Nick Daicos", 4)).toHaveTextContent("Round 4: bye");
-    expect(cellOf("Tom Banned", 2)).toHaveTextContent("Round 2: played, estimate to come");
+    expect(within(cellOf("Nick Daicos", 4)).getByRole("img", { name: "Round 4: bye" })).toBeInTheDocument();
+    expect(within(cellOf("Tom Banned", 2)).getByRole("img", { name: "Round 2: played, estimate to come" })).toBeInTheDocument();
     expect(within(cellOf("Tom Banned", 2)).queryByRole("link")).toBeNull();
 
     // A small estimate still links; a lighter step and no pips for 0 actual votes.

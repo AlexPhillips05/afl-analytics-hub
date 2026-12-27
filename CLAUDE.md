@@ -463,6 +463,11 @@ This file provides full project context for Claude Code. Read this before making
   in four swipes; now 3). Don't put a `next/link` in every cell of a big grid. `TopScrollbar` tells the mirrored bar's echo by
   position (it wrote old positions back into the table mid-swipe) and is hidden on touch screens. Pre-draft list rows are
   49px with 40px controls on touch screens (`pointer-coarse`)
+  - Round 2: iPhones still stuttered on /brownlow (2,978 positioned elements against 588 on /fantasy/data). The sheet draws 25
+    players (Show more: 50; `limit` in the URL, cut after sorting; `SHEET_PAGE`/`SHEET_MAX`); vote cells are unpositioned with no
+    `sr-only` spans (link `title`, `role="img"` labels) and share the `vote-cell`/`vote-link`/`vote-box` utilities; no fill
+    animation on touch screens: 278 positioned, HTML 3.1 -> 1.4 MB. Pre-draft list: "+ Tier" is its own unpinned column,
+    phones show short names ("B. Smith") with a 48px rank column, so over a third of the screen is left for the figures
 - Hosting stage 3 live (2026-12-27; `hosting-stage-3`; spec `docs/superpowers/specs/2026-12-26-hosting-stage-3-design.md`, plan
   `docs/superpowers/plans/2026-12-27-hosting-stage-3.md`): a merge to `main` deploys itself
   (`.github/workflows/deploy.yml`: images to ghcr.io from an arm64 runner, `deploy/deploy.sh` on the server

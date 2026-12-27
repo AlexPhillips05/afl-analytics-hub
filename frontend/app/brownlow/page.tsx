@@ -17,16 +17,13 @@ import {
   getBrownlowSeasons,
   getBrownlowSheet,
 } from "@/lib/api";
-import { awaitingVotes, parseSheetSort, sheetSubline, statusLabel } from "@/lib/brownlow";
+import { awaitingVotes, parseSheetLimit, parseSheetSort, SHEET_MAX, SHEET_PAGE, sheetHref, sheetSubline, statusLabel } from "@/lib/brownlow";
 import { parseTipsQuery } from "@/lib/home";
 
 export const metadata: Metadata = {
   title: "Brownlow predictor",
   description: "Projected Brownlow Medal votes, game by game, with each player's projected total and chances.",
 };
-
-/** Players on the sheet: the top 50 by projected total (the pipeline stores at least that many per round). */
-const SHEET_PLAYERS = 50;
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -48,6 +45,7 @@ export default async function BrownlowPage({ searchParams }: { searchParams: Sea
 
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const sort = parseSheetSort(one(params.sort), one(params.dir));
+  const limit = parseSheetLimit(one(params.limit));
   // The player of the sheet cell that linked to the games list: listed and highlighted in his game.
   const player = one(params.player) || undefined;
 
@@ -64,7 +62,7 @@ export default async function BrownlowPage({ searchParams }: { searchParams: Sea
     preseason = seasons.find((s) => s.season === season && s.rounds.length === 0)?.season ?? null;
     if (season !== undefined && preseason === null) {
       try {
-        sheet = await getBrownlowSheet({ season, round: query.round, limit: SHEET_PLAYERS });
+        sheet = await getBrownlowSheet({ season, round: query.round, limit: SHEET_MAX });
         // The games list shows the round picked from a sheet cell, else the sheet's own round. A round with no
         // games list just leaves the list out.
         try {
@@ -155,7 +153,7 @@ export default async function BrownlowPage({ searchParams }: { searchParams: Sea
           <SeasonSelect seasons={seasons.map((s) => s.season)} season={sheet.season} path="/brownlow"
             backtest={seasons.filter((s) => s.source === "backtest").map((s) => s.season)} />
           <div className="lg:hidden">
-            <RoundSelect season={sheet.season} round={sheet.round} rounds={stored} sort={sort} />
+            <RoundSelect season={sheet.season} round={sheet.round} rounds={stored} sort={sort} limit={limit} />
           </div>
         </div>
       </div>
@@ -163,7 +161,15 @@ export default async function BrownlowPage({ searchParams }: { searchParams: Sea
       <SheetKey counted={sheet.counted} awaiting={awaiting} />
       {/* Keyed by season and round so the vote cells fill in again when the round changes. */}
       <CountSheet key={`${sheet.season}-${sheet.round}`} sheet={sheet} projectedRounds={stored} sort={sort} games={gamesRound}
-        player={player} />
+        player={player} limit={limit} />
+      {sheet.players.length > limit ? (
+        <Link
+          href={sheetHref({ season: sheet.season, round: sheet.round, games: gamesRound, player, sort, limit: limit + SHEET_PAGE })}
+          scroll={false} className={`${linkClass} self-start text-sm`}
+        >
+          Show {Math.min(SHEET_PAGE, sheet.players.length - limit)} more players
+        </Link>
+      ) : null}
       {awaiting ? (
         <p className="max-w-[70ch] text-sm leading-6 text-muted">
           Dotted boxes are games whose coaches votes aren&apos;t out yet. They usually arrive the Monday after the

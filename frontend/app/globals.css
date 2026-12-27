@@ -311,10 +311,23 @@
   animation: vote-fill 520ms var(--ease-out-quart) backwards;
   animation-delay: calc((var(--col, 0) + var(--row, 0)) * 18ms);
 }
-@media (prefers-reduced-motion: reduce) {
+/* Not on touch screens: hundreds of boxes still filling in while a phone scrolls the sheet flicker and hold it up. */
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
   .vote-fill {
     animation: none;
   }
+}
+
+/* The count sheet's cells, their links and vote boxes: hundreds of each, so their shared styles live here rather than as
+   a dozen classes on every one. */
+@utility vote-cell {
+  @apply h-11 w-[26px] min-w-[26px] border-b border-rule p-0;
+}
+@utility vote-link {
+  @apply flex h-11 flex-col items-center justify-center gap-1 focus-visible:-outline-offset-2;
+}
+@utility vote-box {
+  @apply flex h-6 w-[22px] items-center justify-center text-xs leading-none ring-ink ring-inset group-hover:ring-[1.5px];
 }
 
 /* Search fields draw their own clear button (the site's cross): the browser's (a blue, rounded glyph in Chrome and

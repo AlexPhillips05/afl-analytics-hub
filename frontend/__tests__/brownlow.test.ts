@@ -151,3 +151,10 @@ describe("formatMiss", () => {
     expect(formatMiss(0.04)).toBe("0.0");
   });
 });
+
+test("the sheet's limit: whole pages of 25 up to 50, else the first; only a longer sheet is in the URL", async () => {
+  const { parseSheetLimit, sheetHref } = await import("@/lib/brownlow");
+  expect([undefined, "25", "50", "75", "30", "0", "x"].map(parseSheetLimit)).toEqual([25, 25, 50, 25, 25, 25, 25]);
+  expect(sheetHref({ season: 2026, round: 2, limit: 25 })).toBe("/brownlow?season=2026&round=2");
+  expect(sheetHref({ season: 2026, round: 2, limit: 50 })).toBe("/brownlow?season=2026&round=2&limit=50");
+});
