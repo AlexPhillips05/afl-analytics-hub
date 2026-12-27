@@ -1,0 +1,8 @@
+# The website on this server. Off: deploy/standby.sh copies it to deploy/sites/ (which the Caddyfile imports) when Vercel is
+# down and DNS points here, and removes it again.
+www.behindtheposts.au {
+	reverse_proxy web-cache:80
+}
+behindtheposts.au {
+	redir https://www.behindtheposts.au{uri} 308
+}

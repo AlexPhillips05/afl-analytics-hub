@@ -11,6 +11,8 @@ export const CACHED_PAGES = [
 const CDN = "s-maxage=300, stale-while-revalidate=60";
 
 const nextConfig: NextConfig = {
+  // Only the AWS standby's image (frontend/Dockerfile) sets this: a self-contained server. Vercel doesn't need it.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   // next dev writes Next's agent rules into AGENTS.md (kept); turn off its "follow upgrade reminders" block:
   // upgrades are the developer's decision, not the CLI's (decided 2026-12-27).
   experimental: { agentUpgrade: false },

@@ -1,5 +1,9 @@
-# HTTPS for the API (certificates are automatic); the only public service besides SSH.
+# HTTPS for the API (certificates are automatic); the only public service besides SSH (and the website
+# while the standby is on, below).
 {$API_HOST} {
 	encode gzip
 	reverse_proxy api:8000
 }
+
+# The website, only while standby.sh has it on (Vercel down); normally there is no file to import.
+import /etc/caddy/sites/*.caddy

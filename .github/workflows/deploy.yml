@@ -1,4 +1,4 @@
-# Deploy on merge to main (docs/superpowers/specs/2026-12-26-hosting-stage-3-design.md): build both images on an
+# Deploy on merge to main (docs/superpowers/specs/2026-12-26-hosting-stage-3-design.md): build the images on an
 # arm64 runner and push them to ghcr.io, run deploy/deploy.sh on the server through AWS SSM (code, images, migration,
 # API with a health check; a failure puts the previous release back), then start the Vercel build of main.
 # Rollback: Actions -> Deploy -> Run workflow on main with rollback_to = an earlier deployed commit (no build, no
@@ -63,6 +63,17 @@ jobs:
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=btp-pipeline
           cache-to: type=gha,scope=btp-pipeline,mode=max
+      # The AWS standby of the website (deploy/standby.sh): a failure here never stops a deploy
+      - name: Website image (standby)
+        continue-on-error: true
+        uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          push: true
+          tags: ${{ env.REGISTRY }}/btp-web:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=btp-web
+          cache-to: type=gha,scope=btp-web,mode=max
 
   deploy:
     needs: build
