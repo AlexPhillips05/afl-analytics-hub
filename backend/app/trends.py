@@ -13,6 +13,7 @@ STAT_MEASURES = ("disposals", "kicks", "handballs", "marks", "tackles", "contest
 VIEW_MEASURES = {"points": ("fantasy_points",), "role": ROLE_MEASURES, "stats": STAT_MEASURES}
 MOVER_MIN_DRIVER = 1.0   # Biggest movers (impact): the first driver must be worth at least this many points, in the list's direction
 MOVER_MAX_MISSED = 1     # ... and he can't have missed more than this many of his club's games
+ABSENT_GAMES = 3         # in-season, a player who missed his club's last ABSENT_GAMES games is left out of every view
 DEFAULT_MEASURE = {"points": "fantasy_points", "role": "cba_share", "stats": "disposals"}
 
 

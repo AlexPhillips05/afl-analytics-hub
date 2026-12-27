@@ -85,3 +85,23 @@ def test_new_fields_returned_and_missed_games_filter_movers_only(trends_client):
     stats = trends_client.get("/api/fantasy/trends?season=2027&view=stats").json()
     t3 = next(r for r in stats["rows"] if r["player_id"] == "t3")
     assert t3["games_missed"] == 2 and t3["last_round"] == 7 and t3["prior_games"] == 3
+
+
+def test_injured_and_long_absent_players_are_left_out(trends_client, test_url):
+    url = "/api/fantasy/trends?season=2027&view=stats"
+    ids = lambda u: sorted(r["player_id"] for r in trends_client.get(u).json()["rows"])     # noqa: E731
+    conn = psycopg2.connect(test_url)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("UPDATE player_trends SET games_missed = 3 WHERE player_id = 't3'")
+        assert ids(url) == ["t1", "t2"]
+        with conn, conn.cursor() as cur:
+            cur.execute("INSERT INTO injury_reports (season, updated_date, player_id, team_id, injury, estimated_return, "
+                        "kind, source) VALUES (2027, CURRENT_DATE - 1, 't1', 1, 'Knee', 'Test', 'test', 'live')")
+        assert ids(url) == ["t2"]
+        with conn, conn.cursor() as cur:                       # pre-season: last season's absence doesn't count
+            cur.execute("DELETE FROM injury_reports")
+            cur.execute("UPDATE player_trends SET games_missed = 9")
+        assert ids("/api/fantasy/trends?season=2027&round=-1") == ["t1"]
+    finally:
+        conn.close()
