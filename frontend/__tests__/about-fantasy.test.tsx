@@ -20,7 +20,9 @@ test("explains the fantasy model in sections, shows the replay table and links b
     "Positions",
     "Your pre-draft list",
     "Player trends",
+    "DPP watch",
     "Fantasy data",
+    "Defence vs position",
     "Wet weather"
   ]);
   expect(screen.getByRole("table", { name: /replay by stage of the season/i })).toBeInTheDocument();

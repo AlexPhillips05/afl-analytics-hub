@@ -21,24 +21,23 @@ describe("sub-navs", () => {
     expect(screen.getByRole("link", { name: "Rankings" })).not.toHaveAttribute("aria-current");
   });
 
-  test("the Fantasy pages run Rankings, Player trends, Fantasy data, Pre-draft list, Mock draft", () => {
+  test("the Fantasy pages run Rankings, Fantasy data, Player trends, DPP watch, Pre-draft list, Mock draft", () => {
     path = "/fantasy/list";
     render(<FantasyNav />);
-    const full = (a: HTMLElement) => a.querySelector("[data-full]")?.textContent ?? a.textContent;
-    expect(screen.getAllByRole("link").map(full))
-      .toEqual(["Rankings", "Player trends", "Fantasy data", "Pre-draft list", "Mock draft"]);
+    expect(screen.getAllByRole("link").map((a) => a.textContent))
+      .toEqual(["Rankings", "Fantasy data", "Player trends", "DPP watch", "Pre-draft list", "Mock draft"]);
     expect(screen.getByRole("link", { name: "Pre-draft list" })).toHaveAttribute("aria-current", "page");
   });
 
-  test("phones get one-word labels so all five fit; the links keep their full names", () => {
+  test("phones: the six Fantasy pages are a grid of three across, by full name; About stays one row", () => {
     path = "/fantasy";
-    render(<FantasyNav />);
-    const short = (name: string) => {
-      const link = screen.getByRole("link", { name });
-      return link.querySelector("[aria-hidden=true]")?.textContent ?? link.textContent;   // no short label: the full one
-    };
-    expect(["Rankings", "Player trends", "Fantasy data", "Pre-draft list", "Mock draft"].map(short))
-      .toEqual(["Rankings", "Trends", "Data", "List", "Mock draft"]);
+    const { unmount } = render(<FantasyNav />);
+    expect(screen.getByRole("list").className).toContain("max-md:grid-cols-[repeat(3,auto)]");
+    expect(screen.getByRole("link", { name: "DPP watch" }).textContent).toBe("DPP watch");
+    unmount();
+    path = "/about";
+    render(<AboutNav />);
+    expect(screen.getByRole("list").className).not.toContain("grid");
   });
 
   test("Mock draft is current on its page", () => {

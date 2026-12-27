@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-/** `short`: an optional label for phones (under 640px), so a long row fits without scrolling; the link keeps `label`
- * as its name. */
-export type SubNavPage = { href: string; label: string; short?: string };
+export type SubNavPage = { href: string; label: string };
+
+/** Sections with more pages than this are a grid of three across on phones: one row would hide some off-screen. */
+const ROW_MAX = 4;
 
 // Fades a side of the row to the ground where more links lie past it, so a clipped link reads as "scroll", not a cut.
 const FADE = "2rem";
@@ -22,6 +23,7 @@ function maskFor(start: boolean, end: boolean) {
  * ink on hover; the current page is ink with a 3px ink underline flush with the hairline under the row. Scrolls
  * sideways if it runs out of room on a phone: the current page is scrolled into view, and a side with more links past
  * it fades out. `root` (the section's first page) is current only on its own path.
+ * More than ROW_MAX pages become rows of three on phones, every page in view, each row on its own hairline.
  */
 export function SubNav({ label, pages, root }: { label: string; pages: SubNavPage[]; root: string }) {
   const pathname = usePathname();
@@ -56,6 +58,7 @@ export function SubNav({ label, pages, root }: { label: string; pages: SubNavPag
     };
   }, [pathname]);
 
+  const grid = pages.length > ROW_MAX;
   const mask = maskFor(fade.start, fade.end);
   return (
     // The hairline is an inset shadow on the outer box, not a border, so the current page's underline covers it without
@@ -64,24 +67,23 @@ export function SubNav({ label, pages, root }: { label: string; pages: SubNavPag
     <div className="shadow-[inset_0_-1px_0_var(--rule)]">
       <nav ref={box} aria-label={label} className="overflow-x-auto"
            style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}>
-        <ul className="flex gap-4 text-sm font-semibold whitespace-nowrap sm:gap-6">
-          {pages.map(({ href, label: text, short }) => {
+        <ul className={`flex text-sm font-semibold whitespace-nowrap ${
+          grid ? "max-md:grid max-md:grid-cols-[repeat(3,auto)] md:gap-6" : "gap-4 sm:gap-6"}`}>
+          {pages.map(({ href, label: text }) => {
             const active = href === root ? pathname === root : pathname.startsWith(href);
             return (
-              <li key={href}>
+              <li key={href} className={grid ? "max-md:not-nth-[3n]:pr-2 max-md:shadow-[inset_0_-1px_0_var(--rule)]" : undefined}>
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-block border-b-[3px] focus-visible:-outline-offset-2 pt-2 pb-2 transition-colors duration-150 ${
-                    active ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"
-                  }`}
+                  className={`flex focus-visible:-outline-offset-2 transition-colors duration-150 ${
+                    grid ? "max-md:text-[0.8125rem]" : ""} ${active ? "text-ink" : "text-muted hover:text-ink"}`}
                 >
-                  {short && short !== text ? (
-                    <>
-                      <span aria-hidden="true" className="sm:hidden">{short}</span>
-                      <span data-full className="max-sm:sr-only">{text}</span>
-                    </>
-                  ) : text}
+                  {/* The underline is the label's width; the link fills its grid cell, so the tap target is the cell. */}
+                  <span className={`border-b-[3px] pt-2 pb-2 ${grid ? "max-md:pt-2.5" : ""} ${
+                    active ? "border-ink" : "border-transparent"}`}>
+                    {text}
+                  </span>
                 </Link>
               </li>
             );
