@@ -70,3 +70,13 @@ test("clicking the Win heading sorts the sheet and keeps it in the URL", async (
   await expect(page).toHaveURL(/sort=win&dir=desc/);
   await expect(page.getByRole("link", { name: "Sort by win, largest first" }).filter({ visible: true })).toBeVisible();
 });
+
+test("the sheet opens on 25 players, and Show more draws the rest and keeps them in the URL", async ({ page }) => {
+  await page.goto("/brownlow?season=2026");
+  const rows = page.locator("tbody tr[data-player]");
+  await expect(rows).toHaveCount(25);
+  await page.getByRole("link", { name: "Show 25 more players" }).click();
+  await expect(rows).toHaveCount(50);
+  await expect(page).toHaveURL(/limit=50/);
+  await expect(page.getByRole("link", { name: /more players/ })).toHaveCount(0);
+});

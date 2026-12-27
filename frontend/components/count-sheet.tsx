@@ -9,7 +9,7 @@ import { SheetLinks } from "@/components/sheet-links";
 import { TopScrollbar } from "@/components/top-scrollbar";
 import type { BrownlowSheet, SheetCell, SheetPlayer } from "@/lib/api";
 import {
-  formatChance, formatMiss, nextSheetSort, rangeScale, roundMark, roundName, sheetHref, sortPlayers, voteStep,
+  formatChance, formatMiss, nextSheetSort, rangeScale, roundMark, roundName, SHEET_PAGE, sheetHref, sortPlayers, voteStep,
   type SheetSort, type SheetSortKey,
 } from "@/lib/brownlow";
 import { isPale, readableTextOn } from "@/lib/color";
@@ -70,13 +70,19 @@ function Pips({ count }: { count: number }) {
   );
 }
 
-function RoundCell({ cell, player, col, row, after, season, asOf, counted, sort, first = false }: {
+/**
+ * One round of a player's season. There are hundreds on screen, so each is as light as it can be: only the AFTER
+ * column's cells are positioned, and what a cell says is its link's title or its mark's label, not a visually hidden
+ * span (absolutely positioned and clipped: with 1,250 of them phones couldn't keep up with a sideways scroll).
+ * The shared sizes are the `vote-*` utilities in globals.css, which keeps the page's HTML small.
+ */
+function RoundCell({ cell, player, col, row, after, season, asOf, counted, sort, limit, first = false }: {
   cell: SheetCell; player: string; col: number; row: number; after: boolean; season: number; asOf: number; counted: boolean;
-  sort?: SheetSort; first?: boolean;
+  sort?: SheetSort; limit?: number; first?: boolean;
 }) {
   const text = cellText(cell, counted);
   const step = cell.expected_votes === null ? 0 : voteStep(cell.expected_votes);
-  const base = `${ruled} relative h-11 w-[26px] min-w-[26px] p-0 ${after ? afterRule : ""}`;
+  const base = `vote-cell ${after ? `relative ${afterRule}` : ""}`;
   const data = { "data-round": cell.round, "data-status": cell.status, "data-after": after ? "true" : undefined };
 
   if (cell.status === "played") {
@@ -86,21 +92,19 @@ function RoundCell({ cell, player, col, row, after, season, asOf, counted, sort,
         <a
           data-sheet-link=""
           href={sheetHref({
-            season, round: asOf, games: cell.round, player, fixtureId: cell.fixture_id ?? undefined, sort,
+            season, round: asOf, games: cell.round, player, fixtureId: cell.fixture_id ?? undefined, sort, limit,
           })}
           title={text}
-          className="group flex h-11 flex-col items-center justify-center gap-1 focus-visible:-outline-offset-2"
+          className="group vote-link"
         >
           <span
-            className={`cond flex h-6 w-[22px] items-center justify-center text-xs leading-none ring-ink ring-inset
-              group-hover:ring-[1.5px] ${fill}`}
+            className={`cond vote-box ${fill}`}
             style={{ "--col": col, "--row": row } as CSSProperties}
             aria-hidden="true"
           >
             {step >= 1 ? one(cell.expected_votes!) : null}
           </span>
           {counted ? <Pips count={cell.actual_votes ?? 0} /> : null}
-          <span className="sr-only">{text}</span>
         </a>
       </td>
     );
@@ -126,12 +130,11 @@ function RoundCell({ cell, player, col, row, after, season, asOf, counted, sort,
   }
   return (
     <td {...data} data-step={projected ? step : undefined} data-rate={projected && first ? "" : undefined}
-        title={text} className={`${base} ${projected ? "hatch" : ""}`}>
-      <span className="flex h-11 flex-col items-center justify-center" aria-hidden="true">
+        className={`${base} ${projected ? "hatch" : ""}`}>
+      <span role="img" aria-label={text} title={text} className="flex h-11 flex-col items-center justify-center">
         {mark}
         {counted ? <span className="mt-1 h-1" /> : null}
       </span>
-      <span className="sr-only">{text}</span>
     </td>
   );
 }
@@ -171,6 +174,7 @@ function SortLink({ column, align, ctx, children }: {
     <Link
       href={sheetHref({
         season: ctx.season, round: ctx.asOf, games: ctx.games, player: ctx.player, sort: nextSheetSort(sort, column),
+        limit: ctx.limit,
       })}
       scroll={false}
       aria-label={`Sort by ${SORT_LABEL[column]}${active ? `, ${order}` : ""}`}
@@ -186,7 +190,7 @@ function SortLink({ column, align, ctx, children }: {
   );
 }
 
-type HeadContext = { season: number; asOf: number; games?: number; player?: string; sort?: SheetSort };
+type HeadContext = { season: number; asOf: number; games?: number; player?: string; sort?: SheetSort; limit?: number };
 
 function SummaryHeads({ place, counted, ctx }: { place: Place; counted: boolean; ctx: HeadContext }) {
   const p = placeClass(place);
@@ -353,15 +357,16 @@ function PlayerCell({ player, rank, medal }: { player: SheetPlayer; rank: number
  * rounds after it are hatched, washed by the player's projected votes per game. Each row ends in its totals and
  * chances (straight after the name below lg). The header's round buttons re-draw the sheet after any stored round.
  */
-export function CountSheet({ sheet, projectedRounds, sort, games, player }: {
-  sheet: BrownlowSheet; projectedRounds: number[]; sort?: SheetSort; games?: number; player?: string;
+export function CountSheet({ sheet, projectedRounds, sort, games, player, limit = SHEET_PAGE }: {
+  sheet: BrownlowSheet; projectedRounds: number[]; sort?: SheetSort; games?: number; player?: string; limit?: number;
 }) {
   const { season, round: asOf, counted, rounds } = sheet;
   const max = rangeScale(sheet.players);
-  const ctx: HeadContext = { season, asOf, games, player, sort };
+  const ctx: HeadContext = { season, asOf, games, player, sort, limit };
   // Rank and the leader are the projection's (the API order), wherever a sort puts the row.
   const rank = new Map(sheet.players.map((p, i) => [p.player_id, i + 1]));
-  const rows = sortPlayers(sheet.players, sort);
+  // Sorted before it is cut, so a sort by actual votes brings up the season's best, wherever the model had them.
+  const rows = sortPlayers(sheet.players, sort).slice(0, limit);
   const stored = new Set(projectedRounds);
   // The AFTER label reads to the right of the rule, unless the rule is near the end of the grid.
   const labelLeft = rounds.indexOf(asOf) >= rounds.length - 4;
@@ -376,8 +381,8 @@ export function CountSheet({ sheet, projectedRounds, sort, games, player }: {
                   className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:max-h-[60rem] lg:overflow-y-auto">
       <table className="border-separate border-spacing-0 text-sm">
         <caption className="sr-only">
-          {season} Brownlow count after {asOf === 0 ? "the Opening Round" : `Round ${asOf}`}: the top{" "}
-          {sheet.players.length} players by projected total, their expected votes each round, then votes so far,
+          {season} Brownlow count after {asOf === 0 ? "the Opening Round" : `Round ${asOf}`}: {rows.length} of the
+          top {sheet.players.length} players by projected total, their expected votes each round, then votes so far,
           expected total, win and top 3 chances{counted ? " and actual votes" : ""}.
         </caption>
         {/* Head cells stick on wide screens, later ones painting over earlier: the first round's head (it carries the
@@ -430,7 +435,7 @@ export function CountSheet({ sheet, projectedRounds, sort, games, player }: {
                     {roundMark(r)}
                   </span>
                   <span className="hidden lg:flex">
-                    <RoundButton season={season} round={r} chosen={chosen} enabled={stored.has(r)} sort={sort} />
+                    <RoundButton season={season} round={r} chosen={chosen} enabled={stored.has(r)} sort={sort} limit={limit} />
                   </span>
                 </th>
               );
@@ -447,7 +452,7 @@ export function CountSheet({ sheet, projectedRounds, sort, games, player }: {
               <SummaryCells player={p} leader={rank.get(p.player_id) === 1} counted={counted} max={max} place="start" row={row} />
               {p.cells.map((c, col) => (
                 <RoundCell key={c.round} cell={c} player={p.player_id} col={col} row={row} after={c.round === asOf} season={season} asOf={asOf}
-                           counted={counted} sort={sort} first={c === p.cells.find((x) => x.status === "projected")} />
+                           counted={counted} sort={sort} limit={limit} first={c === p.cells.find((x) => x.status === "projected")} />
               ))}
               <SummaryCells player={p} leader={rank.get(p.player_id) === 1} counted={counted} max={max} place="end" row={row} />
             </tr>

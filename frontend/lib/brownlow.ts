@@ -89,14 +89,27 @@ export function sortPlayers<T extends BrownlowPlayer>(players: T[], sort: SheetS
     .map((x) => x.p);
 }
 
-/** The sheet as of `round`, optionally with the games list on `games`, a sort, and a game to scroll to. */
+/** Players drawn at first, and added by "Show more" (`limit` in the URL): every row is 25 boxes, slow to scroll on phones. */
+export const SHEET_PAGE = 25;
+/** The most the sheet shows: the top 50 by projected total (the pipeline stores at least that many per round). */
+export const SHEET_MAX = 50;
+
+/** Validates the `limit` URL param: whole pages up to the most, else the first page. */
+export function parseSheetLimit(raw: string | undefined): number {
+  const n = raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : SHEET_PAGE;
+  return n >= SHEET_PAGE && n <= SHEET_MAX && n % SHEET_PAGE === 0 ? n : SHEET_PAGE;
+}
+
+/** The sheet as of `round`, optionally with the games list on `games`, a sort, more players, and a game to scroll to. */
 export function sheetHref(p: {
   season: number; round: number; games?: number; player?: string; fixtureId?: string; sort?: SheetSort;
+  limit?: number;
 }): string {
   let href = `/brownlow?season=${p.season}&round=${p.round}`;
   if (p.games !== undefined) href += `&games=${p.games}`;
   if (p.player !== undefined) href += `&player=${encodeURIComponent(p.player)}`;
   if (p.sort) href += `&sort=${p.sort.key}&dir=${p.sort.dir}`;
+  if (p.limit !== undefined && p.limit !== SHEET_PAGE) href += `&limit=${p.limit}`;
   return p.fixtureId ? `${href}#game-${p.fixtureId}` : href;
 }
 
