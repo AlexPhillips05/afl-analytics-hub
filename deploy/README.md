@@ -33,9 +33,8 @@ A merge to `main` deploys itself (`.github/workflows/deploy.yml`, GitHub -> Acti
 3. **website**: Vercel's deploy hook builds `main` (Vercel no longer deploys `main` by itself; branch previews as
    before).
 
-The server keeps the 3 newest tags of each image, plus the deployed one. After the first automated deploy has
-passed, the old locally built images can be removed by hand (`docker image rm btp-api btp-pipeline`, i.e. their
-`:latest` tags); keep them until then (the first deploy's restore uses the local `btp-api`).
+The server keeps the 3 newest tags of each image, plus the deployed one (`deploy.sh` tidies the rest after each
+deploy: nothing to remove by hand).
 
 The pipeline needs no restart: the next timer job runs the new image. One-off steps (the pull request template
 asks) run after the deploy from the PC with `./prod.sh`. Changed systemd units still need
@@ -52,6 +51,17 @@ asks) run after the deploy from the PC with `./prod.sh`. Changed systemd units s
 git -C /srv/behindtheposts log -1 --oneline    # the deployed commit
 docker compose ps api                          # image ghcr.io/alexphillips05/btp-api:<commit>
 ```
+
+### Stage 3 proven
+
+- 2026-12-27: first automated deploy (merge of PR #40): build 6 min 31 s with a cold cache (later builds about
+  20 s from the cache), deploy 2 min 4 s (code, images, pre-migrate backup, migrations, API healthy in 5 s), then
+  the Vercel hook. The ghcr packages were public from the first push (public repo): nothing to change. A timer job
+  (`update-lineups`) ran on the ghcr pipeline image. The old local `btp-api`/`btp-pipeline` images were removed.
+- 2026-12-27: a deliberately broken migration (`SELECT 1/0;`, dispatched from a test branch) stopped the deploy
+  at `prisma migrate deploy` (P3018); `deploy.sh` put back the previous commit and image tag, the API was never
+  restarted and `/health` stayed ok; the failed migration was then marked rolled back (`UPDATE 1`, as in "A failed
+  migration" below).
 
 ### Rollback
 
@@ -115,7 +125,8 @@ seasons only).
 ## Uptime
 
 UptimeRobot (free plan) checks `https://www.behindtheposts.au` (HTTP 200) and `https://api.behindtheposts.au/health`
-(keyword `"database":"ok"`) every 5 minutes, and alerts by email and ntfy.
+(keyword `"database":"ok"`) every 5 minutes, and alerts by email and the UptimeRobot phone app (webhooks, e.g. to
+ntfy, need a paid plan).
 
 ## Pipeline jobs
 
