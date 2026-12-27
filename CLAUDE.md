@@ -451,11 +451,13 @@ This file provides full project context for Claude Code. Read this before making
   timer (update-round Mon/Tue, injuries Wed, lineups Thu/Fri, pre-game runs 50 minutes before each first bounce), one
   job at a time under a lock, each with a Healthchecks check. A week of unattended runs to 2027-01-02. Vercel Web
   Analytics and Speed Insights on the site (`vercel-analytics`). Stage 3 below
-- Hosting stage 3 (`hosting-stage-3`; spec `docs/superpowers/specs/2026-12-26-hosting-stage-3-design.md`, plan
+- Hosting stage 3 live (2026-12-27; `hosting-stage-3`; spec `docs/superpowers/specs/2026-12-26-hosting-stage-3-design.md`, plan
   `docs/superpowers/plans/2026-12-27-hosting-stage-3.md`): a merge to `main` deploys itself
   (`.github/workflows/deploy.yml`: images to ghcr.io from an arm64 runner, `deploy/deploy.sh` on the server
   through AWS SSM with GitHub OIDC, Vercel deploy hook); any failure restores the previous release. Branch
-  ruleset on `main`, UptimeRobot checks, Next.js 16.5.3 (two critical advisories fixed)
+  ruleset on `main`, UptimeRobot checks, Next.js 16.5.3 (two critical advisories fixed). First automated deploy
+  2026-12-27 (build 6.5 min cold, deploy 2 min); a deliberately broken migration stopped the deploy and restored
+  the previous release (runbook "Stage 3 proven")
 ---
 
 ## Tech Stack
@@ -840,7 +842,7 @@ Spec: `docs/superpowers/specs/2026-12-26-hosting-design.md`; plans `docs/superpo
   (stand-in tests of deploy.sh and ssm-deploy.sh, shellcheck, actionlint). Branch ruleset on `main`: pull request required, checks python / frontend / r-lint /
   deploy-scripts required, no force-push or deletion, admin bypass for emergencies
 - **Uptime:** UptimeRobot (free) checks the site and `/health` (keyword `"database":"ok"`) every 5 minutes; email +
-  ntfy
+  the UptimeRobot phone app (webhooks, e.g. to ntfy, need a paid plan)
 
 ---
 
@@ -987,7 +989,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── hosting-followups                ✅ merged (site live; migrate image node:24, LF line endings, server runbook, Hosting section)
 ├── hosting-stage-2                  ✅ merged (pipeline on the server: image, timers, pre-game scheduler, latest-season fetches)
 ├── vercel-analytics                 ✅ merged (Vercel Web Analytics + Speed Insights; stage 2 docs)
-├── hosting-stage-3                  ← CURRENT (deploy workflow, deploy.sh through SSM, Next.js 16.5.3, branch ruleset, uptime)
+├── hosting-stage-3                  ✅ merged (deploy workflow, deploy.sh through SSM, Next.js 16.5.3, branch ruleset, uptime)
+├── stage-3-proven                   ← CURRENT (stage 3 live proof notes; second automated deploy)
 └── ...
 ```
 
