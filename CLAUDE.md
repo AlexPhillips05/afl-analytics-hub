@@ -451,6 +451,13 @@ This file provides full project context for Claude Code. Read this before making
   timer (update-round Mon/Tue, injuries Wed, lineups Thu/Fri, pre-game runs 50 minutes before each first bounce), one
   job at a time under a lock, each with a Healthchecks check. A week of unattended runs to 2027-01-02. Vercel Web
   Analytics and Speed Insights on the site (`vercel-analytics`). Stage 3 below
+- Squiggle tips feed (`squiggle-feed`, 2026-12-27; spec `docs/superpowers/specs/2026-12-27-squiggle-tips-feed-design.md`):
+  `GET https://www.behindtheposts.au/api/squiggle/tips[?year=&round=]`, a Next.js route handler (not a page;
+  `frontend/app/api/squiggle/tips/route.ts`, shaping in `frontend/lib/squiggle.ts`): one round of live tips in Squiggle's
+  field names (`hteam`, `ateam`, `tip`, `hconfidence`, `hmargin`, `confidence`, `margin`, `date` UTC, `venue`, `locked`),
+  Squiggle club names (GWS -> Greater Western Sydney, Footscray -> Western Bulldogs); default the API's current round;
+  cached 5 min on Vercel (`s-maxage=300`); 400 bad query, 404 no live tips, 502 API down (never echoes the API address).
+  For Squiggle's leaderboard (they haven't named a format yet)
 - Hosting stage 3 live (2026-12-27; `hosting-stage-3`; spec `docs/superpowers/specs/2026-12-26-hosting-stage-3-design.md`, plan
   `docs/superpowers/plans/2026-12-27-hosting-stage-3.md`): a merge to `main` deploys itself
   (`.github/workflows/deploy.yml`: images to ghcr.io from an arm64 runner, `deploy/deploy.sh` on the server
@@ -631,12 +638,12 @@ afl-analytics-hub/
 │
 └── frontend/                   # Next.js application (no club logos: codes on club colours)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
-    ├── app/                    # page.tsx (home), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
+    ├── app/                    # page.tsx (home), api/squiggle/tips/route.ts (public tips feed, JSON), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
     │                           # fantasy/ (layout.tsx sub-nav; list/ pre-draft list page + loading; trends/ page + loading; data/ fantasy data page + loading (/fantasy/roles redirects); mock-draft/ coming-soon page; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch,
     │                           # fantasy-{board,settings,round-games,round-strip,player-panel,panel-shell,working,history-chart,range-bar} ...,
     │                           # roles-grid, roles-controls, list/ (pre-draft list table, rows, toolbar, tier rules), draft/ (draft-board, draft-bar, draft-my-team, draft-import, draft-source-chooser, use-draft)
-    ├── lib/                    # api.ts (typed client), fantasy.ts, adp.ts (ADP platforms), download.ts, roles.ts (role data: sort, shading), list/ (pre-draft list: pure), teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts,
+    ├── lib/                    # api.ts (typed client), squiggle.ts (tips feed shaping), fantasy.ts, adp.ts (ADP platforms), download.ts, roles.ts (role data: sort, shading), list/ (pre-draft list: pure), teams.ts, format.ts, home.ts, working.ts, color.ts, samples.ts,
     │                           # draft/ (vorp port, pool, team, state, storage, csv, csv-import, csv-export: pure)
     ├── __tests__/              # Vitest + React Testing Library
     ├── e2e/                    # Playwright smoke tests (need the API running)
@@ -829,7 +836,7 @@ Spec: `docs/superpowers/specs/2026-12-26-hosting-design.md`; plans `docs/superpo
   matched)
 - **Releases (stage 3):** a merge to `main` runs `.github/workflows/deploy.yml`: build `btp-api` and `btp-pipeline`
   on `ubuntu-24.04-arm`, push to ghcr.io tagged with the commit; role `btp-deploy` (GitHub OIDC, environment
-  `production`, deployments from `main` only; trust policy `sub` = `repo:AlexPhillips05/behind-the-posts:environment:production`, so a repo rename needs `aws iam update-assume-role-policy`; SSM `SendCommand` on this instance only) runs `deploy.sh <commit>` as root: under the pipeline
+  `production`, deployments from `main` only; trust policy `sub` = `repo:AlexPhillips05@167852656/behind-the-posts@1278978104:environment:production` (GitHub's immutable subject with owner and repo IDs, used since the 2026-12-27 rename; check `gh api repos/AlexPhillips05/behind-the-posts/actions/oidc/customization/sub` if AWS ever refuses the login); SSM `SendCommand` on this instance only) runs `deploy.sh <commit>` as root: under the pipeline
   lock (waits up to 2 h), code reset to the commit, images pulled, `IMAGE_TAG` set, pre-migrate backup + `prisma
   migrate deploy`, API restart, `/health` within 60 s; any failure restores the previous commit, tag and API.
   Then the Vercel deploy hook (main only). Rollback: Run workflow with `rollback_to` (no build, no migration) +
@@ -991,7 +998,10 @@ main        — always working; merge a feature branch in once its tests pass
 ├── vercel-analytics                 ✅ merged (Vercel Web Analytics + Speed Insights; stage 2 docs)
 ├── hosting-stage-3                  ✅ merged (deploy workflow, deploy.sh through SSM, Next.js 16.5.3, branch ruleset, uptime)
 ├── stage-3-proven                   ✅ merged (stage 3 live proof notes; second automated deploy)
-├── hosting-tidy                     ← CURRENT (rollback rehearsal noted; GitHub actions on Node 24 majors)
+├── hosting-tidy                     ✅ merged (rollback rehearsal noted; GitHub actions on Node 24 majors)
+├── readme                           ✅ merged (README for the repo's front page)
+├── repo-rename                      ✅ merged (repo renamed behind-the-posts; OIDC trust uses GitHub's immutable subject)
+├── squiggle-feed                    ← CURRENT (public tips feed for Squiggle: /api/squiggle/tips)
 └── ...
 ```
 
