@@ -5,6 +5,7 @@ import { MedalIcon } from "@/components/icons";
 import { PIN_EDGE } from "@/components/pin-edge";
 import { RoundButton } from "@/components/brownlow-round-picker";
 import { RangeBar } from "@/components/range-bar";
+import { SheetLinks } from "@/components/sheet-links";
 import { TopScrollbar } from "@/components/top-scrollbar";
 import type { BrownlowSheet, SheetCell, SheetPlayer } from "@/lib/api";
 import {
@@ -82,7 +83,8 @@ function RoundCell({ cell, player, col, row, after, season, asOf, counted, sort,
     const fill = step === 0 ? "" : `vote-fill ${FILL[step]}`;
     return (
       <td {...data} data-step={step} className={base}>
-        <Link
+        <a
+          data-sheet-link=""
           href={sheetHref({
             season, round: asOf, games: cell.round, player, fixtureId: cell.fixture_id ?? undefined, sort,
           })}
@@ -99,7 +101,7 @@ function RoundCell({ cell, player, col, row, after, season, asOf, counted, sort,
           </span>
           {counted ? <Pips count={cell.actual_votes ?? 0} /> : null}
           <span className="sr-only">{text}</span>
-        </Link>
+        </a>
       </td>
     );
   }
@@ -369,6 +371,7 @@ export function CountSheet({ sheet, projectedRounds, sort, games, player }: {
     // From lg the sheet keeps the height of 20 rows (plus the heading row) and scrolls within itself, its heading row
     // pinned to the top and the player column to the left; on smaller screens it scrolls sideways in the page.
     // Its sideways scrollbar is also at the top (TopScrollbar), in reach without scrolling to the sheet's foot.
+    <SheetLinks>
     <TopScrollbar edge="-mx-4 sm:mx-0"
                   className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:max-h-[60rem] lg:overflow-y-auto">
       <table className="border-separate border-spacing-0 text-sm">
@@ -452,5 +455,6 @@ export function CountSheet({ sheet, projectedRounds, sort, games, player }: {
         </tbody>
       </table>
     </TopScrollbar>
+    </SheetLinks>
   );
 }
