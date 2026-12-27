@@ -458,6 +458,11 @@ This file provides full project context for Claude Code. Read this before making
   Squiggle club names (GWS -> Greater Western Sydney, Footscray -> Western Bulldogs); default the API's current round;
   cached 5 min on Vercel (`s-maxage=300`); 400 bad query, 404 no live tips, 502 API down (never echoes the API address).
   For Squiggle's leaderboard (they haven't named a format yet)
+- Phone scrolling (2026-12-27): the count sheet's cells are plain `<a data-sheet-link>` handled by one click handler
+  (`components/sheet-links.tsx`), not `next/link`, which prefetched every cell that scrolled into view (262-459 requests
+  in four swipes; now 3). Don't put a `next/link` in every cell of a big grid. `TopScrollbar` tells the mirrored bar's echo by
+  position (it wrote old positions back into the table mid-swipe) and is hidden on touch screens. Pre-draft list rows are
+  49px with 40px controls on touch screens (`pointer-coarse`)
 - Hosting stage 3 live (2026-12-27; `hosting-stage-3`; spec `docs/superpowers/specs/2026-12-26-hosting-stage-3-design.md`, plan
   `docs/superpowers/plans/2026-12-27-hosting-stage-3.md`): a merge to `main` deploys itself
   (`.github/workflows/deploy.yml`: images to ghcr.io from an arm64 runner, `deploy/deploy.sh` on the server
