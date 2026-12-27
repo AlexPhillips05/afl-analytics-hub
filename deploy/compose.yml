@@ -41,10 +41,35 @@ services:
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro         # the standby website's address, only while it is on
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
       - api
+
+  # The website, for when Vercel is down: started and stopped by standby.sh, never by `up`. Each deploy pulls it.
+  web:
+    image: ghcr.io/alexphillips05/btp-web:${IMAGE_TAG:-local}
+    build: ../frontend
+    profiles: ["standby"]
+    restart: unless-stopped
+    mem_limit: 600m                    # the server has 2 GB: never at the database's expense
+    environment:
+      API_URL: http://api:8000
+      API_KEY: ${API_KEY}
+      NODE_OPTIONS: --max-old-space-size=400
+
+  web-cache:
+    image: nginx:stable-alpine
+    profiles: ["standby"]
+    restart: unless-stopped
+    mem_limit: 128m
+    volumes:
+      - ./standby/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:8080:80"            # loopback only: standby.sh's checks; visitors come through caddy
+    depends_on:
+      - web
 
   migrate:
     image: node:24                     # full image: Prisma needs OpenSSL (slim lacks it: "failed to detect openssl")
