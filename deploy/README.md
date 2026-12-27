@@ -168,7 +168,12 @@ While it is on, a merge deploys here too (`deploy.sh` moves the website to the n
 3. `/srv/behindtheposts/deploy/standby.sh off`
 
 Tested on the PC 2026-12-27 (site limited to 1 core): 200 visitors at once on cached pages, about 4,500 pages a second, no
-errors; nothing cached, about 10 Brownlow pages a second; the site peaked at about 240 MB. Not yet rehearsed on the server.
+errors; nothing cached, about 10 Brownlow pages a second; the site peaked at about 240 MB.
+
+Rehearsed on the server 2026-12-27 (`standby.sh test`): all 10 pages ok; `web` 140 MB, `web-cache` 6 MB; 974 MB memory
+available with it running; disk 67% used (6.1 GB free). `update_round.sh` has peaked at 908 MB, so a round update with the
+standby on would lean on the 2 GB swap: fine for a short outage, but for weeks in season resize to t4g.medium. Not
+tested until a real switch: DNS and the certificate.
 
 ## Uptime
 
