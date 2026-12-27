@@ -110,6 +110,23 @@ flowchart LR
   runs the database migration, switches the server to the new images, health-checks the API, and only then
   rebuilds the website. Any failure puts the previous release back. Rollback is one workflow run.
 
+## Tips feed
+
+The live tips are also published as JSON for other sites (for example the [Squiggle](https://squiggle.com.au) model
+leaderboard): **`GET https://www.behindtheposts.au/api/squiggle/tips`** for the current round, or
+`?year=2027&round=3` for another live round.
+
+```json
+{ "source": "Behind the Posts", "year": 2027, "round": 1, "round_name": "Round 1",
+  "tips": [ { "date": "2027-03-17T08:30:00Z", "venue": "S.C.G.", "hteam": "Sydney", "ateam": "Geelong",
+              "tip": "Sydney", "hconfidence": 57.44, "hmargin": 5.33, "confidence": 57.44, "margin": 5.33,
+              "locked": false } ] }
+```
+
+Field names follow Squiggle's own tips data: `hconfidence` is the home side's win chance (%), `hmargin` the predicted
+home margin, `confidence` and `margin` the same for the tipped team, `date` the first bounce in UTC. A tip is
+`locked` from first bounce and never changes. Responses are cached for 5 minutes.
+
 ## Tech stack
 
 | Layer | Technology |
