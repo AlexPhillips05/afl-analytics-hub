@@ -804,6 +804,11 @@ Spec: `docs/superpowers/specs/2026-12-26-hosting-design.md`; plans `docs/superpo
   updated. Branch previews deploy as before (and read the live API). Vercel Web Analytics and Speed Insights
   (`@vercel/analytics`,
   `@vercel/speed-insights`, in `app/layout.tsx`; cookieless; enabled in the Vercel dashboard; report only on Vercel)
+- **Vercel usage** (free plan: 10 GB Fast Origin Transfer, 4 h Active CPU per 30 days; over both on 2026-12-27, mostly full
+  page loads, GPTBot: 58k of 66.5k requests a day; block it in Vercel's Firewall > Bot Management > AI Crawlers: Deny): `next.config.ts` `CACHED_PAGES` lets the CDN keep each data page's URL for 5 minutes (these
+  pages must never read cookies or headers; add new data pages to the list, never static ones); links are
+  `components/link.tsx` (no prefetch), only the main menu and section tabs prefetch; `app/robots.ts` keeps crawlers off `?`
+  URLs. Whether Vercel honours the header must be checked on a preview: `x-vercel-cache: HIT` on a second request
 - **DNS:** Porkbun: A `@` 216.198.79.1 and CNAME `www` (Vercel's values), A `api` 3.105.63.128; MX/SPF are Porkbun's
   email forwarding (contact@behindtheposts.au): keep them
 - **Server:** AWS EC2 t4g.small (arm64, Ubuntu 24.04 LTS), Sydney `ap-southeast-2`, Elastic IP `3.105.63.128`,
