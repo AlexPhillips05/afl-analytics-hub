@@ -76,3 +76,15 @@ jobs:
           FILES: ${{ steps.changed.outputs.files }}
         run: |
           Rscript -e 'files <- strsplit(Sys.getenv("FILES"), " ")[[1]]; files <- files[nzchar(files)]; l <- unlist(lapply(files, lintr::lint), recursive = FALSE); print(l); quit(status = as.integer(length(l) > 0))'
+
+  deploy-scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy script tests (stand-ins, no server)
+        run: bash deploy/tests/deploy_test.sh && bash deploy/tests/ssm_deploy_test.sh
+      - name: shellcheck
+        run: shellcheck deploy/deploy.sh deploy/tests/deploy_test.sh deploy/tests/ssm_deploy_test.sh .github/scripts/ssm-deploy.sh
+      - name: actionlint (workflow files)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color

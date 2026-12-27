@@ -450,7 +450,12 @@ This file provides full project context for Claude Code. Read this before making
 - Hosting stage 2 live (2026-12-26; `hosting-stage-2`): the pipeline runs on the server in a container, by systemd
   timer (update-round Mon/Tue, injuries Wed, lineups Thu/Fri, pre-game runs 50 minutes before each first bounce), one
   job at a time under a lock, each with a Healthchecks check. A week of unattended runs to 2027-01-02. Vercel Web
-  Analytics and Speed Insights on the site (`vercel-analytics`). Stage 3 (ordered deploy job) not started
+  Analytics and Speed Insights on the site (`vercel-analytics`). Stage 3 below
+- Hosting stage 3 (`hosting-stage-3`; spec `docs/superpowers/specs/2026-12-26-hosting-stage-3-design.md`, plan
+  `docs/superpowers/plans/2026-12-27-hosting-stage-3.md`): a merge to `main` deploys itself
+  (`.github/workflows/deploy.yml`: images to ghcr.io from an arm64 runner, `deploy/deploy.sh` on the server
+  through AWS SSM with GitHub OIDC, Vercel deploy hook); any failure restores the previous release. Branch
+  ruleset on `main`, UptimeRobot checks, Next.js 16.5.3 (two critical advisories fixed)
 ---
 
 ## Tech Stack
@@ -467,7 +472,7 @@ This file provides full project context for Claude Code. Read this before making
 | Hosting | Vercel (website, Web Analytics, Speed Insights), AWS EC2 t4g.small Sydney + Docker Compose (Postgres, API, Caddy, pipeline image) + systemd timers, S3 backups, Healthchecks.io, GitHub Actions CI |
 
 ### Key Package Versions
-- Next.js: 16.x (create-next-app@16.2.9)
+- Next.js: 16.5.3 (exact pin; was 16.2.9)
 - Python: system Python3 (WSL2 Ubuntu)
 - R: 4.3.3 ("Angel Food Cake")
 - fitzRoy: latest (installed via R console)
@@ -485,13 +490,18 @@ afl-analytics-hub/
 ├── CLAUDE.md                   # Overall project development description, references & commands
 ├── .gitattributes              # Keeps LF (core.autocrlf): Prisma migrations, *.sh, *.env.example, deploy/**, .dockerignore, data_pipeline/Dockerfile
 ├── .dockerignore               # for any build with the repo root as context (the pipeline image): only the update scripts and data_pipeline/, no .env/venv/tests/data
-├── .github/workflows/ci.yml    # CI on pull requests: pytest (both suites, Postgres service), lint/typecheck/Vitest, R lint
+├── .github/workflows/ci.yml    # CI on pull requests: pytest (both suites, Postgres service), lint/typecheck/Vitest, R lint, deploy-scripts
+├── .github/workflows/deploy.yml # Deploy on merge to main: ghcr images, deploy.sh through AWS SSM, Vercel hook; rollback input
+├── .github/scripts/ssm-deploy.sh # the Deploy workflow's server step (SSM send + wait)
+├── .github/pull_request_template.md # migration / live models / one-off steps checklist
 ├── prod.sh                     # the PC's only door to live: run / upload-models / refresh-local / psql (see Hosting)
 ├── prod.env.example            # template for prod.env (gitignored; server address, no secrets)
 │
 ├── deploy/                     # live server (AWS EC2): compose.yml (postgres, api, caddy, migrate, pipeline), Caddyfile,
 │                               # .env.example, backup.sh (S3), rowcounts.sql, job_lib.sh + run_job.sh (pipeline jobs: lock,
-│                               # Healthchecks), pregame_scheduler.sh, systemd/ (backup and pipeline timers), README.md (runbook)
+│                               # Healthchecks), pregame_scheduler.sh, systemd/ (backup and pipeline timers), README.md (runbook),
+│                               # deploy.sh (one deploy: code, images, migration, API; restores on failure), tests/ (stand-in
+│                               # tests for deploy.sh and ssm-deploy.sh)
 │
 ├── backend/                    # FastAPI — serves predictions as JSON (read-only; no model code)
 │   ├── Dockerfile              # API image for the server (python:3.12-slim, non-root); .dockerignore
@@ -764,24 +774,28 @@ Integration tests use `afl_analytics_test` and empty it on each run. After addin
 
 ---
 
-## Hosting (stages 1 and 2 live since 2026-12-26)
+## Hosting (stages 1–3)
 
-Spec: `docs/superpowers/specs/2026-12-26-hosting-design.md`; plans `docs/superpowers/plans/2026-12-26-hosting-stage-1.md`, `…-stage-2.md`;
-server runbook: `deploy/README.md`.
+Spec: `docs/superpowers/specs/2026-12-26-hosting-design.md`; plans `docs/superpowers/plans/2026-12-26-hosting-stage-1.md`, `…-stage-2.md`,
+`docs/superpowers/plans/2026-12-27-hosting-stage-3.md`; server runbook: `deploy/README.md`.
 - **Website:** Vercel, Hobby plan (project `behind-the-posts`, root `frontend/`, functions in `syd1`, env `API_URL`
   = `https://api.behindtheposts.au` and `API_KEY` for Production and Preview). `www.behindtheposts.au` is the main
-  address; `behindtheposts.au` redirects to it (308). Deploys itself on merge to `main` (preview deployments for
-  other branches also read the live API) until stage 3 adds the ordered deploy job. Until then, when a release changes
-  the API or schema, update the server first, then merge. Vercel Web Analytics and Speed Insights (`@vercel/analytics`,
+  address; `behindtheposts.au` redirects to it (308). Vercel's own deploys of
+  `main` are off (`vercel.json` `git.deploymentEnabled`); the Deploy workflow calls its deploy hook once the server is
+  updated. Branch previews deploy as before (and read the live API). Vercel Web Analytics and Speed Insights
+  (`@vercel/analytics`,
   `@vercel/speed-insights`, in `app/layout.tsx`; cookieless; enabled in the Vercel dashboard; report only on Vercel)
 - **DNS:** Porkbun: A `@` 216.198.79.1 and CNAME `www` (Vercel's values), A `api` 3.105.63.128; MX/SPF are Porkbun's
   email forwarding (contact@behindtheposts.au): keep them
 - **Server:** AWS EC2 t4g.small (arm64, Ubuntu 24.04 LTS), Sydney `ap-southeast-2`, Elastic IP `3.105.63.128`,
-  `deploy@3.105.63.128` (SSH key; port 22 from the developer's IP only), IAM role `btp-server` (S3 backups only),
-  budget alert US$20. Code at `/srv/behindtheposts` (a clone of `main`), `deploy/compose.yml`: `postgres`
+  `deploy@3.105.63.128` (SSH key; port 22 from the developer's IP only), IAM role `btp-server` (S3 backups; SSM agent,
+  `AmazonSSMManagedInstanceCore`), budget alert US$20. Code at `/srv/behindtheposts` (a clone, moved to each deployed
+  commit by `deploy.sh`), `deploy/compose.yml`: `postgres`
   (`afl_analytics_live`, loopback only), `api` (needs `X-API-Key` except `/health`; no key set = check off, but
   compose refuses an empty key), `caddy` (HTTPS for `api.behindtheposts.au`, Let's Encrypt), `migrate` (profile
-  `tools`). Secrets only in `/srv/behindtheposts/deploy/.env`; models in `/srv/behindtheposts/models`
+  `tools`); images `ghcr.io/alexphillips05/btp-api|btp-pipeline:${IMAGE_TAG}` (`IMAGE_TAG` in `.env`, set by
+  `deploy.sh`; `:local` = built on the server). Secrets only in `/srv/behindtheposts/deploy/.env`; models in
+  `/srv/behindtheposts/models`
   (`./prod.sh upload-models`). AWS account: Paid plan (upgraded 2026-12-26; US$120 credits to 2027-12-26), monthly spend
   limit US$50 (at the limit AWS **pauses the whole project**, site included: raise it before it's ever close; only
   the "stop new resource launches" cost control is on, since "pause idle" would catch this mostly idle server)
@@ -792,7 +806,8 @@ server runbook: `deploy/README.md`.
   every `DATABASE_URL` connection (Python `db/connection.py`, R `db_connection.R`; default `afl_analytics`).
   `prod.env` (gitignored) holds `PROD_SSH=deploy@3.105.63.128`. The SSH key has a passphrase: `eval "$(ssh-agent -s)"
   && ssh-add` once per terminal. `PROD_DRY_RUN=1` prints the commands
-- **Pipeline (stage 2, on the server since 2026-12-26):** image `btp-pipeline` (`data_pipeline/Dockerfile`:
+- **Pipeline (stage 2, on the server since 2026-12-26):** image `ghcr.io/alexphillips05/btp-pipeline:<IMAGE_TAG>`
+  (pulled by `deploy.sh`; `:local` = built on the server; `data_pipeline/Dockerfile`:
   Ubuntu 24.04, R 4.3.3 + fitzRoy 1.7.0, Python 3.12; models mounted read-only from `/srv/behindtheposts/models`),
   run by `deploy/run_job.sh <job>` under the lock `/srv/behindtheposts/pipeline.lock` with a Healthchecks check per
   job (`HC_<JOB>_URL` in `deploy/.env`; email + ntfy). Timers (AWST): `update-round` Mon and Tue 20:00,
@@ -810,13 +825,22 @@ server runbook: `deploy/README.md`.
   days, `weekly/` 57, `pre-migrate/` 31 by lifecycle rules; versioned, old versions kept 7 days; the role can't delete).
   Healthchecks.io check "btp backup" (1 day + 2 h grace) alerts by email and ntfy. Restore tested 2026-12-26 (40 tables
   matched)
-- **Releases:** additive migrations under the pipeline lock (`flock /srv/behindtheposts/pipeline.lock sh -c
-  './backup.sh --pre-migrate && docker compose --profile tools run --rm migrate'` on the server), then pipeline/models
-  (`docker compose --profile tools build pipeline` if `data_pipeline/` or the update scripts changed; models by
-  `./prod.sh upload-models`), then API (`docker compose up -d --build`), then website. Model changes only between the
-  Grand Final and Round 1
+- **Releases (stage 3):** a merge to `main` runs `.github/workflows/deploy.yml`: build `btp-api` and `btp-pipeline`
+  on `ubuntu-24.04-arm`, push to ghcr.io tagged with the commit; role `btp-deploy` (GitHub OIDC, environment
+  `production`, SSM `SendCommand` on this instance only) runs `deploy.sh <commit>` as root: under the pipeline
+  lock (waits up to 2 h), code reset to the commit, images pulled, `IMAGE_TAG` set, pre-migrate backup + `prisma
+  migrate deploy`, API restart, `/health` within 60 s; any failure restores the previous commit, tag and API.
+  Then the Vercel deploy hook (main only). Rollback: Run workflow with `rollback_to` (no build, no migration) +
+  Vercel Instant Rollback (Hobby: previous deployment only). Migrations are additive only (a column or table is
+  dropped only in a later release, once nothing reads it). Failed migration: mark it rolled back in `_prisma_migrations` (runbook). By hand: see
+  `deploy/README.md`. The PR template asks about migrations, live models and one-off steps. Model changes only
+  between the Grand Final and Round 1
 - **CI:** `.github/workflows/ci.yml` on pull requests: data_pipeline and backend pytest (Postgres service,
-  `migrate:deploy:test`), frontend lint + typecheck + Vitest, R lint of changed R files
+  `migrate:deploy:test`), frontend lint + typecheck + Vitest, R lint of changed R files, deploy-scripts
+  (stand-in tests of deploy.sh and ssm-deploy.sh, shellcheck, actionlint). Branch ruleset on `main`: pull request required, checks python / frontend / r-lint /
+  deploy-scripts required, no force-push or deletion, admin bypass for emergencies
+- **Uptime:** UptimeRobot (free) checks the site and `/health` (keyword `"database":"ok"`) every 5 minutes; email +
+  ntfy
 
 ---
 
@@ -962,7 +986,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── hosting-aws                      ✅ merged (backups to S3 through the server's IAM role)
 ├── hosting-followups                ✅ merged (site live; migrate image node:24, LF line endings, server runbook, Hosting section)
 ├── hosting-stage-2                  ✅ merged (pipeline on the server: image, timers, pre-game scheduler, latest-season fetches)
-├── vercel-analytics                 ← CURRENT (Vercel Web Analytics + Speed Insights; stage 2 docs)
+├── vercel-analytics                 ✅ merged (Vercel Web Analytics + Speed Insights; stage 2 docs)
+├── hosting-stage-3                  ← CURRENT (deploy workflow, deploy.sh through SSM, Next.js 16.5.3, branch ruleset, uptime)
 └── ...
 ```
 

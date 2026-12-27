@@ -1,0 +1,115 @@
+# Deploy on merge to main (docs/superpowers/specs/2026-12-26-hosting-stage-3-design.md): build both images on an
+# arm64 runner and push them to ghcr.io, run deploy/deploy.sh on the server through AWS SSM (code, images, migration,
+# API with a health check; a failure puts the previous release back), then start the Vercel build of main.
+# Rollback: Actions -> Deploy -> Run workflow on main with rollback_to = an earlier deployed commit (no build, no
+# migration). This repo is public, so these logs are public: nothing here may print a secret.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rollback_to:
+        description: "Roll back to this earlier deployed commit (full 40-character SHA). Empty: deploy the chosen branch."
+        type: string
+        required: false
+        default: ""
+
+# one run at a time, in merge order: a merge while a deploy runs waits for it (its build too); only one run waits and a
+# newer merge replaces it, so the latest main wins. A running deploy is never cancelled.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io/alexphillips05
+
+jobs:
+  build:
+    if: github.event_name == 'push' || inputs.rollback_to == ''
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: API image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: ${{ env.REGISTRY }}/btp-api:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=btp-api
+          cache-to: type=gha,scope=btp-api,mode=max
+      - name: Pipeline image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: data_pipeline/Dockerfile
+          push: true
+          tags: ${{ env.REGISTRY }}/btp-pipeline:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=btp-pipeline
+          cache-to: type=gha,scope=btp-pipeline,mode=max
+
+  deploy:
+    needs: build
+    if: >-
+      !cancelled() && (needs.build.result == 'success' ||
+      (needs.build.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.rollback_to != ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Commit to deploy
+        id: target
+        env:
+          ROLLBACK_TO: ${{ inputs.rollback_to }}
+        run: |
+          if [[ -n "$ROLLBACK_TO" ]]; then
+            [[ "$ROLLBACK_TO" =~ ^[0-9a-f]{40}$ ]] || { echo "rollback_to must be a full 40-character commit SHA"; exit 1; }
+            { echo "sha=$ROLLBACK_TO"; echo "rollback=1"; } >> "$GITHUB_OUTPUT"
+          else
+            { echo "sha=$GITHUB_SHA"; echo "rollback=0"; } >> "$GITHUB_OUTPUT"
+          fi
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-southeast-2
+          # deploy.sh can wait 2 h for a pipeline job (the default 1 h would expire); the role's maximum is 4 h
+          role-duration-seconds: 14400
+      - name: Deploy on the server (AWS SSM -> deploy/deploy.sh)
+        env:
+          INSTANCE_ID: ${{ vars.INSTANCE_ID }}
+          SHA: ${{ steps.target.outputs.sha }}
+          ROLLBACK: ${{ steps.target.outputs.rollback }}
+        run: bash .github/scripts/ssm-deploy.sh
+      - name: Website (Vercel deploy hook)
+        if: steps.target.outputs.rollback == '0' && github.ref == 'refs/heads/main'
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+          SHA: ${{ steps.target.outputs.sha }}
+        # the hook builds main's latest commit, not $SHA: skip it if main has moved on
+        run: |
+          head="$(git ls-remote origin refs/heads/main | cut -f1)"
+          [[ -n "$head" ]] || { echo "could not read main's head"; exit 1; }
+          if [[ "$head" != "$SHA" ]]; then echo "main is now ${head:0:12}: its own Deploy run starts the website"; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null && echo "Vercel build of main started"

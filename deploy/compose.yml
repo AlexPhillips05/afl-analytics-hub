@@ -1,6 +1,6 @@
 # Behind the Posts server stack (docs/superpowers/specs/2026-12-26-hosting-design.md). Run from deploy/:
-#   docker compose up -d                       # postgres, api, caddy
-#   ./backup.sh --pre-migrate && docker compose --profile tools run --rm migrate   # back up, then apply Prisma migrations
+#   docker compose up -d                       # postgres, api, caddy (images: IMAGE_TAG in .env, set by deploy.sh)
+#   deploys: .github/workflows/deploy.yml runs deploy.sh (code, images, migration, API); by hand see README.md
 #   sudo ./run_job.sh <job>                    # a pipeline job (update-round, update-injuries, update-lineups, pregame)
 name: btp
 services:
@@ -21,6 +21,7 @@ services:
       retries: 10
 
   api:
+    image: ghcr.io/alexphillips05/btp-api:${IMAGE_TAG:-local}   # IMAGE_TAG in .env: set by deploy.sh; :local = built here
     build: ../backend
     restart: unless-stopped
     environment:
@@ -63,7 +64,7 @@ services:
     build:
       context: ..
       dockerfile: data_pipeline/Dockerfile
-    image: btp-pipeline
+    image: ghcr.io/alexphillips05/btp-pipeline:${IMAGE_TAG:-local}
     profiles: ["tools"]                # run by deploy/run_job.sh, never by `up`
     environment:
       DATABASE_URL: postgresql://afl_user:${POSTGRES_PASSWORD}@postgres:5432/afl_analytics_live
