@@ -59,7 +59,7 @@ function RankInput({ id, name, rank, onRank }: {
              if (e.key === "Enter") commit();
              if (e.key === "Escape") { cancelled.current = true; setDraft(null); e.currentTarget.blur(); }
            }}
-           className="cond h-7 w-12 [appearance:textfield] border-[1.5px] border-rule bg-surface px-1.5 text-right
+           className="cond h-7 w-12 pointer-coarse:h-10 [appearance:textfield] border-[1.5px] border-rule bg-surface px-1.5 text-right
              text-[1.0625rem] leading-none text-ink tabular-nums transition-colors duration-150 hover:border-rule-strong
              focus:border-rule-strong disabled:border-transparent disabled:bg-transparent disabled:text-muted
              focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus
@@ -126,7 +126,7 @@ const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onR
           <button type="button" ref={handleRef} aria-label={`Move ${name}`} {...handle} {...listeners}
                   // While sorted the handle keeps its room (names stay in one column) but can't be used or reached.
                   disabled={fixed} tabIndex={fixed ? -1 : handle.tabIndex} aria-hidden={fixed || undefined}
-                  className={`${fixed ? "invisible" : ""} -mr-1 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center text-muted
+                  className={`${fixed ? "invisible" : ""} -mr-1 flex size-6 shrink-0 pointer-coarse:-ml-2 pointer-coarse:h-10 pointer-coarse:w-8 cursor-grab touch-none items-center justify-center text-muted
                     transition-colors duration-150 group-hover:text-ink hover:text-ink active:cursor-grabbing
                     focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus`}>
             <GripIcon className="size-4" />
@@ -140,7 +140,7 @@ const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onR
               <>
                 <span className="text-xs text-muted">Not on the board</span>
                 <button type="button" aria-label={`Remove ${name}`} onClick={() => onRemove(id)}
-                        className="inline-flex h-6 items-center text-xs font-semibold text-muted underline
+                        className="inline-flex h-6 items-center pointer-coarse:h-10 text-xs font-semibold text-muted underline
                           underline-offset-[0.2em] transition-colors duration-150 hover:text-ink
                           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
                   Remove
@@ -153,7 +153,7 @@ const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onR
           {fixed ? null : (
           <button type="button" aria-label={`Add tier break after ${name}`} title="Add a tier break after this player"
                   onClick={() => onAddTier(id)}
-                  className="ml-auto flex h-6 shrink-0 items-center px-1.5 text-xs font-semibold whitespace-nowrap text-muted
+                  className="ml-auto flex h-6 shrink-0 items-center px-1.5 pointer-coarse:h-10 text-xs font-semibold whitespace-nowrap text-muted
                     opacity-0 transition-[color,opacity] duration-150 group-hover:opacity-100 group-focus-within:opacity-100
                     pointer-coarse:opacity-100 hover:text-ink
                     focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">

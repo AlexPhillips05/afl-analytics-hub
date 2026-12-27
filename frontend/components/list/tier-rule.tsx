@@ -18,17 +18,17 @@ export function TierRule({ id, tier, onRemove }: { id: string; tier: number; onR
   return (
     <tr ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }}
         className={isDragging ? "opacity-40" : undefined}>
-      <td colSpan={LIST_COLUMNS} data-tier="" className="relative h-8 p-0 text-left align-middle">
+      <td colSpan={LIST_COLUMNS} data-tier="" className="relative h-8 p-0 pointer-coarse:h-11 text-left align-middle">
         {RULE}
         <span className={`sticky left-0 z-[1] inline-flex items-center gap-1 bg-ground pr-3 ${PIN_EDGE}`}>
           <button type="button" ref={setActivatorNodeRef} aria-label={`Move Tier ${tier} break`} {...attributes} {...listeners}
-                  className="flex size-6 shrink-0 touch-none items-center justify-center text-muted hover:text-ink
+                  className="flex size-6 shrink-0 pointer-coarse:h-10 pointer-coarse:w-8 touch-none items-center justify-center text-muted hover:text-ink
                     focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
             <GripIcon className="size-4" />
           </button>
           <span className={CAPTION}>Tier {tier}</span>
           <button type="button" aria-label={`Remove Tier ${tier} break`} title="Remove this tier break" onClick={onRemove}
-                  className="flex size-6 shrink-0 items-center justify-center text-muted hover:text-ink
+                  className="flex size-6 shrink-0 pointer-coarse:size-10 items-center justify-center text-muted hover:text-ink
                     focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
             <CrossIcon className="size-3.5" />
           </button>
@@ -45,9 +45,9 @@ export function TierRule({ id, tier, onRemove }: { id: string; tier: number; onR
 export function FirstTierRule() {
   return (
     <tr>
-      <td colSpan={LIST_COLUMNS} data-tier="" data-first-tier="" className="relative h-8 p-0 text-left align-middle">
+      <td colSpan={LIST_COLUMNS} data-tier="" data-first-tier="" className="relative h-8 p-0 pointer-coarse:h-11 text-left align-middle">
         {RULE}
-        <span className={`sticky left-0 z-[1] inline-flex items-center bg-ground pr-3 pl-7 ${PIN_EDGE}`}>
+        <span className={`sticky left-0 z-[1] inline-flex items-center bg-ground pr-3 pl-7 pointer-coarse:pl-9 ${PIN_EDGE}`}>
           <span className={CAPTION}>Tier 1</span>
         </span>
       </td>
