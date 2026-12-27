@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { RoundSelect } from "@/components/brownlow-round-picker";
 import { BrownlowGames } from "@/components/brownlow-games";

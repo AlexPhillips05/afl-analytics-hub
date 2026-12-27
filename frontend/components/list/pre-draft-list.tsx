@@ -5,7 +5,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ClubChip, headBase, linkClass, ruled } from "@/components/fantasy-board";

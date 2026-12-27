@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { RainCloudIcon } from "@/components/icons";
 import type { FixtureWeather } from "@/lib/api";

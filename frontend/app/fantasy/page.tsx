@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 
 import {
   FantasyBoardTable, FantasyHeader, FantasyKey, linkClass, ROUND_GAMES_HOW_TO, ROUND_HOW_TO,

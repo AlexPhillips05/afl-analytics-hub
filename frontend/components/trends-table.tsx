@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { linkClass } from "@/components/fantasy-board";
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 
 import type { Game, LineupNote } from "@/lib/api";
 import { isPale } from "@/lib/color";

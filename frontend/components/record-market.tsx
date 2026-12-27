@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { ArrowIcon, ChevronIcon } from "@/components/icons";
 

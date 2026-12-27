@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Fragment, type ReactNode } from "react";
 
 import { FantasyPanelRow, FantasyPanels } from "@/components/fantasy-panel-slot";
