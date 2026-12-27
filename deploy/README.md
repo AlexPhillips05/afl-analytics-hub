@@ -2,8 +2,9 @@
 
 The live server: AWS EC2 t4g.small (arm64, Ubuntu 24.04 LTS), Sydney `ap-southeast-2`, Elastic IP `3.105.63.128`.
 Log in as `deploy@3.105.63.128` (SSH key only; port 22 open to the developer's IP only). Code lives in
-`/srv/behindtheposts` (a clone of `main`); secrets live only in `/srv/behindtheposts/deploy/.env` (mode 600, owned by
-`deploy`; template `.env.example`). Design: `docs/superpowers/specs/2026-12-26-hosting-design.md`.
+`/srv/behindtheposts` (a clone, moved to each deployed commit by `deploy.sh`); secrets live only in
+`/srv/behindtheposts/deploy/.env` (mode 600, owned by `deploy`; template `.env.example`). Design:
+`docs/superpowers/specs/2026-12-26-hosting-design.md` (deploys: `2026-12-26-hosting-stage-3-design.md`).
 
 Run everything below from `/srv/behindtheposts/deploy` on the server.
 
@@ -11,31 +12,116 @@ Run everything below from `/srv/behindtheposts/deploy` on the server.
 
 ```bash
 docker compose ps                         # postgres (healthy), api, caddy should be Up
+grep IMAGE_TAG .env                       # the deployed commit (set by deploy.sh, never by hand)
 docker compose logs --tail 50 api         # API errors
 docker compose logs --tail 50 caddy       # HTTPS certificate problems
 curl -s https://api.behindtheposts.au/health   # {"status":"ok","database":"ok"}
 systemctl list-timers 'btp-*'             # next backup (03:00 AWST) and pipeline jobs
 ```
 
-## Release (by hand until stage 3)
+## Deploys
 
-Order: migration, then pipeline/models, then API, then website.
+A merge to `main` deploys itself (`.github/workflows/deploy.yml`, GitHub -> Actions -> Deploy):
+
+1. **build** (GitHub arm64 runner): `ghcr.io/alexphillips05/btp-api:<commit>` and `btp-pipeline:<commit>` (public
+   images: no secrets, no models).
+2. **deploy**: GitHub gets short-lived AWS credentials (role `btp-deploy`, OIDC) and runs `deploy.sh <commit>` here
+   as root through AWS SSM (agent: `sudo snap services amazon-ssm-agent`). Under the pipeline lock (it waits up to
+   2 h for a running job): code to the commit (`git reset --hard`, as `deploy`), images pulled, `IMAGE_TAG=<commit>`
+   in `.env`, pre-migrate backup, `prisma migrate deploy`, API restart; `/health` must show `"database":"ok"` within
+   60 s. Any failure puts the previous commit, image tag and API back and fails the job (GitHub emails).
+3. **website**: Vercel's deploy hook builds `main` (Vercel no longer deploys `main` by itself; branch previews as
+   before).
+
+The server keeps the 3 newest tags of each image, plus the deployed one. After the first automated deploy has
+passed, the old locally built images can be removed by hand (`docker image rm btp-api btp-pipeline`, i.e. their
+`:latest` tags); keep them until then (the first deploy's restore uses the local `btp-api`).
+
+The pipeline needs no restart: the next timer job runs the new image. One-off steps (the pull request template
+asks) run after the deploy from the PC with `./prod.sh`. Changed systemd units still need
+`sudo cp systemd/<unit> /etc/systemd/system/ && sudo systemctl daemon-reload` by hand. So does a changed
+`Caddyfile` or `caddy` service: `docker compose up -d --force-recreate caddy` (`deploy.sh` restarts only `api`).
+
+- A merge while a deploy is running waits for it. Only one run waits: a newer merge replaces it (the latest `main`
+  wins).
+- A run whose commit is no longer the head of `main` skips the website build (the newer run starts it).
+- Cancelling or timing out the GitHub run does **not** stop a deploy already running on the server: check AWS
+  Systems Manager -> Run Command.
 
 ```bash
-git pull --ff-only
-# only if the release adds a migration: under the pipeline lock, so it never lands in the middle of a job
-flock /srv/behindtheposts/pipeline.lock sh -c './backup.sh --pre-migrate && docker compose --profile tools run --rm migrate'
-docker compose --profile tools build pipeline   # only if the release changes data_pipeline/ or the update scripts
-docker compose up -d --build                    # rebuild and restart the API
+git -C /srv/behindtheposts log -1 --oneline    # the deployed commit
+docker compose ps api                          # image ghcr.io/alexphillips05/btp-api:<commit>
 ```
 
-The next pipeline job uses the rebuilt image. New model files go from the PC: `./prod.sh upload-models` (repo root;
-between seasons only). The website deploys itself when the branch is merged to `main` (Vercel).
+### Rollback
+
+GitHub -> Actions -> Deploy -> Run workflow (branch `main`), `rollback_to` = an earlier deployed commit (full SHA,
+from the Deploy history): no build, no migration (migrations are additive), code, images and API back to that
+commit. Website: Vercel -> Deployments -> Instant Rollback (Hobby: only to the deployment just before the current
+one). To go back further, revert the merge(s) in a pull request and merge it: that deploys server and website
+together. After an Instant Rollback, Vercel stops putting new production builds live (deploy hook builds included)
+until you promote one or undo the rollback: do that once the fix is merged. The next normal deploy moves the server
+forward again.
+
+- Rolling back to a commit from before stage 3 fails safely (it has no `deploy/deploy.sh` or ghcr images): nothing
+  changes.
+- A successful dispatch from a branch leaves the server (and its local `main`) on that branch's commit: the next
+  normal deploy from `main` is the way back (the by-hand `git pull --ff-only` would refuse).
+
+### A failed migration
+
+The deploy stops before the API restarts and puts the previous release back. Prisma records the failed migration
+and refuses later deploys (P3009) until it is marked rolled back. First check whether any of its statements took
+effect and undo them by hand if so, then:
+
+```bash
+docker compose exec -T postgres psql -U afl_user -d afl_analytics_live -c "UPDATE _prisma_migrations SET rolled_back_at = now() WHERE migration_name = '<migration folder name>' AND finished_at IS NULL AND rolled_back_at IS NULL;"
+```
+(This is what `prisma migrate resolve --rolled-back` does; `resolve` needs the migration's folder, which the
+restore removed from the checkout.) Fix the migration on a branch and merge again.
+
+### By hand (GitHub Actions or SSM unavailable)
+
+Images already in ghcr (SSM down): run the target commit's own `deploy.sh`, as the workflow does:
+
+```bash
+git -C /srv/behindtheposts fetch origin
+git -C /srv/behindtheposts show <full 40-character sha>:deploy/deploy.sh > /tmp/deploy.sh
+sudo bash /tmp/deploy.sh <full 40-character sha>
+```
+
+No images (Actions down), as `deploy`: build them here as `:local`, holding the pipeline lock throughout:
+
+```bash
+cd /srv/behindtheposts/deploy
+flock /srv/behindtheposts/pipeline.lock sh -ec '
+  git -C /srv/behindtheposts pull --ff-only
+  IMAGE_TAG=local docker compose --profile tools build api pipeline
+  ./backup.sh --pre-migrate
+  docker compose --profile tools run --rm migrate
+  sed -i "/^IMAGE_TAG=/d" .env
+  docker compose up -d api'
+curl -s https://api.behindtheposts.au/health
+```
+If it stops partway, the checkout is already on the new code but the old images stay in use (re-run it after fixing,
+or run a normal deploy).
+
+Neither way rebuilds the website (Vercel doesn't deploy `main` by itself): afterwards call its deploy hook
+(`curl -X POST <hook URL>`; Vercel -> the project -> Settings -> Git -> Deploy Hooks).
+
+The next normal deploy sets `IMAGE_TAG` again. New model files: `./prod.sh upload-models` from the PC (between
+seasons only).
+
+## Uptime
+
+UptimeRobot (free plan) checks `https://www.behindtheposts.au` (HTTP 200) and `https://api.behindtheposts.au/health`
+(keyword `"database":"ok"`) every 5 minutes, and alerts by email and ntfy.
 
 ## Pipeline jobs
 
-The pipeline runs in the `pipeline` container (image `btp-pipeline`, `data_pipeline/Dockerfile`), one job at a time
-(lock `/srv/behindtheposts/pipeline.lock`), each pinging its Healthchecks check (`HC_<JOB>_URL` in `.env`, pasted
+The pipeline runs in the `pipeline` container (image `ghcr.io/alexphillips05/btp-pipeline:<IMAGE_TAG>`, pulled by
+`deploy.sh`; `:local` = built on the server; `data_pipeline/Dockerfile`), one job at a time (lock
+`/srv/behindtheposts/pipeline.lock`), each pinging its Healthchecks check (`HC_<JOB>_URL` in `.env`, pasted
 unquoted; email + ntfy). Models are mounted read-only from `/srv/behindtheposts/models`.
 
 | Timer | When (AWST) | Runs |
@@ -50,7 +136,6 @@ systemctl list-timers 'btp-*'                              # what runs next (pre
 sudo journalctl -u 'btp-job@*' -u 'btp-pregame-*' --since today --no-pager   # today's job output
 sudo ./run_job.sh update-round                             # a job by hand (waits if another is running)
 sudo ./run_job.sh update-round ./update_round.sh --full    # once each off-season: re-fetch every season
-docker compose --profile tools build pipeline              # after a merge that changes data_pipeline/ or the update scripts
 ```
 
 - A job waits up to 2 hours for the lock (a pre-game run 40 minutes), then fails and alerts.
