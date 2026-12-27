@@ -19,7 +19,7 @@ team changes behind it, and every model on the site is scored on seasons it neve
 | **Ladder** | The actual ladder for any season since 2000, plus a projected ladder from 10,000 simulated seasons (finals, top-4 and minor-premiership chances), replayable round by round |
 | **Ratings** | Every club's rating after each game of a season, in points or Elo |
 | **Brownlow** | A count sheet: expected 3-2-1 votes per player per game, a projected final count with ranges, and each player's chance of winning |
-| **Fantasy** | AFL Fantasy rankings with tiers and VORP for draft leagues, per-game projections with 10–90% ranges, player trends, role data (CBAs, kick-ins, ruck contests), a live draft-day mode and a pre-draft list builder |
+| **Fantasy** | AFL Fantasy rankings with tiers and VORP for draft leagues, per-game projections with 10–90% ranges, player trends, DPP watch (who could gain a position), fantasy data (points, defence vs position, CBAs, kick-ins, ruck contests), a live draft-day mode and a pre-draft list builder |
 | **About** | The method and the evidence for each model, in plain language |
 
 Tips are re-predicted until the first bounce, then **locked for good**: the season record only counts locked tips.

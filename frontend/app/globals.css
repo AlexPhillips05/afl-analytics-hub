@@ -97,6 +97,11 @@
   --share-2: light-dark(#f6cf9a, #7a5524);
   --share-3: light-dark(#f2e58a, #6f6a22);
   --share-4: light-dark(#9fd8a4, #2d6a37);
+  /* Two-sided scale (defence vs position): below / above usual, light then strong; about usual has no fill. */
+  --below-2: light-dark(#ee9c8f, #8c3427);
+  --below-1: light-dark(#f8dad4, #4b2822);
+  --above-1: light-dark(#d2ebd3, #22422a);
+  --above-2: light-dark(#8acd91, #2f753d);
 }
 
 /* 1440px: the record bar folds its bookmakers button and How we measure into its first line (record-market.tsx). */
@@ -133,6 +138,10 @@
   --color-share-2: var(--share-2);
   --color-share-3: var(--share-3);
   --color-share-4: var(--share-4);
+  --color-below-2: var(--below-2);
+  --color-below-1: var(--below-1);
+  --color-above-1: var(--above-1);
+  --color-above-2: var(--above-2);
 
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 

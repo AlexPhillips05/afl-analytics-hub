@@ -1,25 +1,34 @@
 // Fantasy data (/fantasy/data; spec 2026-12-24-fantasy-role-data): URL params, sorting, shading and formatting. Pure.
-import type { RoleCell, RolePlayer } from "@/lib/api";
+import type { DvpPosition, RoleBoard, RoleCell, RolePlayer } from "@/lib/api";
 import { SEARCH_MAX } from "@/lib/fantasy";
 
-export const ROLE_STATS = ["fantasy", "cba", "kickins", "ruck"] as const;
+export const ROLE_STATS = ["fantasy", "dvp", "cba", "kickins", "ruck"] as const;
 export type RoleStat = (typeof ROLE_STATS)[number];
-/** The page opens on fantasy points (the first tab). */
+/** The stats shown as a players x rounds grid; defence vs position is a table of clubs (lib/dvp.ts). */
+export type GridStat = RoleBoard["stat"];
+/** The page opens on fantasy points (the first option). */
 export const DEFAULT_STAT: RoleStat = "fantasy";
 export const STAT_LABELS: Record<RoleStat, string> = {
-  fantasy: "Fantasy points", cba: "CBAs", kickins: "Kick-ins", ruck: "Ruck contests",
+  fantasy: "Fantasy points", dvp: "Defence vs position", cba: "CBAs", kickins: "Kick-ins", ruck: "Ruck contests",
 };
-/** Phones: one-line tab labels. */
-export const STAT_SHORT: Record<RoleStat, string> = { fantasy: "Fantasy", cba: "CBAs", kickins: "Kick-ins", ruck: "Rucks" };
 export const ROLES_PATH = "/fantasy/data";
-export type RolesShow = "share" | "count";
+/** `diff` (against the players' own usual scores) is defence vs position's alternative to its points (`count`). */
+export type RolesShow = "share" | "count" | "diff";
+export const showOptions = (stat: RoleStat): readonly RolesShow[] => (stat === "dvp" ? ["diff", "count"] : ["share", "count"]);
 /** The Share | Count switch's default: fantasy points and kick-ins read as counts ("112", "5/4"), CBAs and ruck
  * contests as shares. */
-export const defaultShow = (stat: RoleStat): RolesShow => (stat === "fantasy" || stat === "kickins" ? "count" : "share");
-export type RolesSort = "player" | "games" | "avg" | "po" | "ho" | `r${number}`;
+export const defaultShow = (stat: RoleStat): RolesShow => (stat === "dvp" ? "diff" : stat === "cba" || stat === "ruck" ? "share" : "count");
+/** Defence vs position: a club's last five games (the API's LAST_GAMES). */
+export const DVP_LAST = 5;
+export const DVP_POSITIONS = ["ALL", "DEF", "MID", "RUC", "FWD"] as const satisfies readonly DvpPosition[];
+/** Clubs by name; the summary's position columns; one position's grid: Avg, Last 5 and the rounds. */
+export type DvpSort = "club" | "all" | "def" | "mid" | "ruc" | "fwd" | "avg" | "last";
+export type RolesSort = "player" | "games" | "avg" | "po" | "ho" | `r${number}` | DvpSort;
 export type RolesParams = {
   season?: number; stat: RoleStat; team?: string; show: RolesShow; q?: string; sort?: RolesSort; dir: "asc" | "desc";
   limit: number;
+  pos?: Exclude<DvpPosition, "ALL">;   // defence vs position: one position round by round (absent: the summary of all)
+  last?: number;                       // its summary over each club's last 5 games
 };
 /** All clubs draws this many rows at first, and Show more adds as many again (fantasy points list ~670 players). */
 export const ROLES_PAGE = 200;
@@ -31,6 +40,8 @@ const one = (raw: Raw, key: string) => {
   return Array.isArray(v) ? v[0] : v;
 };
 const SORT_RE = /^(player|games|avg|po|ho|r\d{1,2})$/;
+const DVP_SORT_RE = /^(club|all|def|mid|ruc|fwd)$/;
+const DVP_ROUND_SORT_RE = /^(club|avg|last|r\d{1,2})$/;
 
 export function parseRolesParams(raw: Raw): RolesParams {
   const rawStat = one(raw, "stat");
@@ -38,7 +49,7 @@ export function parseRolesParams(raw: Raw): RolesParams {
   const show = one(raw, "show");
   const out: RolesParams = {
     stat,
-    show: show === "count" || show === "share" ? show : defaultShow(stat),
+    show: showOptions(stat).find((s) => s === show) ?? defaultShow(stat),
     dir: one(raw, "dir") === "asc" ? "asc" : "desc",
     limit: ROLES_PAGE,
   };
@@ -54,7 +65,12 @@ export function parseRolesParams(raw: Raw): RolesParams {
   const q = one(raw, "q")?.trim().slice(0, SEARCH_MAX);
   if (q) out.q = q;
   const sort = one(raw, "sort");
-  if (sort && SORT_RE.test(sort)) out.sort = sort as RolesSort;
+  if (stat === "dvp") {
+    const pos = DVP_POSITIONS.find((p) => p === one(raw, "pos"));
+    if (pos && pos !== "ALL") out.pos = pos;
+    else if (one(raw, "last") === String(DVP_LAST)) out.last = DVP_LAST;
+  }
+  if (sort && (stat !== "dvp" ? SORT_RE : out.pos ? DVP_ROUND_SORT_RE : DVP_SORT_RE).test(sort)) out.sort = sort as RolesSort;
   return out;
 }
 
@@ -67,12 +83,22 @@ export function rolesHref(params: RolesParams, overrides: Partial<RolesParams>):
     next.show = defaultShow(overrides.stat);
     next.sort = undefined;
     next.dir = "desc";
+    next.last = undefined;
+    next.pos = undefined;
+  }
+  // The summary and a position's rounds have different columns (one position to another keeps the sort).
+  if ("pos" in overrides && !next.pos !== !params.pos) {
+    next.sort = undefined;
+    next.dir = "desc";
+    next.last = undefined;
   }
   const q = new URLSearchParams();
   if (next.season !== undefined) q.set("season", String(next.season));
   if (next.stat !== DEFAULT_STAT) q.set("stat", next.stat);
   if (next.team) q.set("team", next.team);
   if (next.show !== defaultShow(next.stat)) q.set("show", next.show);
+  if (next.pos) q.set("pos", next.pos);
+  if (next.last) q.set("last", String(next.last));
   if (next.q) q.set("q", next.q);
   if (next.sort) q.set("sort", next.sort);
   if (next.sort && next.dir !== "desc") q.set("dir", next.dir);
@@ -88,7 +114,7 @@ export function cellValue(cell: RoleCell, _stat: RoleStat, show: RolesShow): num
 }
 
 /** The sort in force: the URL's, else the Avg column (whatever the switch shows), highest first. */
-export const activeSort = (params: RolesParams): RolesSort => params.sort ?? "avg";
+export const activeSort = (params: RolesParams): RolesSort => params.sort ?? (params.stat === "dvp" && !params.pos ? "all" : "avg");
 
 function sortKey(p: RolePlayer, params: RolesParams): number | string | null {
   const { stat, show } = params;
@@ -147,14 +173,14 @@ export type ShadeStep = 0 | 1 | 2 | 3 | 4;
 //   stays in the second-kicker band (43 / 29 / 12 / 16%).
 // - Fantasy share 4 / 5 / 6% of the club's points (an even share with ~22 players is about 4.5%; median 4.3%)
 //   (43 / 22 / 17 / 18%).
-const SHARE_FROM: Record<RoleStat, [number, number, number]> = {
+const SHARE_FROM: Record<GridStat, [number, number, number]> = {
   fantasy: [0.04, 0.05, 0.06], cba: [0.25, 0.5, 0.75], ruck: [0.15, 0.4, 0.65], kickins: [0.2, 0.35, 0.5],
 };
 // Fantasy points under Count are coloured by the score itself, 60 / 80 / 100 (2021-2026: 41 / 28 / 18 / 13% of games).
 const SCORE_FROM: [number, number, number] = [60, 80, 100];
 
 /** Whether a cell's colour follows its score (fantasy points under Count) rather than its share. */
-const byScore = (stat: RoleStat, show: RolesShow) => stat === "fantasy" && show === "count";
+const byScore = (stat: GridStat, show: RolesShow) => stat === "fantasy" && show === "count";
 
 function step(value: number | null, [a, b, c]: [number, number, number]): ShadeStep {
   if (value === null || value <= 0) return 0;
@@ -166,12 +192,12 @@ function step(value: number | null, [a, b, c]: [number, number, number]): ShadeS
 
 /** A played cell's shade: by share against the stat's bands (Count keeps the share colours), or by the score for
  * fantasy points under Count. */
-export function cellStep(cell: Pick<RoleCell, "count" | "share">, stat: RoleStat, show: RolesShow): ShadeStep {
+export function cellStep(cell: Pick<RoleCell, "count" | "share">, stat: GridStat, show: RolesShow): ShadeStep {
   return byScore(stat, show) ? step(cell.count, SCORE_FROM) : step(cell.share, SHARE_FROM[stat]);
 }
 
 /** The key's labels for the four steps ("Under 25%" ... "75%+", or "Under 60" ... "100+" for fantasy scores). */
-export function bandLabels(stat: RoleStat, show: RolesShow): string[] {
+export function bandLabels(stat: GridStat, show: RolesShow): string[] {
   if (byScore(stat, show)) {
     const [a, b, c] = SCORE_FROM;
     return [`Under ${a}`, `${a}–${b}`, `${b}–${c}`, `${c}+`];
@@ -181,7 +207,7 @@ export function bandLabels(stat: RoleStat, show: RolesShow): string[] {
 }
 
 /** What the key says the colours mean. */
-export function shadedBy(stat: RoleStat, show: RolesShow): string {
+export function shadedBy(stat: GridStat, show: RolesShow): string {
   if (byScore(stat, show)) return "Shaded by score:";
   const of = { fantasy: "fantasy points", cba: "centre bounces", kickins: "kick-ins", ruck: "ruck contests" }[stat];
   return `Shaded by share of the club's ${of}:`;

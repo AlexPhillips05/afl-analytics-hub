@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
 
+import { DvpTable } from "@/components/dvp-table";
 import { linkClass } from "@/components/fantasy-board";
 import { Notice } from "@/components/notice";
 import { RolesControls } from "@/components/roles-controls";
 import { RolesGrid } from "@/components/roles-grid";
-import { ApiError, getRoleSeasons, getRoles, type RoleBoard, type RoleSeason } from "@/lib/api";
+import { ApiError, getDvp, getRoleSeasons, getRoles, type DvpBoard, type RoleBoard, type RoleSeason } from "@/lib/api";
 import { matchesSearch } from "@/lib/fantasy";
-import { limitPlayers, parseRolesParams, sortPlayers, STAT_LABELS } from "@/lib/roles";
+import { limitPlayers, parseRolesParams, sortPlayers, STAT_LABELS, type RoleStat } from "@/lib/roles";
 import { team } from "@/lib/teams";
 
 export const metadata: Metadata = {
   title: "Fantasy data",
-  description: "AFL Fantasy points, centre bounce attendances, kick-ins and ruck contests for every AFL player, round by round.",
+  description: "AFL Fantasy points, defence vs position, centre bounce attendances, kick-ins and ruck contests for every AFL player, round by round.",
 };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -25,8 +26,15 @@ function Page({ children }: { children: React.ReactNode }) {
   );
 }
 
-const HOW_TO: Record<RoleBoard["stat"], string> = {
+/** An unknown season or club: no board, rather than an error. */
+const missing = (error: unknown) => {
+  if (error instanceof ApiError && (error.status === 404 || error.status === 422)) return null;
+  throw error;
+};
+
+const HOW_TO: Record<RoleStat, string> = {
   fantasy: "AFL Fantasy points each game, or each player's share of his club's points.",
+  dvp: "How AFL Fantasy players score against each club, by the position they were named in and compared with their own usual scores. A plus is a good match-up.",
   cba: "Share of his club's centre bounces each player attended, game by game.",
   kickins: "Kick-ins taken each game, and how often he played on from the square.",
   ruck: "Share of his club's ruck contests each player attended, game by game.",
@@ -36,14 +44,13 @@ export default async function RolesPage({ searchParams }: { searchParams: Search
   const params = parseRolesParams(await searchParams);
   let seasons: RoleSeason[];
   let board: RoleBoard | null = null;
+  let dvp: DvpBoard | null = null;
   try {
     seasons = await getRoleSeasons();
     const season = params.season ?? seasons[0]?.season;
     if (season !== undefined) {
-      board = await getRoles({ season, stat: params.stat, team: params.team }).catch((error) => {
-        if (error instanceof ApiError && (error.status === 404 || error.status === 422)) return null;
-        throw error;
-      });
+      if (params.stat === "dvp") dvp = await getDvp({ season }).catch(missing);
+      else board = await getRoles({ season, stat: params.stat, team: params.team }).catch(missing);
     }
   } catch {
     return (
@@ -51,6 +58,21 @@ export default async function RolesPage({ searchParams }: { searchParams: Search
         <Notice title="Fantasy data is unavailable right now">
           The stats service isn&apos;t responding. Try again in a few minutes.
         </Notice>
+      </Page>
+    );
+  }
+  if (dvp !== null) {
+    return (
+      <Page>
+        <div className="flex flex-col gap-2">
+          <h1 className="cond text-[1.75rem] leading-none sm:text-[2rem]">{STAT_LABELS.dvp}{params.pos ? ` · ${params.pos}` : ""} · {dvp.season}</h1>
+          <p className="max-w-[72ch] text-sm leading-6 text-muted">
+            {HOW_TO.dvp}{" "}
+            <Link href="/about/fantasy#defence-vs-position" className={`${linkClass} whitespace-nowrap`}>How it&apos;s measured</Link>
+          </p>
+        </div>
+        <RolesControls params={params} seasons={seasons} season={dvp.season} />
+        <DvpTable board={dvp} params={params} />
       </Page>
     );
   }

@@ -7,6 +7,7 @@ import type { NextConfig } from "next";
 // an empty cache. The About pages are static already and must not be listed.
 export const CACHED_PAGES = [
   "/", "/ladder", "/ratings", "/brownlow", "/fantasy", "/fantasy/data", "/fantasy/trends", "/fantasy/list",
+  "/fantasy/dpp-watch",
 ];
 const CDN = "s-maxage=300, stale-while-revalidate=60";
 

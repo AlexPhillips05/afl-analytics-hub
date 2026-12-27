@@ -719,5 +719,62 @@ def role_games(conn, season: int) -> list[tuple]:
     """, (season,))
 
 
+def dvp_games(conn, season: int) -> list[tuple]:
+    """One row per player per home-and-away game of the season and the one before: player id, the opposing club, his
+    club, match, season, round, date, named position, time on ground (%), AFL Fantasy points, centre bounces, ruck
+    contests, kick-ins."""
+    return _all(conn, """
+        SELECT pm.player_id, opp.name, own.name, m.id, m.season, m.round_number, m.date, pm.position,
+               pm.time_on_ground, pm.fantasy_points, pm.centre_bounce_attendances, pm.ruck_contests, pm.kick_ins
+        FROM player_matches pm
+        JOIN matches m ON m.id = pm.match_id
+        JOIN teams own ON own.id = pm.team_id
+        JOIN teams opp ON opp.id = CASE WHEN pm.team_id = m.home_team_id THEN m.away_team_id ELSE m.home_team_id END
+        WHERE m.season IN (%(s)s, %(s)s - 1) AND NOT m.is_final
+    """, {"s": season})
+
+
+def position_seasons(conn, first_season: int) -> list[tuple]:
+    """(season, [home-and-away rounds played]) for seasons with AFL Fantasy's own positions, newest first."""
+    return _all(conn, """
+        SELECT s.season, coalesce(array_agg(DISTINCT m.round_number ORDER BY m.round_number)
+                                  FILTER (WHERE pm.match_id IS NOT NULL), '{}')
+        FROM (SELECT DISTINCT season FROM fantasy_positions WHERE NOT fallback AND season >= %s) s
+        LEFT JOIN matches m ON m.season = s.season AND NOT m.is_final
+        LEFT JOIN LATERAL (SELECT match_id FROM player_matches WHERE match_id = m.id LIMIT 1) pm ON true
+        GROUP BY s.season ORDER BY s.season DESC
+    """, (first_season,))
+
+
+def positions_in_force(conn, season: int, round_: int) -> dict[str, list[str]]:
+    """Each player's AFL Fantasy positions for `round_` (the season's first ones for a round before any); players on our
+    own fallback position are left out."""
+    return {pid: list(pos) for pid, pos, fallback in _all(conn, """
+        SELECT DISTINCT ON (player_id) player_id, positions, fallback FROM fantasy_positions
+        WHERE season = %(s)s
+        ORDER BY player_id, CASE WHEN from_round <= %(r)s THEN from_round ELSE -1000 - from_round END DESC
+    """, {"s": season, "r": round_}) if not fallback}
+
+
+def list_clubs(conn, season: int) -> dict[str, str]:
+    """Each listed player's club in `season`."""
+    return dict(_all(conn, "SELECT c.player_id, t.name FROM club_lists c JOIN teams t ON t.id = c.team_id "
+                           "WHERE c.season = %s", (season,)))
+
+
+def role_rows(conn, season: int) -> list[tuple]:
+    """out_of_position.RoleRow values for the home-and-away games of the season and the one before."""
+    return _all(conn, """
+        SELECT pm.player_id, p.given_name || ' ' || p.surname, t.name, m.id, m.season, m.round_number, m.date,
+               pm.position, pm.time_on_ground, pm.fantasy_points, pm.centre_bounce_attendances, pm.ruck_contests,
+               pm.intercepts, pm.spoils, pm.goals, pm.behinds, pm.kick_ins
+        FROM player_matches pm
+        JOIN matches m ON m.id = pm.match_id
+        JOIN teams t ON t.id = pm.team_id
+        JOIN players p ON p.id = pm.player_id
+        WHERE m.season IN (%(s)s, %(s)s - 1) AND NOT m.is_final
+    """, {"s": season})
+
+
 def team_names(conn) -> set[str]:
     return {r[0] for r in _all(conn, "SELECT name FROM teams")}

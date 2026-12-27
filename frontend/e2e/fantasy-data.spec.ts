@@ -10,7 +10,7 @@ test("the sub-nav reaches Fantasy data; it opens on fantasy points for all clubs
   await expect(page.getByRole("link", { name: "Count" })).toHaveAttribute("aria-current", "true");
   await expect(page.locator("tbody tr[data-player]")).toHaveCount(200);   // All clubs: the first 200
   await page.getByRole("link", { name: /^Show 200 more/ }).click();
-  await expect(page).toHaveURL(/limit=400/);
+  await expect(page).toHaveURL(/limit=400/, { timeout: 20_000 });   // the dev server takes ~6 s to draw 400 rows
   await expect(page.locator("tbody tr[data-player]")).toHaveCount(400);
   await expect(page.getByRole("list", { name: "Key to the grid" })).toContainText("Shaded by score");
 });
@@ -21,7 +21,7 @@ test("the old /fantasy/roles address redirects, keeping its settings", async ({ 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Ruck contests");
 });
 
-test("stat tabs, club filter, Count switch and sort change the URL", async ({ page }) => {
+test("the stat select, club filter, Count switch and sort change the URL", async ({ page }) => {
   test.slow();
   await page.goto("/fantasy/data?season=2026&stat=cba");
   // A choice made before the dev server's page has hydrated is lost (no change handler yet), so retry until the URL takes it.
@@ -35,14 +35,15 @@ test("stat tabs, club filter, Count switch and sort change the URL", async ({ pa
   expect(rows).toBeLessThan(25);
   await page.getByRole("link", { name: "Count" }).click();
   await expect(page).toHaveURL(/show=count/);
-  await page.getByRole("link", { name: "Kick-ins" }).click();
+  await page.getByLabel("Stat").selectOption("kickins");
   await expect(page).toHaveURL(/stat=kickins/);
   await expect(page.getByRole("columnheader", { name: /PO%/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Count" })).toHaveAttribute("aria-current", "true");   // kick-ins default to Count
   await expect(page.locator("tbody td[aria-label*='played on'] [data-pair]").first()).toBeVisible();   // kick-ins over play-ons
   await page.getByRole("link", { name: "Share" }).click();
   await expect(page).toHaveURL(/stat=kickins.*show=share/);
-  await page.getByRole("link", { name: "Ruck contests" }).click();
+  await page.getByLabel("Stat").selectOption("ruck");
+  await expect(page).toHaveURL(/stat=ruck/);
   await page.getByRole("link", { name: /^Gms/ }).click();
   await expect(page).toHaveURL(/sort=games/);
 });
@@ -70,4 +71,21 @@ test("phones: the grid scrolls sideways with the name pinned", async ({ page, is
   await box.evaluate((el) => el.scrollBy(400, 0));
   expect(await box.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   expect((await name.boundingBox())!.x).toBe(before);
+});
+
+test("defence vs position: a summary of 18 clubs that fits the screen, and one position round by round", async ({ page }) => {
+  await page.goto("/fantasy/data?season=2026&stat=dvp");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Defence vs position · 2026");
+  const rows = page.locator("tbody tr[data-club]");
+  await expect(rows).toHaveCount(18);
+  await page.getByRole("table").getByRole("link", { name: "MID" }).click();
+  await expect(page).toHaveURL(/sort=mid/);
+  await expect(rows.first().locator("td").nth(2)).toContainText("1st");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole("group", { name: "Position" }).getByRole("link", { name: "RUC" }).click();
+  await expect(page).toHaveURL(/stat=dvp&pos=RUC$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Defence vs position · RUC · 2026");
+  await expect(page.getByRole("columnheader", { name: "R24" })).toBeAttached();
+  await expect(rows).toHaveCount(18);
+  await expect(rows.first().locator("td[aria-label*=' v ']").first()).toBeAttached();
 });

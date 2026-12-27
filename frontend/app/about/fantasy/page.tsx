@@ -267,7 +267,7 @@ export default function AboutFantasyPage() {
           make up that many, and the page says so in an &quot;Early season&quot; note. A new player has none to
           add. The numbers are most meaningful once players have about 8 games; early in the season a change can
           just be a few unusual games. A player who missed his club&apos;s latest game stays listed, with &quot;Last
-          played Round 7&quot; under his name.
+          played Round 7&quot; under his name, until he has missed three. Players on the injury list are left out.
         </p>
         <p>
           <strong>Percentage points.</strong>{" "}
@@ -325,6 +325,50 @@ export default function AboutFantasyPage() {
         </p>
       </Section>
 
+      <Section id="dpp-watch" title="DPP watch">
+        <p>
+          <strong>What is shown.</strong>{" "}
+          Players whose role over their last few games (3, 5 or 8; 5 to start with) isn&apos;t one of their AFL Fantasy positions. They are the likeliest to gain
+          a position (DPP, or TPP for a third) when AFL Fantasy updates them, usually after rounds 5, 11 and 17. Targets
+          play a role that usually scores more, such as a forward playing inside midfield; Be careful is everyone else.
+          A player listed at two positions is compared with the better-scoring one. Each
+          score sits beside the average of everyone listed at that position. Players on the injury list are left out, and
+          so is anyone who has missed his club&apos;s last three games. Seasons start in 2022.
+        </p>
+        <p>
+          <strong>How a role is judged.</strong>{" "}
+          Two ways: the position he was named in for more than half of those games, and his stats. At least 30% of
+          his club&apos;s ruck contests means ruck, and at least 35% of its centre bounces inside midfield. Below that, taking
+          10% or more of its kick-ins means defence, even if he is named in the midfield. Otherwise
+          plenty of intercepts and spoils with few shots at goal means defence, the reverse means forward, and
+          neither means outside midfield, which also needs the team sheet to say midfield. Agreement makes a call Strong,
+          and so does 55% or more of the centre bounces on its own, because many new midfielders are still named on the
+          bench. Games with under half the
+          time on the ground are left out.
+        </p>
+        <p>
+          <strong>Which roles score more.</strong>{" "}
+          Judged on the same players in both roles in one season (2021 to 2026), since better players fill some roles. A
+          move from outside midfield to defence added about 3 points a game, while one from inside midfield to defence
+          cost about 6, so a listed midfielder is compared with the kind of midfielder he was. Outside to inside
+          midfield added about 10. These are averages: about 1 in 4 inside midfielders scored better in defence.
+        </p>
+        <p>
+          <strong>How far to trust it.</strong>{" "}
+          AFL Fantasy adds positions during the season based on where players have played. Across its 15 updates from
+          2022 to 2026, using the last 5 games, 62% of the players rated Strong just before an update were given that position in it, and 38%
+          of those rated Possible. The last 3 games spot a change sooner but are right less often (57% and 30%); the last
+          8 are right a little more often (66% and 43%) but flag far fewer. Some rules were settled on those same seasons, so expect slightly less from new ones.
+          Outside midfield was the least certain Strong call (50%). It also misses some: 45% of the positions AFL
+          Fantasy added were flagged beforehand (50% with the last 3 games, 30% with the last 8).
+        </p>
+        <p>
+          <strong>Pre-season.</strong>{" "}
+          Before round 1 the page sets how players finished last season against their new positions. A new coach, club
+          or team-mate can change a role over summer.
+        </p>
+      </Section>
+
       <Section id="fantasy-data" title="Fantasy data">
         <p>
           <strong>What is shown.</strong>{" "}
@@ -345,6 +389,36 @@ export default function AboutFantasyPage() {
           <strong>Marks in the grid.</strong>{" "}
           B is a bye for his club, and an empty square is a game his club played without him. A traded player is
           listed at his latest club, and each game&apos;s share uses the club he played for that week.
+        </p>
+      </Section>
+
+      <Section id="defence-vs-position" title="Defence vs position">
+        <p>
+          <strong>What is shown.</strong>{" "}
+          How players score in AFL Fantasy against each club, overall and as defenders, midfielders, rucks and
+          forwards. &ldquo;vs average&rdquo; is how far above or below their own usual scores they finish: +5 means
+          players score 5 more than usual against that club, so it is a good match-up. &ldquo;Points&rdquo; is the
+          plain average score. It covers home-and-away games from 2021 and updates after each round.
+        </p>
+        <p>
+          <strong>A player&apos;s usual score.</strong>{" "}
+          His average over his other games that season. Until he has five others, his latest games of the season before
+          make up the five (never 2020, when quarters were shorter), and with fewer than three games to compare with he
+          is left out of the comparison. Games where he was on the ground for under half the time are left out.
+        </p>
+        <p>
+          <strong>Positions.</strong>{" "}
+          Where the player was named on that game&apos;s team sheet (defence, midfield, ruck or forward), not his AFL
+          Fantasy positions, which often lag where he plays: a player AFL Fantasy lists as a forward but named in the
+          centre counts as a midfielder. About one in five are named on the bench; they count where they were last
+          named on the field. One exception: a player who took 10% or more of his club&apos;s kick-ins that game counts as a
+          defender wherever he was named, unless he was also a regular at the centre bounces (35% or more) or in the
+          ruck. Team sheets aren&apos;t exact, so some players will have spent the game elsewhere.
+        </p>
+        <p>
+          <strong>Read it with care.</strong>{" "}
+          A single round is a handful of players, and clubs usually face only one or two rucks a game, so round figures
+          and ruck figures move around the most. This table describes what has happened; the projections don&apos;t use it.
         </p>
       </Section>
 

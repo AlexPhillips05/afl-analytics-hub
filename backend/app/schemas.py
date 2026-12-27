@@ -539,3 +539,68 @@ class RoleBoard(BaseModel):
     team: str | None
     rounds: list[RoleRound]
     players: list[RolePlayer]
+
+
+class DvpFigures(BaseModel):
+    avg: float | None            # average AFL Fantasy score of the opposing players (None: none faced)
+    diff: float | None           # average difference from those players' own usual scores
+    scores: int                  # player scores behind it
+
+
+class DvpRound(DvpFigures):
+    opponent: str | None         # whose players scored (None = bye)
+
+
+class DvpCell(BaseModel):
+    position: str                # ALL / DEF / MID / RUC / FWD
+    season: DvpFigures
+    last: DvpFigures             # the club's last five games
+    rounds: list[DvpRound]       # aligned with DvpBoard.rounds
+
+
+class DvpTeam(BaseModel):
+    team: str                    # AFL Tables name
+    games: int
+    cells: list[DvpCell]
+
+
+class DvpBoard(BaseModel):
+    season: int
+    rounds: list[RoleRound]
+    league: dict[str, float | None]   # league average score per position
+    teams: list[DvpTeam]
+
+
+class OutOfPositionSeason(BaseModel):
+    season: int
+    rounds: list[int]            # -1 = pre-season, then the rounds played
+
+
+class OutOfPositionPlayer(BaseModel):
+    player_id: str
+    name: str
+    team: str
+    listed: list[str]            # his AFL Fantasy positions
+    role: str                    # what he has been playing: DEF / INS / OUT (inside, outside midfield) / RUC / FWD
+    evidence: str                # strong (team sheet and stats agree) / possible (one of them)
+    group: str                   # target (the role usually scores more than his listed position) / careful
+    named: str | None            # position named in at least 3 of the games (None: no clear one)
+    named_games: int
+    games: int                   # games looked at (up to 5)
+    last_round: int
+    cba_share: float | None      # averages over those games
+    ruck_share: float | None
+    kick_in_share: float | None
+    stops: float | None          # intercepts + spoils a game
+    shots: float | None          # goals + behinds a game
+    recent_avg: float
+    compared_with: str           # the listed position his score is set against (his best-paying one)
+    was: Literal["INS", "OUT"] | None      # compared as a midfielder: the kind he was before
+
+
+class OutOfPositionBoard(BaseModel):
+    season: int
+    round: int
+    window: int                        # judged on the last 3, 5 or 8 games
+    typical: dict[str, float | None]   # average score of the players listed at each position
+    players: list[OutOfPositionPlayer]

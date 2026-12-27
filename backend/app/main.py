@@ -12,20 +12,22 @@ from fastapi.responses import JSONResponse
 from app import queries
 from app.brownlow import PlayerGame, sheet_cells
 from app.db import get_conn
+from app.dvp import DvpRow, build_dvp, prepare
 from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
                          STARTER_LIMITS, BASES, ADP_PLATFORMS, points_per_game, points_per_round, vorp)
 from app.queries import FANTASY_ESTIMATE_STATS
 from app.metrics import match_bits, summarise, tip_correct
+from app.out_of_position import FIRST_SEASON as POSITION_FIRST_SEASON, RoleRow, find as find_out_of_position
 from app.ratings import RatingRow, build_history
 from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlayer, BrownlowGames, BrownlowHistory,
                          BrownlowPlayer, BrownlowPoint, BrownlowRace, BrownlowSeason, BrownlowSheet,
                          BrownlowSheetPlayer, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam, MarketTip, Metrics,
                          RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
                          TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason, TrendBoard, TrendSeason,
-                         RoleBoard, RoleSeason)
+                         RoleBoard, RoleSeason, DvpBoard, OutOfPositionBoard, OutOfPositionSeason)
 from app.roles import FIRST_SEASON as ROLE_FIRST_SEASON, STATS as ROLE_STATS, RoleGame, build_board
 from app.security import api_key_middleware
-from app.trends import (DEFAULT_MEASURE, DEFAULT_WINDOW, DIRECTIONS, VIEW_MEASURES, VIEWS, WINDOWS, TrendRecord, gap,
+from app.trends import (ABSENT_GAMES, DEFAULT_MEASURE, DEFAULT_WINDOW, DIRECTIONS, VIEW_MEASURES, VIEWS, WINDOWS, TrendRecord, gap,
                         matches, rank_records, values)
 
 app = FastAPI(title="AFL Analytics Hub API", version="0.1.0")
@@ -454,6 +456,11 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
                          "flex": flex, "bench": bench, "sort": sort, "basis": basis}, "players": players}
 
 
+def _injured(conn, season: int, round_: int, rounds: list[int]) -> set[str]:
+    """Players on the injury list in force after `round_`: today's list for the latest round, else that week's."""
+    return set(queries.fantasy_injuries(conn, season, round_ == max(rounds), round_))
+
+
 def _injury(row) -> dict | None:
     if row is None:
         return None
@@ -554,6 +561,8 @@ def fantasy_trends(season: int, round: int | None = Query(None, ge=-1), window: 
                for pid, name, team, positions, games, sfp, rfp, impact, unusual, drivers, measures, proj,
                prior, last_round_, missed
                in queries.trend_rows(conn, season, source, round_, window)]
+    injured = _injured(conn, season, round_, rounds)
+    records = [r for r in records if r.player_id not in injured and (round_ < 0 or r.games_missed < ABSENT_GAMES)]
     label, ranked = rank_records(records, view, measure, direction)
     ranked = [r for r in ranked if matches(r, pos, q)]
     shown = measure or "fantasy_points"
@@ -588,3 +597,40 @@ def fantasy_roles(season: int | None = None, stat: str = "cba", team: str | None
     games = [RoleGame(*row) for row in queries.role_games(conn, season)]
     rounds, players = build_board(games, stat, team)
     return {"season": season, "stat": stat, "team": team, "rounds": rounds, "players": players}
+
+
+@app.get("/api/fantasy/dvp", response_model=DvpBoard)
+def fantasy_dvp(season: int | None = None, conn=Depends(get_conn)):
+    seasons = [s for s, _ in queries.role_seasons(conn, ROLE_FIRST_SEASON)]
+    season = season if season is not None else (seasons[0] if seasons else None)
+    if season is None or season not in seasons:
+        raise HTTPException(status_code=404, detail=f"No fantasy data for {season}")
+    games, previous = prepare([DvpRow(*row) for row in queries.dvp_games(conn, season)], season)
+    return {"season": season, **build_dvp(games, previous)}
+
+
+@app.get("/api/fantasy/out-of-position/seasons", response_model=list[OutOfPositionSeason])
+def out_of_position_seasons(conn=Depends(get_conn)):
+    return [{"season": s, "rounds": [-1, *rounds]} for s, rounds in queries.position_seasons(conn, POSITION_FIRST_SEASON)]
+
+
+@app.get("/api/fantasy/out-of-position", response_model=OutOfPositionBoard)
+def out_of_position(season: int | None = None, round: int | None = Query(None, ge=-1), window: int = DEFAULT_WINDOW,
+                    conn=Depends(get_conn)):
+    if window not in WINDOWS:
+        raise HTTPException(status_code=422, detail="window must be 3, 5 or 8")
+    seasons = {s: [-1, *rounds] for s, rounds in queries.position_seasons(conn, POSITION_FIRST_SEASON)}
+    season = season if season is not None else max(seasons, default=None)
+    if season is None or season not in seasons:
+        raise HTTPException(status_code=404, detail=f"No AFL Fantasy positions for {season}")
+    round_ = seasons[season][-1] if round is None else round
+    if round_ not in seasons[season]:
+        raise HTTPException(status_code=404, detail=f"Round {round_} of {season} hasn't been played")
+    rows = [RoleRow(*r) for r in queries.role_rows(conn, season)]
+    board = find_out_of_position(rows, queries.positions_in_force(conn, season, round_ + 1), season, round_,
+                                 window, _injured(conn, season, round_, seasons[season]))
+    if round_ == -1:   # before the season: the club he is at now, not the one he finished last season with
+        clubs = queries.list_clubs(conn, season)
+        for p in board["players"]:
+            p["team"] = clubs.get(p["player_id"], p["team"])
+    return {"season": season, "round": round_, "window": window, **board}

@@ -14,10 +14,10 @@ import {
   trendsHref, type TrendsParams,
 } from "@/lib/trends";
 
-const segment = (on: boolean, extra = "") => `${SEGMENT} ${extra} ${segmentState(on)}`;
+export const segment = (on: boolean, extra = "") => `${SEGMENT} ${extra} ${segmentState(on)}`;
 
 /** A labelled cluster of joined segments, as on Rankings: a small muted label above the buttons. */
-function Cluster({ label, nav = false, children }: { label: string; nav?: boolean; children: ReactNode }) {
+export function Cluster({ label, nav = false, children }: { label: string; nav?: boolean; children: ReactNode }) {
   const id = useId();
   const Tag = nav ? "nav" : "div";
   return (

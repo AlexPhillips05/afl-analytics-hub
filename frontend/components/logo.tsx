@@ -29,16 +29,16 @@ export function PostsMark(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-/** Mark plus wordmark in the condensed jumper type. Two lines on phones, one from sm. */
+/** Mark plus wordmark in the condensed jumper type. One line: on phones it grows with the screen to fill the
+ * room beside the Menu button, reaching full size (32px) at about 400px. */
 export function Logo() {
   return (
     <span className="flex items-center gap-2 sm:gap-2.5">
       <PostsMark className="size-[2.125rem] shrink-0 sm:size-10" />
-      <span className="cond text-[1.5rem] leading-[0.9] tracking-wide sm:text-[2rem] sm:leading-none sm:whitespace-nowrap">
+      <span className="cond text-[clamp(1rem,calc(13.6vw-1.4rem),2rem)] leading-none tracking-wide whitespace-nowrap">
         <span className="sr-only">{SITE_NAME}</span>
         <span aria-hidden="true">
-          Behind the <br className="sm:hidden" />
-          Posts
+          Behind the Posts
         </span>
       </span>
     </span>

@@ -328,11 +328,46 @@ This file provides full project context for Claude Code. Read this before making
   `/api/fantasy/roles/seasons` (`backend/app/roles.py` shaping; CBA share = attendances ÷ (club total ÷ 4), ruck and kick-in
   share = his ÷ club total; a share is missing, not 0, when the club total is 0 or not recorded). New `player_matches` (and
   `raw_afl_player_stats`) columns `kick_ins_play_on` (real from 2021) and `ruck_contests` (real from 2012; the page shows
-  2021+ only, as CBAs and kick-ins start in 2021); not Brownlow features. No new table or pipeline step. The Fantasy sub-nav (five links: Rankings, Player trends, Fantasy data, Pre-draft list, Mock draft;
-  phones show Rankings, Trends, Data, List, Mock draft via `SubNavPage.short`; `/fantasy/mock-draft` is a coming-soon page, `components/coming-soon.tsx`) fades the side with
-  more links past it and scrolls the current page into view on phones. `/about/fantasy#fantasy-data`
+  2021+ only, as CBAs and kick-ins start in 2021); not Brownlow features. No new table or pipeline step. The Fantasy sub-nav (Rankings, Fantasy data, Player trends, DPP watch,
+  Pre-draft list, Mock draft) is a 3 x 2 grid on phones (`components/sub-nav.tsx`, sections with more than 4 pages; no short labels or sideways scroll since
+  2026-12-27); `/fantasy/mock-draft` is a coming-soon page, `components/coming-soon.tsx`. `/about/fantasy#fantasy-data`
   - Checks: data_pipeline 692 tests; backend 131; Vitest 625; lint/typecheck clean; Playwright fantasy-roles + trends +
     about-text 24 passed, 2 skipped (desktop + phone; fantasy + fantasy-list also pass after the sub-nav change). Impeccable design pass + finish review (fix, 3 material: "CBAS" title, a key above the grid, phone initials wrapping) -> fixed; `DESIGN.md` gained a Role Data section
+- Defence vs position (`backlog-implementation`, 2026-12-27; backlog item 7): `/fantasy/data?stat=dvp`, second in the Stat picker (now a select). Modelled
+  on dfsaustralia.com's season-long DvP, with DEF/MID/RUC/FWD from the team sheet instead of its clusters (developer's call: AFL Fantasy
+  positions often aren't where a player plays). How players score against each
+  club: `diff` = score − the player's usual score (his other games this season, made up to 5 with his latest games of last season, never
+  2020's; under 3 games: no diff), and the plain average under Points; games under 50% TOG left out; home-and-away, 2021+; position = the line
+  named that game (`player_matches.position`); INT/SUB (~19%) = his last on-field listing, else his next (majority of the last five listings
+  tested 2026-12-27: no real gain on CBAs, ruck contests or points); 10%+ of the club's kick-ins that game = DEF whatever the sheet says unless CBA share 35%+ or ruck
+  share 30%+ (`game_line`; same cut-offs as DPP watch but per game, not over five: a player with recent kick-ins and none that day doesn't
+  look like a defender). All = summary with places
+  (Season | Last 5); one position (`pos=`) = clubs x rounds with Avg and Last 5. Colours at ±2 / ±5 on the printed diff, on its own two-sided scale
+  (`--below-*` / `--above-*`: red, light red, none, light green, green; not the share steps, where yellow is second highest). Computed per request
+  (~0.25 s) from `player_matches`, so it updates with `update_round.sh`: no table, migration or pipeline step.
+  `backend/app/dvp.py`, `/api/fantasy/dvp?season=`; `frontend/lib/dvp.ts`, `components/dvp-table.tsx`; `/about/fantasy#defence-vs-position`.
+  Descriptive only: no projection uses it
+- DPP watch (`backlog-implementation`, 2026-12-27; backlog 7a; "out of position" in the code and API): `/fantasy/dpp-watch`, its own page (it draws conclusions; Fantasy data is raw).
+  Players whose role over their last 3, 5 (default) or 8 games (`window`, as Player trends; TOG 50%+, reaching into last season early on) isn't one of their AFL Fantasy positions, in two groups: Targets
+  (role usually scores more) and Be careful, by `ROLE_VALUE`: same players in both roles in one season, 2021–2026 (OUT→DEF +2.7 points, INS→DEF −6.3,
+  FWD→DEF +3.6, OUT→INS +10.4, FWD→OUT +0.2, RUC→FWD −11.1); a listed MID is compared as the kind he was before the window (`midfield_kind`, `was`;
+  developer: Florent, wing to half back). Roles DEF / INS / OUT (inside, outside midfield) / RUC / FWD from the team
+  sheet (named there in more than half) and stats (ruck share 30%, CBA share 35%, else kick-in share 10% = DEF whatever the sheet says (developer: Sinclair, named mid while taking
+  30–55% of kick-ins), intercepts + spoils − 3 × scoring shots: ≥ 5 DEF, ≤ −1 FWD);
+  both = Strong, one = Possible, CBA share 55%+ = Strong whatever the sheet says (`CLEAR_CBA_SHARE`; Sparrow 2026 was named INT: Strong after R4
+  on last 3; 8 of 10 such calls right on last 5); left out: injury list in force, and in-season anyone who missed his club's last 3 games
+  (`ABSENT_GAMES`, `app/trends.py`; Player trends' API applies both too, every view); outside mid never from stats alone; a sheet the stats contradict isn't called.
+  Check: `python data_pipeline/validate_out_of_position.py` (read-only, ~5 s): AFL Fantasy's next DPP update gave the position to 62% of 163 Strong
+  and 38% of 233 Possible calls on last 5 (last 3: 57% / 30%; last 8: 66% / 43%; 15 updates 2022–2026; some rules were refined on these); 45% of its
+  420 additions were flagged (last 3: 50%, last 8: 30%). Computed per
+  request (no table or pipeline step), so in 2027 it follows results and position updates. Seasons 2022+; pre-season = last season's finish
+  against the new positions. `backend/app/out_of_position.py`, `/api/fantasy/out-of-position[/seasons]`; `frontend/lib/out-of-position.ts`,
+  `components/out-of-position-{controls,table}.tsx`; `/about/fantasy#dpp-watch`
+  - A round's board uses the positions in force for the next round, so "After round 5" already has that round's update applied
+    (updates came after rounds 5, 11 and 17; 2024's first after 6). A 14px disc in the position chip's colour marks each role (outside midfield: open centre)
+  - Weak spot: the page's own 24 inside-mid-to-defence calls scored +4 a game afterwards, against −6.3 in the paired comparison (too few to change the rule)
+  - Checks (whole branch): backend 183 tests; Vitest 693; lint/typecheck clean; Playwright out-of-position, fantasy-data, trends, about-text (desktop + phone)
+- Small changes on the same branch: the tips page's record strip is two rows on phones (3 columns); Rankings is headed "Fantasy rankings"; new ratings-page intro
 - Lineup-aware tipping (`tips-experimental`, phase 1; spec `docs/superpowers/specs/2026-12-18-lineup-tipping-design.md`):
   a player's value = shrunk, recency-weighted rating points (from `player_matches`); a lineup's strength vs the team's own
   recent baseline gives a delta; `beta` Elo points per unit shifts each side's Elo before the margin model and probability
@@ -527,7 +562,8 @@ afl-analytics-hub/
 │   ├── requirements.txt        # Backend python dependencies (incl. pytest, httpx2 for TestClient)
 │   ├── pyproject.toml          # pytest config
 │   ├── app/                    # main.py (routes), db.py, queries.py (SQL), schemas.py (Pydantic), metrics.py,
-│   │                           # ratings.py (rating history slots), brownlow.py (count sheet shaping), fantasy.py (rankings, VORP), trends.py (player trends shaping), roles.py (role data grids)
+│   │                           # ratings.py (rating history slots), brownlow.py (count sheet shaping), fantasy.py (rankings, VORP), trends.py (player trends shaping), roles.py (role data grids),
+│   │                           # dvp.py (defence vs position), out_of_position.py (DPP watch)
 │   └── tests/                  # API tests (FastAPI TestClient on the test database); fixtures/vorp_cases.json (VORP parity, shared with Vitest)
 │
 ├── database/                   # Prisma: schema owner (Node package)
@@ -560,6 +596,7 @@ afl-analytics-hub/
 │   ├── load_matches.py         # raw_afltables_results -> teams/venues sync + clean matches
 │   ├── load_team_stats.py      # raw_afltables_player_stats -> team_match_stats (summed per team per match)
 │   ├── load_fixture.py         # raw_afl_fixture -> fixtures (AFL Tables names), linked to played matches
+│   ├── validate_out_of_position.py # read-only: DPP watch calls against AFL Fantasy's position updates 2022–2026 (last 3/5/8 games)
 │   ├── report_features.py      # Layer 2 feature report on 2010–2021 (coverage, corr with margin, corr after Elo)
 │   ├── train_layer2.py         # Layer 2: CV + single holdout + final refit -> data/layer2_model.joblib
 │   ├── predict_round.py        # live tips for unplayed fixtures (locked at first bounce) + elo_current
@@ -649,7 +686,7 @@ afl-analytics-hub/
 └── frontend/                   # Next.js application (no club logos: codes on club colours)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
     ├── app/                    # page.tsx (home), api/squiggle/tips/route.ts (public tips feed, JSON), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
-    │                           # fantasy/ (layout.tsx sub-nav; list/ pre-draft list page + loading; trends/ page + loading; data/ fantasy data page + loading (/fantasy/roles redirects); mock-draft/ coming-soon page; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
+    │                           # fantasy/ (layout.tsx sub-nav; list/ pre-draft list page + loading; trends/ page + loading; data/ fantasy data page + loading (/fantasy/roles redirects); dpp-watch/ DPP watch page + loading; mock-draft/ coming-soon page; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch,
     │                           # fantasy-{board,settings,round-games,round-strip,player-panel,panel-shell,working,history-chart,range-bar} ...,
     │                           # roles-grid, roles-controls, list/ (pre-draft list table, rows, toolbar, tier rules), draft/ (draft-board, draft-bar, draft-my-team, draft-import, draft-source-chooser, use-draft)
@@ -679,7 +716,11 @@ afl-analytics-hub/
 
 ### Known housekeeping (open items)
 - `.gitignore` excludes `docs/superpowers/*`, so the Elo spec and plan referenced throughout this file are **not version-controlled**. Consider removing that ignore line
-- `README.md` is only a title
+- The tips page scrolls sideways by 18px on a 320px-wide screen (seen 2026-12-27; not from the record strip)
+- `/brownlow`: a click on a round button or vote cell in the first moment after the page loads is lost (no request, no navigation). Dev server,
+  2026-12-27: 5 of 6 immediate clicks lost, 0 of 6 after a 3 s wait, so probably before React has hydrated; not checked on the live site.
+  `e2e/brownlow.spec.ts` fails on it now and then ("choosing a round", "a played cell opens", "clicking the Win heading"). Parked by the
+  developer: look at `components/sheet-links.tsx`, `components/brownlow-round-picker.tsx` and the page's hydration time
 
 ---
 
@@ -1020,7 +1061,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── hosting-tidy                     ✅ merged (rollback rehearsal noted; GitHub actions on Node 24 majors)
 ├── readme                           ✅ merged (README for the repo's front page)
 ├── repo-rename                      ✅ merged (repo renamed behind-the-posts; OIDC trust uses GitHub's immutable subject)
-├── squiggle-feed                    ← CURRENT (public tips feed for Squiggle: /api/squiggle/tips)
+├── squiggle-feed                    ✅ merged (public tips feed for Squiggle: /api/squiggle/tips)
+├── backlog-implementation           ← CURRENT (backlog ideas: defence vs position, DPP watch; phone Fantasy menu; Player trends leaves out injured players)
 └── ...
 ```
 

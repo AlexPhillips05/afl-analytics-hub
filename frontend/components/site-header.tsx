@@ -45,7 +45,7 @@ export function SiteHeader() {
   return (
     <header className="on-band bg-band text-band-ink"
             onKeyDown={(e) => { if (open && e.key === "Escape") close(true); }}>
-      <div className="mx-auto flex h-14 w-full max-w-[90rem] items-center gap-x-8 px-4 sm:px-8 lg:px-12">
+      <div className="mx-auto flex h-14 w-full max-w-[90rem] items-center gap-x-3 px-4 sm:px-8 lg:gap-x-8 lg:px-12">
         <Link href="/" className="flex h-14 shrink-0 items-center">
           <Logo />
         </Link>

@@ -69,8 +69,8 @@ export default async function RatingsPage({ searchParams }: { searchParams: Sear
                 : "Each club's rating after every game."}{" "}
               {history.as_of === null ? null : (
                 <>
-                  Pick clubs from the list, or click a line, to compare them; hover over a line (tap on a phone) for
-                  each round&apos;s game.{" "}
+                  Pick clubs from the list, click a line on the graph or double tap on phone to select them. Hover over a
+                  line or tap on a phone to view each round&apos;s game.{" "}
                 </>
               )}
               <Link href="/about#ratings" className="font-semibold whitespace-nowrap text-ink underline">
