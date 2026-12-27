@@ -1,4 +1,4 @@
-// Prisma configuration for afl-analytics-hub's database.
+// Prisma configuration for the Behind the Posts database.
 // The connection URLs live in ONE gitignored file shared with R and Python: ../data_pipeline/.env
 // PRISMA_TARGET=test points Prisma at TEST_DATABASE_URL instead (used by `npm run migrate:deploy:test`).
 import path from "node:path";

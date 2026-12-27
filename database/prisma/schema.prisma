@@ -1,4 +1,4 @@
-// afl-analytics-hub database schema. Prisma owns the schema; R and Python read/write these
+// Behind the Posts database schema. Prisma owns the schema; R and Python read/write these
 // tables with plain SQL, so every model and field is mapped to snake_case.
 // No client generator yet: the frontend adds one when it starts reading data.
 
