@@ -829,7 +829,7 @@ Spec: `docs/superpowers/specs/2026-12-26-hosting-design.md`; plans `docs/superpo
   matched)
 - **Releases (stage 3):** a merge to `main` runs `.github/workflows/deploy.yml`: build `btp-api` and `btp-pipeline`
   on `ubuntu-24.04-arm`, push to ghcr.io tagged with the commit; role `btp-deploy` (GitHub OIDC, environment
-  `production`, SSM `SendCommand` on this instance only) runs `deploy.sh <commit>` as root: under the pipeline
+  `production`, deployments from `main` only, SSM `SendCommand` on this instance only) runs `deploy.sh <commit>` as root: under the pipeline
   lock (waits up to 2 h), code reset to the commit, images pulled, `IMAGE_TAG` set, pre-migrate backup + `prisma
   migrate deploy`, API restart, `/health` within 60 s; any failure restores the previous commit, tag and API.
   Then the Vercel deploy hook (main only). Rollback: Run workflow with `rollback_to` (no build, no migration) +
@@ -990,7 +990,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── hosting-stage-2                  ✅ merged (pipeline on the server: image, timers, pre-game scheduler, latest-season fetches)
 ├── vercel-analytics                 ✅ merged (Vercel Web Analytics + Speed Insights; stage 2 docs)
 ├── hosting-stage-3                  ✅ merged (deploy workflow, deploy.sh through SSM, Next.js 16.5.3, branch ruleset, uptime)
-├── stage-3-proven                   ← CURRENT (stage 3 live proof notes; second automated deploy)
+├── stage-3-proven                   ✅ merged (stage 3 live proof notes; second automated deploy)
+├── hosting-tidy                     ← CURRENT (rollback rehearsal noted; GitHub actions on Node 24 majors)
 └── ...
 ```
 
