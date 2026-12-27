@@ -13,6 +13,7 @@ mkdir -p "$TMP/bin"
 cat > "$TMP/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "docker $*" >> "$CALLS"
+if [[ "$*" == *"ps -q web"* ]]; then echo "${WEB_ID:-}"; fi
 if [[ "$1 $2" == "image ls" ]]; then for t in ${TAGS:-}; do echo "$t"; done; fi
 if [[ -n "${FAIL_ON:-}" && "$*" == *"$FAIL_ON"* ]]; then echo "stand-in docker: failing on purpose" >&2; exit 1; fi
 exit 0
@@ -123,6 +124,18 @@ check ".env unchanged" env_unchanged
 check "code back at A" head_is "$A"
 check "no migration" not_called "run --rm migrate"
 check "no copy of .env left behind" no_temp_left
+
+echo "standby website image missing: the deploy goes on"
+setup noweb; run FAIL_ON="pull --quiet web" -- "$B"
+check "exits 0" rc_is 0
+check "IMAGE_TAG is B" tag_is "$B"
+check "says so" said "Standby website image not pulled"
+check "website not started" not_called "up -d --no-build web"
+
+echo "standby website on: moved to the new commit after the API"
+setup webon; run WEB_ID=abc123 -- "$B"
+check "exits 0" rc_is 0
+check "website restarted after the API" in_order "up -d --no-build api" "up -d --no-build web"
 
 echo "migration fails"
 setup migrate; run FAIL_ON="run --rm migrate" -- "$B"

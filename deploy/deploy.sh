@@ -90,6 +90,8 @@ log "Code at ${sha:0:12}"
 IMAGE_TAG="$sha" dc --profile tools pull --quiet api pipeline
 set_tag "$sha"
 log "Images pulled; IMAGE_TAG=$sha"
+# The standby website (standby.sh) must never hold up a deploy: a commit from before it has no such image or service.
+dc pull --quiet web web-cache || log "Standby website image not pulled (the deploy itself is fine)"
 
 if [[ "$mode" != --rollback ]]; then
   log "Pre-migrate backup, then migrations"
@@ -112,13 +114,17 @@ if [[ "$healthy" != 1 ]]; then
 fi
 trap - ERR
 log "API healthy"
+# Only if the standby is serving the site (Vercel down): move it to this commit too
+if [[ -n "$(dc ps -q web 2> /dev/null || true)" ]]; then
+  if dc up -d --no-build web; then log "Standby website restarted"; else log "Standby website NOT restarted: see standby.sh"; fi
+fi
 
 # Keep the newest KEEP_IMAGES tags of each image (images in use can't be removed: skipped), then dangling layers.
 # The deployed tag is always kept: after a long rollback it isn't among the newest, and no container holds the
 # pipeline image between jobs.
 tidy() {
   local repo tag
-  for repo in "$REGISTRY/btp-api" "$REGISTRY/btp-pipeline"; do
+  for repo in "$REGISTRY/btp-api" "$REGISTRY/btp-pipeline" "$REGISTRY/btp-web"; do
     docker image ls "$repo" --format '{{.Tag}}' | tail -n +$((KEEP_IMAGES + 1)) | while read -r tag; do
       [[ "$tag" == "$sha" ]] || docker image rm "$repo:$tag" > /dev/null 2>&1 || true
     done
