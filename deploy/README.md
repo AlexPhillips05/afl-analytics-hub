@@ -62,6 +62,10 @@ docker compose ps api                          # image ghcr.io/alexphillips05/bt
   at `prisma migrate deploy` (P3018); `deploy.sh` put back the previous commit and image tag, the API was never
   restarted and `/health` stayed ok; the failed migration was then marked rolled back (`UPDATE 1`, as in "A failed
   migration" below).
+- 2026-12-27: second deploy (PR #41) 1 min 38 s end to end; its migrate step passed (the cleared failed migration
+  no longer blocks). Rollback rehearsal: Run workflow on `main` with `rollback_to` = the PR #40 merge commit: no
+  build, no migration, deploy 23 s, API healthy; then Run workflow with `rollback_to` empty moved forward again
+  (build 34 s from the cache, deploy 1 min 7 s, Vercel hook). `production` environment then limited to `main`.
 
 ### Rollback
 
