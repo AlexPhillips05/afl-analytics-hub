@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { ClubSwatch } from "@/components/club-swatch";
 import { FinishStrip, finishStripWidth } from "@/components/finish-strip";

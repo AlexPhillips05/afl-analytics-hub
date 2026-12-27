@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { linkClass } from "@/components/fantasy-board";
 import { ClubChip } from "@/components/fantasy-round-games";

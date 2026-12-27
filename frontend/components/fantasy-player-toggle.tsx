@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { useFantasyPanels } from "@/components/fantasy-panel-slot";
 import { ChevronIcon } from "@/components/icons";
