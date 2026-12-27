@@ -162,3 +162,12 @@ test("Import CSV: an exported list comes back, order and tier breaks included", 
   await page.reload();
   await expect.poll(() => order(page)).toEqual(saved);
 });
+
+test("phones: the pinned columns leave at least a third of the screen for the figures", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phones only");
+  const name = (await page.locator("tr[data-player] th[scope=row]").first().boundingBox())!;
+  const width = page.viewportSize()!.width;
+  expect(width - (name.x + name.width)).toBeGreaterThan(width / 3);
+  // Long names, too: every pinned cell is the same width, and nothing makes the page itself scroll sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+});

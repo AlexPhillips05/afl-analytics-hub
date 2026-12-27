@@ -9,19 +9,19 @@ import { FantasyPositionTags } from "@/components/fantasy-position-tags";
 import { GripIcon } from "@/components/list/grip-icon";
 import { PIN_EDGE } from "@/components/pin-edge";
 import { adpOf, type AdpPlatform } from "@/lib/adp";
-import { formatVorp, positionTags } from "@/lib/fantasy";
+import { formatVorp, PHONE_NAME_BUDGET, positionTags, shortName } from "@/lib/fantasy";
 import type { ListLine } from "@/lib/list/ranks";
 import { team } from "@/lib/teams";
 
 const DASH = "–";
 
-/** The rank cell: pinned at the left on phones (with the strip to its left painted), a 56px column everywhere. */
-export const RANK_CELL = `w-14 min-w-14 pr-2 sm:pr-1 max-sm:sticky max-sm:left-0 max-sm:z-[2] max-sm:bg-ground ${PIN_EDGE}`;
-/** The player cell: pinned beside the rank box on phones (offset by its 56px), at the left edge from 640px. */
+/** The rank cell: pinned at the left on phones (with the strip to its left painted): 48px there, 56px from 640px. */
+export const RANK_CELL = `w-12 min-w-12 pr-2 sm:w-14 sm:min-w-14 sm:pr-1 max-sm:sticky max-sm:left-0 max-sm:z-[2] max-sm:bg-ground ${PIN_EDGE}`;
+/** The player cell: pinned beside the rank box on phones (offset by its 48px), at the left edge from 640px. */
 /** A row under the pointer: every cell (the pinned ones too) on an opaque 5% ink tint over the ground, so the row
  * reads as one thing to grab. Hover-capable pointers only (Tailwind's hover); the handle inks with it. */
 const ROW_HOVER = "hover:[&>*]:bg-[color-mix(in_srgb,var(--ink)_5%,var(--ground))]";
-export const PLAYER_CELL = "sticky left-0 z-[2] bg-ground max-sm:left-14";
+export const PLAYER_CELL = "sticky left-0 z-[2] bg-ground max-sm:left-12";
 const one = (v: number | null | undefined) => (v === null || v === undefined ? DASH : v.toFixed(1));
 
 /** Whether the main pointer is a finger: then press-and-hold anywhere on the row lifts it. Read once by the list (not
@@ -59,7 +59,7 @@ function RankInput({ id, name, rank, onRank }: {
              if (e.key === "Enter") commit();
              if (e.key === "Escape") { cancelled.current = true; setDraft(null); e.currentTarget.blur(); }
            }}
-           className="cond h-7 w-12 pointer-coarse:h-10 [appearance:textfield] border-[1.5px] border-rule bg-surface px-1.5 text-right
+           className="cond h-7 w-10 pointer-coarse:h-10 sm:w-12 [appearance:textfield] border-[1.5px] border-rule bg-surface px-1 text-right sm:px-1.5
              text-[1.0625rem] leading-none text-ink tabular-nums transition-colors duration-150 hover:border-rule-strong
              focus:border-rule-strong disabled:border-transparent disabled:bg-transparent disabled:text-muted
              focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus
@@ -74,6 +74,19 @@ export const NewTag = () => (
   </span>
 );
 
+/** The player's name: on phones a long one takes its initial ("J. Dawson"), as on the Rankings board. */
+function Name({ name }: { name: string }) {
+  const short = shortName(name);
+  if (short === name) return <>{name}</>;
+  return (
+    <>
+      <span aria-hidden="true" className={`sm:hidden ${short.length > PHONE_NAME_BUDGET ? "text-[0.8125rem]" : ""}`}>{short}</span>
+      <span aria-hidden="true" className="hidden sm:inline">{name}</span>
+      <span className="sr-only">{name}</span>
+    </>
+  );
+}
+
 type RowProps = {
   line: Extract<ListLine, { kind: "player" }>; platform: AdpPlatform; isNew: boolean; flash: boolean; lastSeason: number;
   coarse: boolean; onRank: (id: string, rank: number) => void; onAddTier: (id: string) => void;
@@ -83,7 +96,7 @@ type RowProps = {
 };
 
 /**
- * One player on the list: rank box, then the pinned cell (drag handle, chip, name, "+ Tier"), then his figures.
+ * One player on the list: rank box, then the pinned cell (drag handle, chip, name), then "+ Tier" and his figures.
  * Memoised, with callbacks that take his id, so a change elsewhere in the list doesn't re-render every row. dnd-kit
  * re-renders every sortable row when a drag starts, so the row is split: this thin part takes the drag state and the
  * memoised cells below skip that re-render.
@@ -121,7 +134,7 @@ const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onR
       {/* Phones pin the rank box with the player cell, so the user's rank stays in view as the row scrolls to ADP. */}
       <td className={`${ruled} ${RANK_CELL} py-1 pl-0 text-right`}><RankInput id={id} name={name} rank={line.rank} onRank={onRank} /></td>
       <th scope="row" className={`${ruled} ${PLAYER_CELL} py-1 pr-2 pl-0 text-left font-normal`}>
-        <span className="flex min-w-[15rem] items-center gap-2 sm:min-w-[14.5rem] lg:min-w-[16.5rem]">
+        <span className="flex w-[10rem] items-center gap-1.5 sm:w-auto sm:min-w-[11.5rem] sm:gap-2 lg:min-w-[13.5rem]">
           {/* The handle leads the pinned cell, so it stays in reach when the row scrolls sideways. */}
           <button type="button" ref={handleRef} aria-label={`Move ${name}`} {...handle} {...listeners}
                   // While sorted the handle keeps its room (names stay in one column) but can't be used or reached.
@@ -134,35 +147,37 @@ const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onR
           {/* The board's Club Chip; an off-board player keeps the chip's room so names stay in one column. */}
           {row ? <ClubChip club={team(row.team)} title={team(row.team).name} /> : <span aria-hidden="true" className="w-9 shrink-0" />}
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className={`text-sm leading-[1.125rem] font-semibold ${off ? "text-muted" : ""}`}>{name}</span>
+            <span className={`text-sm leading-[1.125rem] font-semibold ${off ? "text-muted" : ""}`}><Name name={name} /></span>
             {isNew ? <NewTag /> : null}
-            {off ? (
-              <>
-                <span className="text-xs text-muted">Not on the board</span>
-                <button type="button" aria-label={`Remove ${name}`} onClick={() => onRemove(id)}
-                        className="inline-flex h-6 items-center pointer-coarse:h-10 text-xs font-semibold text-muted underline
-                          underline-offset-[0.2em] transition-colors duration-150 hover:text-ink
-                          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-                  Remove
-                </button>
-              </>
-            ) : null}
+            {off ? <span className="text-xs text-muted">Not on the board</span> : null}
           </span>
-          {/* At the pinned cell's right (where the board's details toggle sits). Shown on the hovered or focused row (always
-              on touch screens, which can't hover), so it doesn't repeat down every row. */}
-          {fixed ? null : (
+        </span>
+      </th>
+      {/* Straight after the pinned name but not pinned, so on phones it scrolls away and leaves room for the figures.
+          Shown on the hovered or focused row (always on touch screens, which can't hover), so it doesn't repeat down
+          every row. */}
+      <td className={`${ruled} py-1`}>
+        {fixed ? null : (
           <button type="button" aria-label={`Add tier break after ${name}`} title="Add a tier break after this player"
                   onClick={() => onAddTier(id)}
-                  className="ml-auto flex h-6 shrink-0 items-center px-1.5 pointer-coarse:h-10 text-xs font-semibold whitespace-nowrap text-muted
+                  className="flex h-6 items-center px-1.5 pointer-coarse:h-10 text-xs font-semibold whitespace-nowrap text-muted
                     opacity-0 transition-[color,opacity] duration-150 group-hover:opacity-100 group-focus-within:opacity-100
                     pointer-coarse:opacity-100 hover:text-ink
                     focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
             + Tier
           </button>
-          )}
-        </span>
-      </th>
-      <td className={`${ruled} px-2 py-1`}>{row ? <FantasyPositionTags positions={positionTags(row)} /> : null}</td>
+        )}
+      </td>
+      <td className={`${ruled} px-2 py-1`}>
+        {row ? <FantasyPositionTags positions={positionTags(row)} /> : (
+          <button type="button" aria-label={`Remove ${name}`} onClick={() => onRemove(id)}
+                  className="inline-flex h-6 items-center pointer-coarse:h-10 text-xs font-semibold text-muted underline
+                    underline-offset-[0.2em] transition-colors duration-150 hover:text-ink
+                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+            Remove
+          </button>
+        )}
+      </td>
       <td className={`${ruled} px-2 py-1 text-sm whitespace-nowrap`}>
         {line.posRanks.length > 0 ? <span>{line.posRanks.map((p) => `${p.position} ${p.rank}`).join(" · ")}</span> : null}
       </td>
