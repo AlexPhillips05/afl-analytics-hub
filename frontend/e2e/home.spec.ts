@@ -83,7 +83,7 @@ test("colour mode: forcing dark survives a reload", async ({ page }) => {
 });
 
 for (const [label, path, title] of [
-  ["Fantasy", "/fantasy", /^Fantasy · \d{4}$/],
+  ["Fantasy", "/fantasy", /^Fantasy rankings · \d{4}$/],
 ] as const) {
   test(`${label} is in the menu and opens its page`, async ({ page }) => {
     await page.goto("/about");

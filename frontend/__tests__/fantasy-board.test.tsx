@@ -194,7 +194,7 @@ describe("FantasyHeader", () => {
   test("live pre-season: the chip says Pre-season, and the page says how to use it", () => {
     render(<FantasyHeader season={2027} round={-1} source="live" seasons={seasons}
                           params={parseFantasyParams({})} />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Fantasy · 2027");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Fantasy rankings · 2027");
     // The chip beside the title (the After round select lists "Pre-season" too).
     expect(within(screen.getByRole("heading", { level: 1 }).parentElement!).getByText("Pre-season")).toBeInTheDocument();
     expect(screen.queryByText("Live")).toBeNull();

@@ -82,7 +82,7 @@ export function FantasyHeader({ season, round, source, seasons, params, subline,
     <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
       <div className="flex min-w-0 grow basis-full flex-col gap-2 lg:basis-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <h1 className="cond text-[1.75rem] leading-none sm:text-[2rem]">Fantasy · {season}</h1>
+          <h1 className="cond text-[1.75rem] leading-none sm:text-[2rem]">Fantasy rankings · {season}</h1>
           <span className={`cond px-1.5 py-0.5 text-xs tracking-wider ${
             backtest ? "bg-ink text-ground" : "ring-[1.5px] ring-ink ring-inset"
           }`}>
