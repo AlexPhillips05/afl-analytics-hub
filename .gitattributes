@@ -12,3 +12,4 @@ deploy/** text eol=lf
 # Docker build inputs: the Dockerfile and .dockerignore must be LF too.
 .dockerignore text eol=lf
 data_pipeline/Dockerfile text eol=lf
+frontend/Dockerfile text eol=lf
