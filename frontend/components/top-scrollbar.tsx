@@ -6,7 +6,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
  * A wide scroll box with its sideways scrollbar also at the top, where it is in reach before scrolling down the page
  * (the box's own scrollbar sits below a tall sheet). The top bar mirrors the box's width and stays in step with it both
  * ways; it shows only when the box is wider than its view. The box keeps its own scrollbars (it may scroll down too),
- * touch, wheel and keyboard scrolling; the top bar is a mouse affordance, hidden from assistive tech.
+ * touch, wheel and keyboard scrolling; the top bar is a mouse affordance, hidden from assistive tech and not shown on
+ * touch screens (their scrollbars can't be dragged).
  *
  * `edge` is the box's own negative margin (the sheet bleeds to the screen edge on phones), so the bar lines up with it.
  */
@@ -17,8 +18,10 @@ export function TopScrollbar({ className, edge = "", children }: {
   const bar = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [wide, setWide] = useState(false);
-  // Which side started the current scroll, so mirroring it doesn't echo back.
-  const leader = useRef<"box" | "bar" | null>(null);
+  // The last position mirrored, and the side it was written to: that side's own scroll event is an echo, not a scroll
+  // to follow. It can arrive after the other side has moved on, so it is told by its position, not by timing: following
+  // it wrote an old position back into the box mid-swipe.
+  const mirrored = useRef<{ side: "box" | "bar"; left: number } | null>(null);
 
   useEffect(() => {
     const el = box.current;
@@ -50,21 +53,16 @@ export function TopScrollbar({ className, edge = "", children }: {
     const source = from === "box" ? box.current : bar.current;
     const target = from === "box" ? bar.current : box.current;
     if (!source || !target) return;
-    if (leader.current && leader.current !== from) {
-      leader.current = null;
-      return;
-    }
-    leader.current = from;
+    if (mirrored.current?.side === from && Math.abs(mirrored.current.left - source.scrollLeft) < 1) return;
     target.scrollLeft = source.scrollLeft;
-    requestAnimationFrame(() => {
-      leader.current = null;
-    });
+    // Read back: the browser may round or clamp what was written.
+    mirrored.current = { side: from === "box" ? "bar" : "box", left: target.scrollLeft };
   };
 
   return (
     <>
       <div ref={bar} aria-hidden="true" data-top-scrollbar="" onScroll={() => follow("bar")}
-           className={`${edge} overflow-x-auto overflow-y-hidden ${wide ? "" : "hidden"}`}>
+           className={`${edge} overflow-x-auto overflow-y-hidden pointer-coarse:hidden ${wide ? "" : "hidden"}`}>
         <div style={{ width, height: 1 }} />
       </div>
       <div ref={box} onScroll={() => follow("box")} className={className}>
