@@ -574,6 +574,26 @@ class DvpBoard(BaseModel):
 class OutOfPositionSeason(BaseModel):
     season: int
     rounds: list[int]            # -1 = pre-season, then the rounds played
+    updates: list[int]           # rounds AFL Fantasy's position updates followed
+
+
+class MissingTeammate(BaseModel):
+    name: str
+    status: Literal["injured", "left", "out"]    # on the injury list / no longer at the club / neither
+    injury: str | None
+    estimated_return: str | None
+
+
+class RoleReason(BaseModel):
+    job: Literal["centre_bounces", "ruck_contests", "kick_ins"]
+    with_share: float            # the player's share of the club's, in games with the first teammate and since
+    without_share: float
+    players: list[MissingTeammate]    # who used to do it, the one who did most first
+
+
+class RoleSwap(BaseModel):
+    name: str                    # the teammate who moved the other way
+    role: str                    # what he plays now: the player's old role
 
 
 class OutOfPositionPlayer(BaseModel):
@@ -596,6 +616,8 @@ class OutOfPositionPlayer(BaseModel):
     recent_avg: float
     compared_with: str           # the listed position his score is set against (his best-paying one)
     was: Literal["INS", "OUT"] | None      # compared as a midfielder: the kind he was before
+    reason: RoleReason | None    # teammates whose absence may explain the role (role_reasons.py); None: no clear one
+    swap: RoleSwap | None        # a teammate who moved the other way at the same time
 
 
 class OutOfPositionBoard(BaseModel):
@@ -604,3 +626,29 @@ class OutOfPositionBoard(BaseModel):
     window: int                        # judged on the last 3, 5 or 8 games
     typical: dict[str, float | None]   # average score of the players listed at each position
     players: list[OutOfPositionPlayer]
+
+
+class PositionGain(BaseModel):
+    player_id: str
+    name: str
+    team: str
+    before: list[str]            # AFL Fantasy positions before the update (empty: none on record)
+    after: list[str]
+    position: str | None         # the position added (None: no positions before)
+    call: Literal["strong", "possible", "earlier", "missed", "unlisted"]     # out_of_position.check_update
+    role: str | None             # the role we flagged
+    flagged_round: int | None    # the last board that flagged it
+    reason: RoleReason | None    # why, as at that board (None: nothing clear, or never flagged)
+    swap: RoleSwap | None
+
+
+class PositionUpdate(BaseModel):
+    after_round: int
+    not_given: int               # players flagged just before the update who weren't given that position in it
+    gained: list[PositionGain]
+
+
+class PositionUpdates(BaseModel):
+    season: int
+    window: int
+    updates: list[PositionUpdate]    # newest first

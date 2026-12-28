@@ -4,7 +4,7 @@ from datetime import date
 import psycopg2
 import pytest
 
-from app.out_of_position import RoleRow, find, judge, stats_role
+from app.out_of_position import RoleRow, check_update, find, judge, stats_role
 
 
 def row(round_, position="INT", player="a", season=2026, points=60, cba=0, ruck=0, stops=0, shots=0, tog=80, team="Sydney"):
@@ -124,6 +124,26 @@ def test_pre_season_uses_last_season_and_new_positions():
     assert board["typical"]["FWD"] == 90 and board["typical"]["RUC"] is None
 
 
+def test_check_update_labels_each_position_added():
+    rows = five("C", cba=20)
+    def check(after, rounds=(3, 4, 5), held=("FWD",), **kw):    # noqa: E306
+        return check_update(rows, {"a": list(held)} if held else {}, {"a": after}, 2026, list(rounds), **kw)
+    got = check(["MID", "FWD"])
+    assert [(g["position"], g["call"], g["role"], g["flagged_round"]) for g in got["gained"]] == [("MID", "strong", "INS", 5)]
+    assert [c["hit"] for c in got["calls"]] == [True]
+    # On the injury list by the last board: flagged earlier, and not one of its calls.
+    got = check(["MID", "FWD"], injured={5: {"a"}})
+    assert [(g["call"], g["flagged_round"]) for g in got["gained"]] == [("earlier", 4)] and got["calls"] == []
+    # Given another position: missed, and our call wasn't given.
+    got = check(["DEF", "FWD"])
+    assert [(g["position"], g["call"], g["flagged_round"]) for g in got["gained"]] == [("DEF", "missed", None)]
+    assert [c["hit"] for c in got["calls"]] == [False]
+    assert [g["call"] for g in check(["DEF", "MID", "FWD"])["gained"]] == ["missed", "strong"]      # two at once
+    assert check(["FWD"])["gained"] == []
+    got = check(["MID", "FWD"], held=None)["gained"]
+    assert [(g["position"], g["call"], g["before"]) for g in got] == [(None, "unlisted", [])]
+
+
 @pytest.fixture
 def positions_client(client, test_url):
     conn = psycopg2.connect(test_url)
@@ -147,11 +167,13 @@ def positions_client(client, test_url):
 
 def test_api(positions_client):
     seasons = positions_client.get("/api/fantasy/out-of-position/seasons").json()
-    assert seasons == [{"season": 2027, "rounds": [-1]}, {"season": 2026, "rounds": [-1, 3, 4, 5]}]
+    assert seasons == [{"season": 2027, "rounds": [-1], "updates": []},
+                       {"season": 2026, "rounds": [-1, 3, 4, 5], "updates": []}]
     body = positions_client.get("/api/fantasy/out-of-position").json()
     assert (body["season"], body["round"]) == (2027, -1)
     assert [(p["name"], p["team"], p["role"]) for p in body["players"]] == [("Errol Gulden", "Geelong", "INS")]   # his new club
     assert positions_client.get("/api/fantasy/out-of-position?season=2026").json()["players"][0]["team"] == "Sydney"
+    assert body["players"][0]["reason"] is None
     assert positions_client.get("/api/fantasy/out-of-position?season=2026&round=4").json()["players"] == []       # two games
     assert positions_client.get("/api/fantasy/out-of-position?season=2026&round=9").status_code == 404
     assert positions_client.get("/api/fantasy/out-of-position?season=2019").status_code == 404
@@ -172,6 +194,28 @@ def test_api_windows_and_the_injury_list(positions_client, test_url):
     assert positions_client.get("/api/fantasy/out-of-position?season=2026").json()["players"] != []
 
 
+def test_api_updates(positions_client, test_url):
+    url = "/api/fantasy/out-of-position/updates"
+    assert positions_client.get(url).status_code == 404          # pre-season positions aren't an update
+    conn = psycopg2.connect(test_url)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("INSERT INTO fantasy_positions (season, from_round, player_id, positions, fallback) VALUES "
+                        "(2026, 6, 's1', '{MID,FWD}', false)")
+            cur.execute("INSERT INTO club_lists (season, team_id, player_id) VALUES (2026, 1, 's1')")
+    finally:
+        conn.close()
+    assert positions_client.get("/api/fantasy/out-of-position/seasons").json()[1]["updates"] == [5]
+    body = positions_client.get(url).json()                      # the latest season with an update
+    assert (body["season"], body["window"]) == (2026, 5)
+    assert body["updates"] == [{"after_round": 5, "not_given": 0, "gained": [{
+        "player_id": "s1", "name": "Errol Gulden", "team": "Sydney", "before": ["FWD"], "after": ["MID", "FWD"],
+        "position": "MID", "call": "strong", "role": "INS", "flagged_round": 5, "reason": None, "swap": None}]}]
+    assert positions_client.get(url + "?season=2027").status_code == 404
+    assert positions_client.get(url + "?window=4").status_code == 422
+
+
 def test_api_empty(empty_client):
+    assert empty_client.get("/api/fantasy/out-of-position/updates").status_code == 404
     assert empty_client.get("/api/fantasy/out-of-position/seasons").json() == []
     assert empty_client.get("/api/fantasy/out-of-position").status_code == 404

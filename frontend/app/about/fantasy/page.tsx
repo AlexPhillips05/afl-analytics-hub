@@ -363,6 +363,35 @@ export default function AboutFantasyPage() {
           Fantasy added were flagged beforehand (50% with the last 3 games, 30% with the last 8).
         </p>
         <p>
+          <strong>Possible reasons.</strong>{" "}
+          A new role often follows a gap in the side. If a teammate who used to do the job is out (injured, not picked or
+          gone from the club) and the player has clearly done more of it since, the page names him. It only looks at jobs
+          the stats measure: centre bounces, ruck contests and kick-ins. When someone who did the job went out, flagged
+          players took on clearly more of it 86%, 84% and 49% of the time; when the missing teammate didn&apos;t do it,
+          74%, 68% and 34%. So it is a clue, not proof. Most clubs have a defender and a forward out every week, so for
+          those roles (kick-ins aside) the page says there is no clear reason.
+        </p>
+        <p>
+          <strong>Swapped roles.</strong>{" "}
+          Sometimes two players trade places: one goes from attack to the midfield while a teammate goes the other way.
+          The page says so for moves to inside midfield and defence, comparing the club&apos;s last five games with the ten
+          before. When a flagged player made one of those moves, a teammate had made the opposite one 17% (midfield) and 20%
+          (defence) of the time, against 8% at other clubs in the same round. For forwards and rucks it was no more than
+          chance, so they are left out, as are moves to or from outside midfield, the hardest role to judge.
+        </p>
+        <p>
+          <strong>When he comes back.</strong>{" "}
+          Extra ruck and kick-in work shrinks by about half or more once the teammate returns (ruck contests from 27 to
+          10 percentage points above before, kick-ins from 21 to 11). Extra centre bounces mostly stay (30 to 27).
+        </p>
+        <p>
+          <strong>Position updates.</strong>{" "}
+          The page&apos;s second view lists every position AFL Fantasy added in a season beside our call. Strong and
+          Possible are what the watch list said just before the update. Earlier means it flagged him for that position
+          since the previous update but no longer did by then, so it doesn&apos;t count as a hit. Players with no AFL
+          Fantasy position before the update couldn&apos;t be flagged and aren&apos;t counted.
+        </p>
+        <p>
           <strong>Pre-season.</strong>{" "}
           Before round 1 the page sets how players finished last season against their new positions. A new coach, club
           or team-mate can change a role over summer.

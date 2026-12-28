@@ -33,8 +33,38 @@ test("a past round can be filtered by role", async ({ page }) => {
     await expect(page).toHaveURL(/playing=INS/, { timeout: 2000 });
   }).toPass();
   const rows = page.locator("tr[data-player]");
-  await expect(rows.filter({ hasNotText: "Inside midfield" })).toHaveCount(0);
+  await expect(rows.filter({ hasNotText: "Inside" })).toHaveCount(0);
   await expect(rows).not.toHaveCount(0);
   await page.getByRole("link", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/season=2026&round=24$/, BUSY);
+});
+
+test("the Position updates view lists a season's updates with our calls, and filters them", async ({ page }) => {
+  await page.goto("/fantasy/dpp-watch?season=2026&round=24");
+  await page.getByRole("link", { name: "Position updates" }).click();
+  await expect(page).toHaveURL(/view=updates&season=2026$/, BUSY);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["After Round 17", "After Round 11", "After Round 5"], BUSY);
+  await expect(page.getByText(/^Flagged \d+ of \d+ new positions/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await expect(page.locator("tr[data-player]").filter({ hasText: "Bradley Hill" })).toContainText("Possible reason: Jack Sinclair out");
+  await expect(async () => {
+    await page.getByRole("combobox", { name: "Our call" }).selectOption("missed");
+    await expect(page).toHaveURL(/call=missed/, { timeout: 2000 });
+  }).toPass();
+  const rows = page.locator("tr[data-player]");
+  await expect(rows.filter({ hasNotText: "Not flagged" })).toHaveCount(0);
+  await expect(rows).not.toHaveCount(0);
+});
+
+test("a player's new role is explained by the teammate who is out", async ({ page }) => {
+  await page.goto("/fantasy/dpp-watch?season=2026&round=24");
+  await expect(page.locator("tr[data-player]").filter({ hasText: "Miles Bergman" })).toContainText("Possible reason: Zak Butters out", BUSY);
+  await expect(page.getByText("No clear reason in the team list").first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("two players who traded places are shown as a swap", async ({ page }) => {
+  await page.goto("/fantasy/dpp-watch?season=2025&round=20");
+  await expect(page.locator("tr[data-player]").filter({ has: page.getByRole("link", { name: "Marcus Windhager" }) }))
+    .toContainText("swapped roles with Nasiah Wanganeen-Milera, now playing inside midfield", BUSY);
 });
