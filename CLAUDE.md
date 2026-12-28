@@ -303,6 +303,16 @@ This file provides full project context for Claude Code. Read this before making
   - The season rankings use the retrained model but are neutral on who is in or out, and never use the ruckmen's set (e.g. Briggs joining Nankervis in 2027 isn't in their season
     averages): next, weight teammates by chance of playing
   - `HOLDOUT_LOOKS` 6, `REPLAY_LOOKS` 4, `WET_LOOKS` 3. Old model files still load and predict the same; the old code can't use the new files (deploy code before uploading models)
+- With / without (`backlog-implementation-2`, 2026-12-28; spec `docs/superpowers/specs/2026-12-28-fantasy-with-without-design.md`, plan of the same name): `/fantasy/with-without`,
+  descriptive only (no projection uses it). Who benefits (default: pick a missing player, every current teammate with and without him) | One player (his games with and without each
+  teammate who played for the club this season or last; those off its list tagged "Now GEE" or "Former"). Points, centre bounce, kick-in and ruck shares; a row opens the games without him (latest 20).
+  Home-and-away, 2021+, the club the player last played for, from the missing player's first game in the look back; under 50% TOG = missed; 3+ games with, 2+ without.
+  Opens with nobody chosen (`club`, then `player`, in the URL); position chips = the latest AFL Fantasy positions from any season (`queries.latest_positions`)
+  - Look back (`back` 1 | 2 | 3 | all; default 2 = this season + last). Likely to last = diff x n / (n + K), n = games without, K 100 / 50 / 70 / 100: fitted on 2022–2026 against the games
+    the missing player did play (a teammate who simply improved shows a gap too). Share of a gap that is really the absence after 2–3 / 4–6 / 7–12 / 13+ games: points 9 / 16 / 20 / 28%,
+    centre bounces 39 / 51 / 61 / 74%, kick-ins 36 / 46 / 58 / 61%; ruck share not measured. An earlier n / (n + 6) without that comparison was about 3x too generous
+  - Computed per request (~0.15 s; no table or pipeline step). `backend/app/with_without.py`, `/api/fantasy/with-without`, `/api/fantasy/with-without/players`; `frontend/lib/with-without.ts`,
+    `components/with-without-{controls,table}.tsx`; `/about/fantasy#with-without`. The Fantasy sub-nav has seven pages
 - Player trends (`fantasy-improvements-2`; spec `docs/superpowers/specs/2026-12-23-fantasy-player-trends-design.md`, plan
   `docs/superpowers/plans/2026-12-23-fantasy-player-trends.md`): `/fantasy/trends` shows who is moving: last N games vs
   season average for points, TOG, CBA share, kick-in share, hitout share (CBAs and kick-ins exist only from 2021). Default
@@ -351,8 +361,8 @@ This file provides full project context for Claude Code. Read this before making
   share = his ÷ club total; a share is missing, not 0, when the club total is 0 or not recorded). New `player_matches` (and
   `raw_afl_player_stats`) columns `kick_ins_play_on` (real from 2021) and `ruck_contests` (real from 2012; the page shows
   2021+ only, as CBAs and kick-ins start in 2021); not Brownlow features. No new table or pipeline step. The Fantasy sub-nav (Rankings, Fantasy data, Player trends, DPP watch,
-  Pre-draft list, Mock draft) is a 3 x 2 grid on phones (`components/sub-nav.tsx`, sections with more than 4 pages; no short labels or sideways scroll since
-  2026-12-27); `/fantasy/mock-draft` is a coming-soon page, `components/coming-soon.tsx`. `/about/fantasy#fantasy-data`
+  With / without, Pre-draft list, Mock draft) folds on phones into one line that opens every page (`components/sub-nav.tsx`, sections with more than 4 pages; no short labels or sideways scroll,
+  developer's call 2026-12-28; e2e tests open it with `e2e/fantasy-nav.ts`); `/fantasy/mock-draft` is a coming-soon page, `components/coming-soon.tsx`. `/about/fantasy#fantasy-data`
   - Checks: data_pipeline 692 tests; backend 131; Vitest 625; lint/typecheck clean; Playwright fantasy-roles + trends +
     about-text 24 passed, 2 skipped (desktop + phone; fantasy + fantasy-list also pass after the sub-nav change). Impeccable design pass + finish review (fix, 3 material: "CBAS" title, a key above the grid, phone initials wrapping) -> fixed; `DESIGN.md` gained a Role Data section
 - Defence vs position (`backlog-implementation`, 2026-12-27; backlog item 7): `/fantasy/data?stat=dvp`, second in the Stat picker (now a select). Modelled
@@ -600,7 +610,7 @@ afl-analytics-hub/
 │   ├── pyproject.toml          # pytest config
 │   ├── app/                    # main.py (routes), db.py, queries.py (SQL), schemas.py (Pydantic), metrics.py,
 │   │                           # ratings.py (rating history slots), brownlow.py (count sheet shaping), fantasy.py (rankings, VORP), trends.py (player trends shaping), roles.py (role data grids),
-│   │                           # dvp.py (defence vs position), out_of_position.py (DPP watch), role_reasons.py (its possible reasons)
+│   │                           # dvp.py (defence vs position), out_of_position.py (DPP watch), role_reasons.py (its possible reasons), with_without.py (with / without)
 │   └── tests/                  # API tests (FastAPI TestClient on the test database); fixtures/vorp_cases.json (VORP parity, shared with Vitest)
 │
 ├── database/                   # Prisma: schema owner (Node package)
@@ -726,7 +736,7 @@ afl-analytics-hub/
 └── frontend/                   # Next.js application (no club logos: codes on club colours)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
     ├── app/                    # page.tsx (home), api/squiggle/tips/route.ts (public tips feed, JSON), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
-    │                           # fantasy/ (layout.tsx sub-nav; list/ pre-draft list page + loading; trends/ page + loading; data/ fantasy data page + loading (/fantasy/roles redirects); dpp-watch/ DPP watch page + loading; mock-draft/ coming-soon page; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
+    │                           # fantasy/ (layout.tsx sub-nav; list/ pre-draft list page + loading; trends/ page + loading; data/ fantasy data page + loading (/fantasy/roles redirects); dpp-watch/ DPP watch page + loading; with-without/ with / without page + loading; mock-draft/ coming-soon page; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch,
     │                           # fantasy-{board,settings,round-games,round-strip,player-panel,panel-shell,working,history-chart,range-bar} ...,
     │                           # roles-grid, roles-controls, list/ (pre-draft list table, rows, toolbar, tier rules), draft/ (draft-board, draft-bar, draft-my-team, draft-import, draft-source-chooser, use-draft)

@@ -410,6 +410,32 @@ export default function AboutFantasyPage() {
         </p>
       </Section>
 
+      <Section id="with-without" title="With / without">
+        <p>
+          <strong>What is shown.</strong>{" "}
+          Who benefits takes a missing player and compares every teammate&apos;s games with and without him: AFL Fantasy
+          points, and shares of the club&apos;s centre bounces, kick-ins and ruck contests. One player turns it around: his
+          games with and without each teammate. Only home-and-away games for the same club count, from the missing
+          player&apos;s first one in the seasons chosen, and a game with under half the time on the ground counts as missed. A
+          comparison needs at least 3 games together and 2 apart.
+        </p>
+        <p>
+          <strong>Likely to last.</strong>{" "}
+          Most of a points difference isn&apos;t down to the absence: a teammate who has simply improved shows one too. We
+          compared what players did next in games the teammate missed and games he played (2022 to 2026). After 4 to 6 games
+          apart, about 16% of a points difference was really the absence, against about half of a change in centre bounces
+          or kick-ins. Even after 13 or more it was about 28% for points. So Likely to last shrinks the difference, and
+          more so with fewer games apart. A change in centre bounces or kick-ins tells you more. We haven&apos;t tested
+          ruck contests this way.
+        </p>
+        <p>
+          <strong>Which look back.</strong>{" "}
+          This season and last held up better than going back further. This season alone was level with it for points and
+          better for centre bounces and kick-ins, but it has far fewer comparisons, so try it later in a season. None of this feeds the projections: the
+          next-game model has its own allowance for missing ruckmen and midfielders.
+        </p>
+      </Section>
+
       <Section id="fantasy-data" title="Fantasy data">
         <p>
           <strong>What is shown.</strong>{" "}
