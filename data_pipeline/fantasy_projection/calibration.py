@@ -22,12 +22,13 @@ class Calibration:
     tau: float = 0.0          # availability offset (spec 4); pickles from before it have none (getattr default 0)
     injury_table: object = None   # injury_effect.InjuryTable (spec 4); None: the injury list isn't used
     development: object = None    # development.Development (spec 5); None: the age curve is used
+    between: object = None        # between.BetweenSeason; None: not fitted or not adopted
 
 
 def adjustment(cal: Calibration):
-    """The player adjustment to apply: the development adjustment when the fit adopted one, else the age curve. Both
-    have for_players(players) -> multipliers. Pickles from before spec 5 have no `development`."""
-    return getattr(cal, "development", None) or cal.age_curve
+    """The player adjustment to apply: the between-season correction when the fit adopted one, else the development
+    adjustment, else the age curve. All have for_players(players) -> multipliers. Older pickles lack the first two."""
+    return getattr(cal, "between", None) or getattr(cal, "development", None) or cal.age_curve
 
 
 def save(cal: Calibration, path: Path) -> None:

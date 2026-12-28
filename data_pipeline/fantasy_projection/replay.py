@@ -6,7 +6,9 @@ from scipy.stats import spearmanr
 
 from elo.engine import EloEngine
 from fantasy_projection.availability import club_games
+from fantasy_projection.between import PLAYER_COLUMNS
 from fantasy_projection.development import BAND_LABELS, age_band
+from fantasy_projection.season import rest_average
 from fantasy_projection.simulate import simulate_season
 
 AVAILABILITY_FIT = tuple(range(2013, 2019))
@@ -192,11 +194,9 @@ def rest_frame(records) -> pd.DataFrame:
     for rec in records:
         inputs, act = rec[0], rec[1]
         p = inputs.players
-        games = inputs.chance.sum(axis=1)
-        pts = (inputs.chance * np.nan_to_num(inputs.expected)).sum(axis=1)
-        frame = p[["player_id", "age", "established", "form_gap", "games_so_far"]].assign(
+        frame = p[["player_id", "age", "established", "form_gap", "games_so_far", "proj_avg", *PLAYER_COLUMNS]].assign(
             season=inputs.season, after_round=inputs.after_round,
-            projected=np.where(games > 0, pts / np.maximum(games, 1e-12), np.nan))
+            projected=rest_average(inputs.chance, inputs.expected))
         parts.append(frame.merge(act, on="player_id", how="left"))
     fr = pd.concat(parts, ignore_index=True)
     fr = fr[(fr["rest_games"] >= MIN_REST_GAMES) & fr["projected"].notna()]

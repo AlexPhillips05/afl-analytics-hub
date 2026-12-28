@@ -5,6 +5,9 @@ injury-list table (fit on 2020-2023 snapshots, tested once on 2024-2026: INJURY_
 point of 2015-2021 with the 2012-2021 spec 1 model and the injury list; age curve fitted on 2015-2018 and kept only if
 it beats no adjustment on 2019-2021 by >= 2 SE; sigma from average coverage, then the availability offset tau from
 total coverage, then sigma again with tau fixed. Saves data/fantasy_projection_fit.joblib.
+--fit --retest: also fits and gates again the two replacements for the age curve that failed on 2019-2021 (the
+development adjustment, 2026-12-22; the between-season correction, 2026-12-28). That is another try on the same gate
+seasons: only with a reason written down beforehand.
 (no flag): the one replay of 2022-2026 (REPLAY_LOOKS) with the fit settings; writes backtest rows and
 data/fantasy_projection_report.json; then refits the availability model on 2013-2026 for live use
 and the injury table on every snapshot (data/fantasy_projection_live.joblib). Each mode takes a long time (tens of
@@ -35,6 +38,7 @@ from fantasy.ramp import load_ramp
 from fantasy_projection.aging import IDENTITY, fit_age_curve, keep_age_curve
 from fantasy_projection.availability import (AvailabilityModel, _estimator, as_of_points, club_games, design,
                                              final_point, fit_availability, player_states, training_frame)
+from fantasy_projection.between import breakdown, choose_between, fit_between, gate_between
 from fantasy_projection.calibration import FIT_PATH, LIVE_PATH, Calibration, adjustment, load, save
 from fantasy_projection.development import choose_development, gate_development
 from fantasy_projection.injury_effect import MAX_H, evaluate, fit_table, injury_input, table_rows
@@ -47,12 +51,14 @@ from elo.tuned import STAGE_A_CONFIG
 from train_fantasy import HOLDOUT_MODEL_PATH, win_probabilities
 
 REPORT_PATH = FIT_PATH.parent / "fantasy_projection_report.json"
+BETWEEN_REPORT_PATH = FIT_PATH.parent / "fantasy_between_report.json"     # the between-season gate, pass or fail
 # Times the 2022-2026 replay has been scored. A second look must be recorded here with the reason in the spec.
 # Look 2 (spec 4, 2026-12-16): availability fixes (pre-season terms, injury list, availability offset tau).
 # Look 3 (spec 5, 2026-12-22): return ramp-up; age curve refitted (the development adjustment was fitted, failed its
 # gate and is not used); tau 2.0 -> 2.5.
 # The replay rows were also examined on 2026-12-22 for the spec 5 diagnosis.
-REPLAY_LOOKS = 3
+# Look 4 (2026-12-28): the per-game model retrained with teammate absences (neutral in this projection).
+REPLAY_LOOKS = 4
 SIMULATIONS = 2000
 TERMS = "v2"
 INJURY_FIT = tuple(range(2020, 2024))
@@ -124,7 +130,29 @@ def _injury_frame(reports, games, lists, dob, availability) -> pd.DataFrame:
     return rows.merge(base, on=["updated_date", "player_id", "game_key"], how="inner")
 
 
-def fit(games, lists, dob, elo, reports) -> int:
+def _rejected_adjustments(rest, fit_rows, gate_rows, age_curve):
+    """The two replacements for the age curve that failed their 2019-2021 gates (spec 5's development adjustment, the
+    between-season correction), fitted and gated again: (development or None, between or None, report)."""
+    dev, dev_choice = choose_development(fit_rows)
+    dev_pass, dev_gate = gate_development(dev, age_curve, gate_rows)
+    print(f"Development {dev_choice['chosen']} (G/ridge), a={dev.a}, w0={dev.w0:.3f}, w1={dev.w1:.4f}: "
+          f"{'adopted' if dev_pass else 'NOT adopted (age curve kept)'}; gate {dev_gate}")
+    between, between_choice = choose_between(fit_rows, age_curve)
+    between_pass, between_gate = gate_between(between, gate_rows)
+    between_report = {"fitted": date.today().isoformat(), "choice": between_choice, "gate": between_gate,
+                      "adopted": between_pass, "gate_breakdown": breakdown(between, gate_rows)}
+    if between_pass:                                      # adopted: refit on every season to 2021, same fade and terms
+        between, errors = fit_between(rest, between.fade_games, between.elite, age_curve)
+        between_report["refit"] = {"b": between.b, "se": errors.tolist()}
+    BETWEEN_REPORT_PATH.write_text(json.dumps(between_report, indent=2, default=float))
+    print(f"Between-season correction {'ADOPTED' if between_pass else 'NOT adopted (age curve kept)'}: "
+          f"{json.dumps(between_report, indent=2, default=float)}")
+    tried = {"development": {"a": dev.a, "w0": dev.w0, "w1": dev.w1, "fade_games": dev.fade_games, "choice": dev_choice,
+                             "gate": dev_gate, "adopted": dev_pass}, "between": between_report}
+    return dev if dev_pass else None, between if between_pass else None, tried
+
+
+def fit(games, lists, dob, elo, reports, retest: bool = False) -> int:
     model = load_model(HOLDOUT_MODEL_PATH)
     availability, avail_report = fit_availability(games, lists, dob, AVAILABILITY_FIT, AVAILABILITY_VAL, TERMS)
     print(f"Availability ({TERMS}): half-life {availability.half_life}, val log loss {avail_report['val_log_loss']}")
@@ -145,12 +173,11 @@ def fit(games, lists, dob, elo, reports) -> int:
     keep = keep_age_curve(curve, gate_rows["age"], gate_rows["projected"], gate_rows["actual"])
     age_curve = curve if keep else IDENTITY
     print(f"Age curve b1={curve.b1:.4f} b2={curve.b2:.5f}: {'kept' if keep else 'not kept (identity)'}")
-    dev, dev_choice = choose_development(fit_rows)
-    dev_pass, dev_gate = gate_development(dev, age_curve, gate_rows)
-    development = dev if dev_pass else None
-    print(f"Development {dev_choice['chosen']} (G/ridge), a={dev.a}, w0={dev.w0:.3f}, w1={dev.w1:.4f}: "
-          f"{'adopted' if dev_pass else 'NOT adopted (age curve kept)'}; gate {dev_gate}")
-    adjust = development or age_curve
+    if retest:
+        development, between, tried = _rejected_adjustments(rest, fit_rows, gate_rows, age_curve)
+    else:
+        development, between, tried = None, None, {"not_run": "tried 2026-12-22 and 2026-12-28, not adopted (--retest)"}
+    adjust = between or development or age_curve
     pairs = [(r[0], r[1]) for r in records]
     sigma0, coverage0 = choose_sigma(pairs, adjust)
     print(f"Sigma (tau 0) {sigma0} (average coverage by sigma {coverage0})")
@@ -160,14 +187,14 @@ def fit(games, lists, dob, elo, reports) -> int:
     print(f"Sigma (tau {tau}) {sigma} (average coverage by sigma {coverage})")
     save(Calibration(availability, sigma, age_curve, f"fit {date.today().isoformat()}",
                      {"availability": avail_report, "age_curve": {"b1": curve.b1, "b2": curve.b2, "kept": keep},
-                      "development": {"a": dev.a, "w0": dev.w0, "w1": dev.w1, "fade_games": dev.fade_games,
-                                      "choice": dev_choice, "gate": dev_gate, "adopted": dev_pass},
+                      "adjustments": tried,
                       "ramp": {"adopted": ramp.adopted, "factors": ramp.factors},
                       "sigma_coverage_tau0": coverage0, "tau_coverage": tau_coverage, "sigma_coverage": coverage,
                       "injury_table": {"rates": table.rates, "counts": table.counts,
                                        "fit": list(INJURY_FIT), "test": list(INJURY_TEST), "looks": INJURY_LOOKS,
                                        "test_result": injury_test}},
-                     tau=tau, injury_table=table, development=development), FIT_PATH)
+                     tau=tau, injury_table=table, development=development,
+                     between=between), FIT_PATH)
     print(f"Saved {FIT_PATH.name}")
     return 0
 
@@ -192,6 +219,8 @@ def replay(games, lists, dob, elo, team_ids, reports) -> int:
               "development_adopted": getattr(cal, "development", None) is not None,
               "ramp": {"adopted": ramp.adopted, "factors": ramp.factors},
               "preseason_breakdown": preseason_breakdown(rows),
+              "between_breakdown": (breakdown(cal.between, rest_frame(records))
+                                    if getattr(cal, "between", None) else None),
               "metrics": metrics(rows),
               "per_season": {int(s): metrics(g)["all"] for s, g in rows.groupby("season")}}
     REPORT_PATH.write_text(json.dumps(report, indent=2, default=float))
@@ -213,12 +242,16 @@ def replay(games, lists, dob, elo, team_ids, reports) -> int:
     save(Calibration(availability, cal.sigma, cal.age_curve, f"live {date.today().isoformat()}",
                      {**cal.report, "live_availability": avail_report,
                       "live_injury_table": {"rates": table.rates, "counts": table.counts}},
-                     tau=cal.tau, injury_table=table, development=getattr(cal, "development", None)), LIVE_PATH)
+                     tau=cal.tau, injury_table=table, development=getattr(cal, "development", None),
+                     between=getattr(cal, "between", None)), LIVE_PATH)
     print(f"Saved {LIVE_PATH.name} (availability refitted on 2013-2026, injury table on every snapshot)")
     return 0
 
 
 def main() -> int:
+    if "--retest" in sys.argv and "--fit" not in sys.argv:
+        print("--retest only goes with --fit", file=sys.stderr)
+        return 1
     with closing(connect()) as conn:
         win = win_probabilities(conn)
         games = games_frame(read_player_matches(conn), win)
@@ -231,7 +264,7 @@ def main() -> int:
     if "--final" in sys.argv:
         return final(games, lists, dob, team_ids)
     if "--fit" in sys.argv:
-        return fit(games, lists, dob, elo, reports)
+        return fit(games, lists, dob, elo, reports, "--retest" in sys.argv)
     return replay(games, lists, dob, elo, team_ids, reports)
 
 
