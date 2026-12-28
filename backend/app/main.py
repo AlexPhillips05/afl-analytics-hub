@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from app import queries
 from app.brownlow import PlayerGame, sheet_cells
 from app.db import get_conn
-from app.dvp import DvpRow, build_dvp, prepare
+from app.dvp import MIN_TOG, DvpRow, build_dvp, prepare
 from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
                          STARTER_LIMITS, BASES, ADP_PLATFORMS, points_per_game, points_per_round, vorp)
 from app.queries import FANTASY_ESTIMATE_STATS
@@ -25,12 +25,14 @@ from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlay
                          RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
                          TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason, TrendBoard, TrendSeason,
                          RoleBoard, RoleSeason, DvpBoard, OutOfPositionBoard, OutOfPositionSeason,
-                         PositionUpdates)
+                         PositionUpdates, WithWithoutBoard, WithWithoutPlayers)
 from app.role_reasons import Games, explain, swap
 from app.roles import FIRST_SEASON as ROLE_FIRST_SEASON, STATS as ROLE_STATS, RoleGame, build_board
 from app.security import api_key_middleware
 from app.trends import (ABSENT_GAMES, DEFAULT_MEASURE, DEFAULT_WINDOW, DIRECTIONS, VIEW_MEASURES, VIEWS, WINDOWS, TrendRecord, gap,
                         matches, rank_records, values)
+from app.with_without import (DEFAULT_BACK, LOOK_BACKS, VIEWS as WITH_WITHOUT_VIEWS, Appearance, ClubGames, ClubRow, compare,
+                              first_season, list_players)
 
 app = FastAPI(title="AFL Analytics Hub API", version="0.1.0")
 # Only the website's server calls the API (browsers never do), so no CORS; every path but /health needs X-API-Key.
@@ -609,6 +611,44 @@ def fantasy_dvp(season: int | None = None, conn=Depends(get_conn)):
         raise HTTPException(status_code=404, detail=f"No fantasy data for {season}")
     games, previous = prepare([DvpRow(*row) for row in queries.dvp_games(conn, season)], season)
     return {"season": season, **build_dvp(games, previous)}
+
+
+def _with_without_players(conn) -> tuple[int, list[dict], dict[str, str], list[Appearance]]:
+    """(the latest season played, everyone who played in it or the one before, each player's club now, their games)."""
+    seasons = [s for s, _ in queries.role_seasons(conn, ROLE_FIRST_SEASON)]
+    if not seasons:
+        raise HTTPException(status_code=404, detail="No games played yet")
+    listed = queries.list_clubs(conn, queries.list_season(conn))
+    rows = [Appearance(*r) for r in queries.appearances(conn, first_season(seasons[0], DEFAULT_BACK), seasons[0], MIN_TOG)]
+    return seasons[0], list_players(rows, listed), listed, rows
+
+
+@app.get("/api/fantasy/with-without/players", response_model=WithWithoutPlayers)
+def with_without_players(conn=Depends(get_conn)):
+    season, players, _, _ = _with_without_players(conn)
+    return {"season": season, "players": players}
+
+
+@app.get("/api/fantasy/with-without", response_model=WithWithoutBoard)
+def with_without(player: str, view: str = "benefits", back: str = DEFAULT_BACK, conn=Depends(get_conn)):
+    """Teammates with and without a player (benefits), or a player with and without each teammate (player)."""
+    if view not in WITH_WITHOUT_VIEWS:
+        raise HTTPException(status_code=422, detail=f"view must be one of {', '.join(WITH_WITHOUT_VIEWS)}")
+    if back not in LOOK_BACKS:
+        raise HTTPException(status_code=422, detail=f"back must be one of {', '.join(LOOK_BACKS)}")
+    season, players, listed, played = _with_without_players(conn)
+    chosen = next((p for p in players if p["player_id"] == player), None)
+    if chosen is None:
+        raise HTTPException(status_code=404, detail=f"No games this season or last for player {player!r}")
+    first, team = first_season(season, back), chosen["team"]
+    games = ClubGames([ClubRow(*r) for r in queries.club_rows(conn, team, first, season)])
+    rows = compare(games, view, chosen["player_id"], back, team, listed,
+                   {x.player_id for x in played if x.team == team})      # wherever they have played since
+    positions = queries.latest_positions(conn)
+    for r in rows:
+        r["positions"] = positions.get(r["player_id"], [])
+    return {"view": view, "back": back, "first_season": first, "season": season, "player": chosen,
+            "missed": games.missed_by(chosen["player_id"]), "rows": rows}
 
 
 @app.get("/api/fantasy/out-of-position/seasons", response_model=list[OutOfPositionSeason])

@@ -652,3 +652,60 @@ class PositionUpdates(BaseModel):
     season: int
     window: int
     updates: list[PositionUpdate]    # newest first
+
+
+class WithWithoutPlayer(BaseModel):
+    player_id: str
+    name: str
+    team: str                    # the club he last played for (AFL Tables name)
+    games: int                   # for that club, this season and last
+    missed: int                  # of its games since his first
+    avg: float | None
+    left: bool                   # no longer on that club's list
+    now: str | None              # the club whose list he is on instead (None: still there, or on nobody's)
+
+
+class WithWithoutPlayers(BaseModel):
+    season: int                  # the latest season played
+    players: list[WithWithoutPlayer]
+
+
+class WithWithoutFigures(BaseModel):
+    games: int
+    avg: float | None
+    cba_share: float | None      # averages per game, as on Fantasy data
+    kick_in_share: float | None
+    ruck_share: float | None
+
+
+class WithWithoutGame(BaseModel):
+    season: int
+    round: str                   # "OR", "R1", ...
+    opponent: str
+    fantasy: int | None
+    cba_share: float | None
+    kick_in_share: float | None
+    ruck_share: float | None
+
+
+class WithWithoutRow(BaseModel):
+    player_id: str               # the teammate
+    name: str
+    left: bool
+    now: str | None              # as for the player
+    positions: list[str]
+    together: WithWithoutFigures
+    without: WithWithoutFigures
+    diff: float                  # average without minus average with
+    likely: float                # the part of it that is usually down to the absence
+    without_games: list[WithWithoutGame]   # newest first, at most 20
+
+
+class WithWithoutBoard(BaseModel):
+    view: Literal["benefits", "player"]
+    back: str                    # look-back: 1, 2 or 3 seasons, or all
+    first_season: int
+    season: int
+    player: WithWithoutPlayer
+    missed: int | None           # of his club's games since his first, in the look-back (None: he played none)
+    rows: list[WithWithoutRow]
