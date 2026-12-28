@@ -364,9 +364,24 @@ This file provides full project context for Claude Code. Read this before making
   against the new positions. `backend/app/out_of_position.py`, `/api/fantasy/out-of-position[/seasons]`; `frontend/lib/out-of-position.ts`,
   `components/out-of-position-{controls,table}.tsx`; `/about/fantasy#dpp-watch`
   - A round's board uses the positions in force for the next round, so "After round 5" already has that round's update applied
-    (updates came after rounds 5, 11 and 17; 2024's first after 6). A 14px disc in the position chip's colour marks each role (outside midfield: open centre)
+    (updates came after rounds 5, 11 and 17; 2024's first after 6). Playing as shows the position chip the role would earn, with Inside / Outside beside a MID chip (`ROLE_CHIP`)
+  - Possible reason (2026-12-28; `backend/app/role_reasons.py`, `reason` on each watch list player): a teammate who did the job (35% of centre bounces and
+    not a ruckman, 30% of ruck contests or 20% of kick-ins over his last 5 games) is out of the club's latest game (injured, left, or not picked; under
+    50% TOG counts as missed), and the player's share since is up by 15 / 12 / 10 points on his games with him (3+ with, 2+ without, last 20 games).
+    Otherwise "No clear reason in the team list", always for FWD and OUT, and DEF without kick-ins: named-position absences are near coincidence (37% vs 29%).
+    Check `python data_pipeline/validate_role_reasons.py` (read-only, ~6 s): share up when a holder went out vs a non-holder: 86/74%, 84/68%, 49/34%; extra once
+    he is back vs still out: centre bounces +27/+30, ruck +10/+27, kick-ins +11/+21 points. Reasons given to 59% of INS, 37% of RUC, 13% of DEF calls
+  - Swaps (2026-12-28; `swap` beside `reason`): a teammate who went the other way (club's last 5 games vs the 10 before; 3+ and 4+ games), for new INS and
+    DEF roles only: 17% / 20% of flagged players vs 8% / 8% for the same moves at other clubs (FWD 8/10, RUC 0/2: chance, not shown); never to or from OUT.
+    25 player-seasons 2022–2026 (Greene–O'Halloran, Wanganeen-Milera–Windhager, Baker–Hough, Sheezel–Powell)
+  - Position updates view (2026-12-28; `?view=updates`): every position AFL Fantasy added in a season, by update, beside our call: Strong / Possible
+    (on the board just before the update), Earlier (only on a board since the previous update; its own label, not a hit, developer's call), Not flagged,
+    or Not counted (no AFL Fantasy position on record before: 7 players 2022–2026); plus how many other calls weren't given the position. Last 5, 2026: 42 of 95
+    flagged, 12 earlier, 42 other calls. Flagged players also get the possible reason, as at the board that flagged them (Hill 2026: Sinclair). `/api/fantasy/out-of-position/updates?season=&window=` (~0.5 s, no table); `check_update` in
+    `out_of_position.py` is shared with the validation script; seasons gain `updates`. `components/position-updates-table.tsx`. Checked 2026-12-28:
+    AFL Fantasy makes three updates a season and all 15 of 2022–2026 are held, every article row matched
   - Weak spot: the page's own 24 inside-mid-to-defence calls scored +4 a game afterwards, against −6.3 in the paired comparison (too few to change the rule)
-  - Checks (whole branch): backend 183 tests; Vitest 693; lint/typecheck clean; Playwright out-of-position, fantasy-data, trends, about-text (desktop + phone)
+  - Checks (whole branch): backend 192 tests; Vitest 702; lint/typecheck clean; Playwright out-of-position, fantasy-data, trends, about-text (desktop + phone)
 - Small changes on the same branch: the tips page's record strip is two rows on phones (3 columns); Rankings is headed "Fantasy rankings"; new ratings-page intro
 - Lineup-aware tipping (`tips-experimental`, phase 1; spec `docs/superpowers/specs/2026-12-18-lineup-tipping-design.md`):
   a player's value = shrunk, recency-weighted rating points (from `player_matches`); a lineup's strength vs the team's own
@@ -563,7 +578,7 @@ afl-analytics-hub/
 │   ├── pyproject.toml          # pytest config
 │   ├── app/                    # main.py (routes), db.py, queries.py (SQL), schemas.py (Pydantic), metrics.py,
 │   │                           # ratings.py (rating history slots), brownlow.py (count sheet shaping), fantasy.py (rankings, VORP), trends.py (player trends shaping), roles.py (role data grids),
-│   │                           # dvp.py (defence vs position), out_of_position.py (DPP watch)
+│   │                           # dvp.py (defence vs position), out_of_position.py (DPP watch), role_reasons.py (its possible reasons)
 │   └── tests/                  # API tests (FastAPI TestClient on the test database); fixtures/vorp_cases.json (VORP parity, shared with Vitest)
 │
 ├── database/                   # Prisma: schema owner (Node package)
@@ -596,6 +611,7 @@ afl-analytics-hub/
 │   ├── load_matches.py         # raw_afltables_results -> teams/venues sync + clean matches
 │   ├── load_team_stats.py      # raw_afltables_player_stats -> team_match_stats (summed per team per match)
 │   ├── load_fixture.py         # raw_afl_fixture -> fixtures (AFL Tables names), linked to played matches
+│   ├── validate_role_reasons.py # read-only: DPP watch's possible reasons against unrelated absences, and what happens when the teammate returns
 │   ├── validate_out_of_position.py # read-only: DPP watch calls against AFL Fantasy's position updates 2022–2026 (last 3/5/8 games)
 │   ├── report_features.py      # Layer 2 feature report on 2010–2021 (coverage, corr with margin, corr after Elo)
 │   ├── train_layer2.py         # Layer 2: CV + single holdout + final refit -> data/layer2_model.joblib
