@@ -2,16 +2,16 @@ import Link from "@/components/link";
 
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";
 import { ClubChip } from "@/components/fantasy-round-games";
-import type { OutOfPositionBoard, OutOfPositionPlayer, PlayedRole } from "@/lib/api";
-import { reasons, ROLE_LABELS } from "@/lib/out-of-position";
+import type { OutOfPositionBoard, OutOfPositionPlayer, PlayedRole, RoleReason, RoleSwap } from "@/lib/api";
+import { possibleReason, reasons, ROLE_CHIP, swapReason } from "@/lib/out-of-position";
 import { team } from "@/lib/teams";
 import { rankingsPlayerHref } from "@/lib/trends";
 
-const head = "border-b border-rule pb-2 align-bottom text-xs font-semibold tracking-wide uppercase text-muted";
-const cell = "border-b border-rule py-2.5 align-top";
+export const head = "border-b border-rule pb-2 align-bottom text-xs font-semibold tracking-wide uppercase text-muted";
+export const cell = "border-b border-rule py-2.5 align-top";
 
 /** Strong is filled ink, possible outlined: strength by weight, not a colour (nothing here is the model's call). */
-function Evidence({ level }: { level: OutOfPositionPlayer["evidence"] }) {
+export function Evidence({ level }: { level: OutOfPositionPlayer["evidence"] }) {
   return (
     <span className={`cond px-1.5 text-xs leading-5 tracking-wide ${
       level === "strong" ? "bg-ink text-ground" : "text-muted ring-1 ring-rule-strong ring-inset"}`}>
@@ -20,17 +20,28 @@ function Evidence({ level }: { level: OutOfPositionPlayer["evidence"] }) {
   );
 }
 
-const MARKER: Record<PlayedRole, string> = {
-  DEF: "var(--pos-def)", INS: "var(--pos-mid)", OUT: "var(--pos-mid)", RUC: "var(--pos-ruc)", FWD: "var(--pos-fwd)",
-};
-
-/** The role in its position chip's colour, to scan down the column. Outside midfield is the midfield disc with an open
- * centre, so the two kinds differ by shape. Decorative: the role is written beside it. */
-function RoleMarker({ role }: { role: PlayedRole }) {
+/** The role as the position chip it would earn, so it reads against his listed chips; a midfielder's kind in words. */
+function Role({ role }: { role: PlayedRole }) {
+  const { position, kind } = ROLE_CHIP[role];
   return (
-    <span aria-hidden data-role={role} style={{ backgroundColor: MARKER[role] }}
-          className="flex size-3.5 shrink-0 items-center justify-center rounded-full border border-marker-ink">
-      {role === "OUT" ? <span className="size-1.5 rounded-full border border-marker-ink bg-ground" /> : null}
+    <span className="flex items-center gap-1.5 font-semibold">
+      <FantasyPositionTags positions={[position]} />{kind ? <>{" "}{kind}</> : null}
+    </span>
+  );
+}
+
+/** Why the role may have changed: teammates out, or one who moved the other way. A coincidence in time, so "possible",
+ * and it says when there is nothing. */
+export function Why({ reason, swap, preseason }: { reason: RoleReason | null; swap: RoleSwap | null; preseason: boolean }) {
+  const line = "mt-1 block max-w-[60ch] text-xs leading-[1.125rem]";
+  if (!reason && !swap) return <span className={`${line} text-muted`}>No clear reason in the team list</span>;
+  const out = reason ? possibleReason(reason, preseason) : null;
+  const swapped = swap ? swapReason(swap, preseason) : "";
+  return (
+    <span className={line}>
+      <strong className="font-semibold">Possible reason:</strong>{" "}
+      {out ? <>{out.missing}{" "}<span className="text-muted">{out.shares}</span></> : swapped}
+      {out && swap ? ` Also ${swapped}` : null}
     </span>
   );
 }
@@ -70,12 +81,13 @@ export function OutOfPositionTable({ id, title, note, empty, players, board }: {
                   </th>
                   <td className={`${cell} pr-3`}>
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="flex items-center gap-1.5 font-semibold"><RoleMarker role={p.role} />{ROLE_LABELS[p.role]}</span>{" "}
+                      <Role role={p.role} />{" "}
                       <Evidence level={p.evidence} />
                     </span>
                     <span className="mt-1 flex flex-col text-xs leading-[1.125rem] text-muted sm:flex-row sm:flex-wrap sm:gap-x-4">
                       {reasons(p).map((r) => <span key={r}>{r}</span>)}
                     </span>
+                    <Why reason={p.reason} swap={p.swap} preseason={board.round === -1} />
                   </td>
                   <td className={`${cell} text-right tabular-nums`}>
                     <span className="font-semibold">{p.recent_avg.toFixed(1)}</span>

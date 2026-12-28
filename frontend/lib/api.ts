@@ -480,6 +480,13 @@ export const getRoles = (p: { season?: number; stat?: string; team?: string }) =
 /** DPP watch: the role a player has been playing, against his AFL Fantasy positions. */
 export type PlayedRole = "DEF" | "INS" | "OUT" | "RUC" | "FWD"; // INS / OUT: inside / outside midfield
 export type ListedPosition = "DEF" | "MID" | "RUC" | "FWD";
+/** Teammates whose absence may explain a new role: who did the job, and the player's share of it with and without the first. */
+export type RoleReason = {
+  job: "centre_bounces" | "ruck_contests" | "kick_ins";
+  with_share: number; without_share: number;
+  players: { name: string; status: "injured" | "left" | "out"; injury: string | null; estimated_return: string | null }[];
+};
+export type RoleSwap = { name: string; role: PlayedRole }; // a teammate who moved the other way, and what he plays now
 export type OutOfPositionPlayer = {
   player_id: string; name: string; team: string;
   listed: ListedPosition[];
@@ -495,12 +502,32 @@ export type OutOfPositionPlayer = {
   recent_avg: number;
   compared_with: ListedPosition;
   was: "INS" | "OUT" | null; // compared as a midfielder: the kind he was before
+  reason: RoleReason | null; // null: nothing clear
+  swap: RoleSwap | null;
 };
 export type OutOfPositionBoard = {
   season: number; round: number; window: number; typical: Record<ListedPosition, number | null>; players: OutOfPositionPlayer[];
 };
-export type OutOfPositionSeason = { season: number; rounds: number[] };
+export type OutOfPositionSeason = { season: number; rounds: number[]; updates: number[] }; // updates: rounds AFL Fantasy's followed
+
+export type UpdateCall = "strong" | "possible" | "earlier" | "missed" | "unlisted";
+export type PositionGain = {
+  player_id: string; name: string; team: string;
+  before: ListedPosition[]; // empty: no AFL Fantasy positions on record before
+  after: ListedPosition[];
+  position: ListedPosition | null; // the one added
+  call: UpdateCall;
+  role: PlayedRole | null; // the role DPP watch flagged
+  flagged_round: number | null; // the last board that flagged it
+  reason: RoleReason | null; // as at that board; null: nothing clear, or never flagged
+  swap: RoleSwap | null;
+};
+/** not_given: flagged just before the update, but not given that position in it. */
+export type PositionUpdate = { after_round: number; not_given: number; gained: PositionGain[] };
+export type PositionUpdates = { season: number; window: number; updates: PositionUpdate[] };
 
 export const getOutOfPositionSeasons = () => get<OutOfPositionSeason[]>("/api/fantasy/out-of-position/seasons");
 export const getOutOfPosition = (p: { season?: number; round?: number; window?: number }) =>
   get<OutOfPositionBoard>("/api/fantasy/out-of-position", p);
+export const getPositionUpdates = (p: { season?: number; window?: number }) =>
+  get<PositionUpdates>("/api/fantasy/out-of-position/updates", p);
