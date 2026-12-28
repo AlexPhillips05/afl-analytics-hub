@@ -531,6 +531,16 @@ def fantasy_injuries(conn, season: int, live: bool, after_round: int | None) -> 
     return {pid: (injury, ret, day, kind) for pid, injury, ret, day, kind in rows}
 
 
+def injury_reports(conn, season: int) -> dict[str, list[tuple]]:
+    """player_id -> [(list date, injury, estimated_return)], ascending, over the season and the one before."""
+    found: dict[str, list[tuple]] = {}
+    for pid, *report in _all(conn, """
+            SELECT player_id, updated_date, injury, estimated_return FROM injury_reports
+            WHERE season IN (%(s)s, %(s)s - 1) ORDER BY updated_date""", {"s": season}):
+        found.setdefault(pid, []).append(tuple(report))
+    return found
+
+
 def fantasy_player_rounds(conn, season: int, player_id: str) -> list[tuple]:
     return _all(conn, """
         SELECT r.round, r.fixture_id, o.name, r.chance_of_playing, r.expected_score, r.score_sd,
@@ -754,6 +764,20 @@ def positions_in_force(conn, season: int, round_: int) -> dict[str, list[str]]:
         WHERE season = %(s)s
         ORDER BY player_id, CASE WHEN from_round <= %(r)s THEN from_round ELSE -1000 - from_round END DESC
     """, {"s": season, "r": round_}) if not fallback}
+
+
+def position_updates(conn, first_season: int) -> dict[int, list[int]]:
+    """season -> the rounds AFL Fantasy's in-season position updates applied from, ascending."""
+    found: dict[int, list[int]] = {}
+    for season, from_round in _all(conn, """
+            SELECT DISTINCT season, from_round FROM fantasy_positions
+            WHERE season >= %s AND from_round > 1 AND NOT fallback ORDER BY 1, 2""", (first_season,)):
+        found.setdefault(season, []).append(from_round)
+    return found
+
+
+def player_names(conn, player_ids: list[str]) -> dict[str, str]:
+    return dict(_all(conn, "SELECT id, given_name || ' ' || surname FROM players WHERE id = ANY(%s)", (player_ids,)))
 
 
 def list_clubs(conn, season: int) -> dict[str, str]:

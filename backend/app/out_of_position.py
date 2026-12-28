@@ -8,7 +8,8 @@ the sheet says (Sparrow 2026: named on the bench, attending 70%). Outside midfie
 out, so it is never called on them alone; and a team sheet his stats contradict (named forward, still at the centre
 bounces) isn't called at all: AFL Fantasy agreed with only 21% of those. Cut-offs from 2021-2023 team sheets, refined on
 the test below: validate_out_of_position.py (data_pipeline) checks the calls against AFL Fantasy's own position updates
-of 2022-2026 (strong 61%, possible 40% given the position in the very next update)."""
+of 2022-2026 (strong 62%, possible 38% given the position in the very next update). `check_update` is that test for one
+update, shared by the script and the page's Position updates view."""
 from collections import Counter, defaultdict
 from collections.abc import Container
 from dataclasses import dataclass
@@ -173,3 +174,34 @@ def find(rows: list[RoleRow], positions: dict[str, list[str]], season: int, afte
         })
     players.sort(key=lambda p: (p["evidence"] != "strong", -p["recent_avg"], p["name"]))
     return {"typical": {p: _mean(scores[p]) for p in ("DEF", "MID", "RUC", "FWD")}, "players": players}
+
+
+def check_update(rows: list[RoleRow], held: dict[str, list[str]], after: dict[str, list[str]], season: int,
+                 rounds: list[int], window: int = DEFAULT_WINDOW,
+                 injured: dict[int, Container[str]] | None = None) -> dict:
+    """{gained, calls}: one AFL Fantasy update against the calls made before it. `held` / `after`: positions before and
+    after it; `rounds`: the boards since the update before, ascending, the last being the one just before this update.
+
+    gained: a row per position added. `call` is strong / possible (flagged for that position on the last board), earlier
+    (only on a board before it), missed, or unlisted (no AFL Fantasy positions before, so he couldn't be flagged; one row,
+    position None). calls: the last board's players, each with `hit`: given that position in this update."""
+    flagged: dict[tuple[str, str], tuple[int, dict]] = {}      # the latest board that called it
+    last: list[dict] = []
+    for r in rounds:
+        last = find(rows, held, season, r, window, (injured or {}).get(r, ()))["players"]
+        for p in last:
+            flagged[p["player_id"], FANTASY_POSITION[p["role"]]] = (r, p)
+    gained = []
+    for pid, now in after.items():
+        before = held.get(pid)
+        for position in [None] if before is None else [x for x in now if x not in before]:
+            row = {"player_id": pid, "before": before or [], "after": now, "position": position,
+                   "call": "unlisted" if before is None else "missed", "role": None, "flagged_round": None, "flagged_team": None}
+            if (found := flagged.get((pid, position))) is not None:
+                r, p = found
+                row |= {"call": p["evidence"] if r == rounds[-1] else "earlier", "role": p["role"], "flagged_round": r,
+                        "flagged_team": p["team"]}
+            gained.append(row)
+    added = {(g["player_id"], g["position"]) for g in gained}
+    return {"gained": gained,
+            "calls": [p | {"hit": (p["player_id"], FANTASY_POSITION[p["role"]]) in added} for p in last]}
