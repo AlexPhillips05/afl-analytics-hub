@@ -531,3 +531,28 @@ export const getOutOfPosition = (p: { season?: number; round?: number; window?: 
   get<OutOfPositionBoard>("/api/fantasy/out-of-position", p);
 export const getPositionUpdates = (p: { season?: number; window?: number }) =>
   get<PositionUpdates>("/api/fantasy/out-of-position/updates", p);
+
+// With / without (/fantasy/with-without): teammates' numbers in the games a player missed.
+export type WithWithoutPlayer = {
+  player_id: string; name: string;
+  team: string; // the club he last played for
+  games: number; missed: number; avg: number | null; // this season and last
+  left: boolean; now: string | null; // off the club's list, and the club whose list he is on instead
+};
+export type WithWithoutPlayers = { season: number; players: WithWithoutPlayer[] };
+type WithWithoutShares = { cba_share: number | null; kick_in_share: number | null; ruck_share: number | null };
+export type WithWithoutFigures = WithWithoutShares & { games: number; avg: number };
+export type WithWithoutGame = WithWithoutShares & { season: number; round: string; opponent: string; fantasy: number | null };
+export type WithWithoutRow = {
+  player_id: string; name: string; left: boolean; now: string | null; positions: string[];
+  together: WithWithoutFigures; without: WithWithoutFigures;
+  diff: number; likely: number;
+  without_games: WithWithoutGame[]; // newest first, at most 20
+};
+export type WithWithoutBoard = {
+  view: "benefits" | "player"; back: "1" | "2" | "3" | "all"; first_season: number; season: number;
+  player: WithWithoutPlayer; missed: number | null; rows: WithWithoutRow[];
+};
+export const getWithWithoutPlayers = () => get<WithWithoutPlayers>("/api/fantasy/with-without/players");
+export const getWithWithout = (p: { view?: string; player: string; back?: string }) =>
+  get<WithWithoutBoard>("/api/fantasy/with-without", p);
