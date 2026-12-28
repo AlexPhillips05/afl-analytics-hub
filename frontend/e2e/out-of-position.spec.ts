@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 
+import { openFantasyNav } from "./fantasy-nav";
+
 // Needs the API running with the real database (player_matches and AFL Fantasy positions, 2022 onward).
 // The one dev server draws other tests' big grids meanwhile, which can hold a page up for several seconds.
 const BUSY = { timeout: 20_000 };
 
 test("the sub-nav reaches DPP watch, with both groups and no sideways scrolling", async ({ page }) => {
   await page.goto("/fantasy");
-  await page.getByRole("navigation", { name: "Fantasy" }).getByRole("link", { name: "DPP watch" }).click();
+  await (await openFantasyNav(page)).getByRole("link", { name: "DPP watch" }).click();
   await expect(page).toHaveURL(/\/fantasy\/dpp-watch$/, BUSY);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("DPP watch");
   await expect(page.getByRole("heading", { name: /^Targets/ })).toBeVisible();

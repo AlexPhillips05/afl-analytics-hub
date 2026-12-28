@@ -5,6 +5,7 @@ export const FANTASY_PAGES = [
   { href: "/fantasy/data", label: "Fantasy data" },
   { href: "/fantasy/trends", label: "Player trends" },
   { href: "/fantasy/dpp-watch", label: "DPP watch" },
+  { href: "/fantasy/with-without", label: "With / without" },
   { href: "/fantasy/list", label: "Pre-draft list" },
   { href: "/fantasy/mock-draft", label: "Mock draft" },
 ];
