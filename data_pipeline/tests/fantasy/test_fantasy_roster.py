@@ -65,3 +65,22 @@ def test_lineup_frame_drops_duplicated_player_rows():
     raw = pd.DataFrame([row, {**row, "position": "FF"}])
     out = lineup_frame(raw, {"f7"}, {"f7"})
     assert len(out) == 1 and out["position"].item() == "FF"
+
+
+def test_named_weights_on_the_roster():
+    columns = ["fixture_id", "team", "player_id", "position", "team_status"]
+    none = pd.DataFrame(columns=columns)
+    assert build_roster(_history(), FIXTURE, none)["named_weight"].isna().all()      # recent players: neutral
+    expected = build_roster(_history(), FIXTURE, none, {"A": [("A0", "RK"), ("A1", "C")]})
+    assert (expected.loc[expected["team"] == "A", "named_weight"] == 1.0).all()
+    squad = pd.DataFrame({"fixture_id": "f7", "team": "A", "player_id": [f"P{i}" for i in range(12)],
+                          "position": ["RK", "C", *["INT"] * 10], "team_status": "EXTENDED"})
+    weights = build_roster(_history(), FIXTURE, squad).query("team == 'A'")["named_weight"].tolist()
+    assert weights == [1.0, 1.0, *[0.5] * 10]
+
+
+def test_a_final_team_counts_every_interchange_name_in_full():
+    sheet = pd.DataFrame({"fixture_id": "f7", "team": "A", "player_id": [f"P{i}" for i in range(10)],
+                          "position": ["RK", "C", *["INT"] * 8], "team_status": "FINAL_TEAM"})
+    weights = build_roster(_history(), FIXTURE, sheet).query("team == 'A'")["named_weight"].tolist()
+    assert weights == [1.0] * 10

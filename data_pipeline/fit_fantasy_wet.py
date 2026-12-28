@@ -33,7 +33,8 @@ REPORT_PATH = DATA / "fantasy_wet.json"
 FIT_SEASONS = [s for s in range(2012, 2022) if s != 2020]
 CHECK_SEASONS = list(range(2022, 2027))
 MIN_Z = -2.0
-WET_LOOKS = 1
+# Looks 2 and 3 (2026-12-28): the same check on backtest rows from the retrained models (teammate absences, then rucks)
+WET_LOOKS = 3
 
 
 def game_totals(conn) -> pd.DataFrame:

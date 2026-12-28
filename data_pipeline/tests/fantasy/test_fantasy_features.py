@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from fantasy.absences import PARTS, part_columns
 from fantasy.features import (COMMON_COLUMNS, DIRECT_COLUMNS, TOG_COLUMNS, build_features, matrix,
                               with_previous_positions)
 from fantasy.load import combine, upcoming_frame
@@ -17,8 +18,10 @@ def test_features_of_a_game_ignore_that_game_and_later_games():
     changed = games.copy()
     changed.loc[last, list(STATS)] *= 3
     changed.loc[last, "time_on_ground"] = 20.0
+    changed.loc[last, "clearances"] = np.arange(last.sum(), dtype=float)
     a, b = build_features(games), build_features(changed)
-    pd.testing.assert_frame_equal(a[FEATURES], b[FEATURES])
+    cols = [*FEATURES, *part_columns(PARTS)]
+    pd.testing.assert_frame_equal(a[cols], b[cols])
 
 
 def test_first_game_falls_back_to_the_role_prior():
@@ -54,8 +57,9 @@ def test_upcoming_row_gets_the_same_features_as_a_played_row():
     played = build_features(pd.concat([games, nxt], ignore_index=True))
     upcoming = build_features(combine(games, upcoming_frame(nxt.drop(columns=["played", "time_on_ground", *STATS,
                                                                                 "kick_ins", "centre_bounce_attendances",
-                                                                                "fantasy_points"]))))
-    cols = [c for c in FEATURES if c not in ("ruck_absent",)]
+                                                                                "clearances", "fantasy_points"])
+                                                           .assign(named_weight=1.0))))
+    cols = [*(c for c in FEATURES if c not in ("ruck_absent",)), *part_columns(PARTS)]
     p = played[played["game_key"] == "2025-m7"].set_index("player_id")[cols].sort_index()
     u = upcoming[upcoming["game_key"] == "2025-m7"].set_index("player_id")[cols].sort_index()
     pd.testing.assert_frame_equal(p, u, check_dtype=False)

@@ -9,6 +9,7 @@ The final team (team_status FINAL_TEAM, Friday): named on-field = "selected", IN
 import numpy as np
 import pandas as pd
 
+from fantasy.absences import named_weights
 from fantasy.load import BENCH, EMERGENCY, UPCOMING_COLUMNS
 from fixture.names import map_team
 
@@ -55,7 +56,8 @@ def lineup_frame(raw: pd.DataFrame, known_fixture_ids: set[str], open_fixture_id
 
 def build_roster(history: pd.DataFrame, fixtures: pd.DataFrame, lineups: pd.DataFrame,
                  expected: dict[str, list[tuple[str, str]]] | None = None) -> pd.DataFrame:
-    """One row per projected player per fixture side: UPCOMING_COLUMNS + status. `expected`: each club's
+    """One row per projected player per fixture side: UPCOMING_COLUMNS + status + named_weight (how much he counts when
+    the team's shares are added up, fantasy/absences.py; NaN, neutral, for recent players). `expected`: each club's
     (player_id, position) before its team sheet; a club missing from it falls back to its recent players."""
     played = history[history["played"].astype(bool)]
     last_position = played.sort_values("date", kind="stable").groupby("player_id")["position"].last().to_dict()
@@ -72,13 +74,17 @@ def build_roster(history: pd.DataFrame, fixtures: pd.DataFrame, lineups: pd.Data
             sheet = sheets.get((fx.fixture_id, team))
             if sheet is None and expected is not None and expected.get(team):
                 for pid, position in expected[team]:
-                    rows.append({**base, "player_id": pid, "position": position, "status": EXPECTED})
+                    rows.append({**base, "player_id": pid, "position": position, "status": EXPECTED,
+                                 "named_weight": 1.0})
             elif sheet is None:
                 for pid in recent_players(played, team, int(fx.season), day):
-                    rows.append({**base, "player_id": pid, "position": last_position.get(pid), "status": EXPECTED})
+                    rows.append({**base, "player_id": pid, "position": last_position.get(pid), "status": EXPECTED,
+                                 "named_weight": np.nan})
             else:
                 final = bool((sheet["team_status"] == FINAL_TEAM).all())
+                sheet = sheet.assign(named_weight=named_weights(sheet["position"], final))
                 for r in sheet.itertuples(index=False):
                     rows.append({**base, "player_id": r.player_id, "position": r.position,
-                                 "status": status_from_position(r.position, final)})
-    return pd.DataFrame(rows, columns=[*UPCOMING_COLUMNS, "status"])
+                                 "status": status_from_position(r.position, final),
+                                 "named_weight": r.named_weight})
+    return pd.DataFrame(rows, columns=[*UPCOMING_COLUMNS, "status", "named_weight"])

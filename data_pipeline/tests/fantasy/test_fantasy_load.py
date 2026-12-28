@@ -10,7 +10,7 @@ from fantasy.scoring import STATS
 
 def _pm():
     base = dict(season=2026, round_number=1, is_final=False, date=date(2026, 3, 14), time_on_ground=80,
-                kick_ins=0, centre_bounce_attendances=0, fantasy_points=50)
+                kick_ins=0, centre_bounce_attendances=0, clearances=0, fantasy_points=50)
     stats = {s: 1 for s in STATS}
     return pd.DataFrame([
         {**base, **stats, "match_id": "m1", "team": "Sydney", "is_home": True, "player_id": "a", "position": "C"},
