@@ -99,3 +99,29 @@ test("a second room takes the draft; the first goes read-only until it takes it 
   await expect(draftButton(first)).toBeEnabled();
   await expect(second.getByRole("button", { name: "Use this tab" })).toBeVisible();
 });
+
+test("leaving the draft closes its tab, or goes back to setup where there is no other tab", async ({ page, context }, info) => {
+  const phone = info.project.name === "phone";
+  const room = await start(page, context, phone);
+  const leave = room.getByRole("link", { name: "Leave draft" });
+  await expect(draftButton(room)).toBeEnabled({ timeout: 15_000 });
+  if (phone) {
+    await leave.click();
+    await page.waitForURL("**/fantasy/mock-draft");
+  } else {
+    const closed = room.waitForEvent("close");
+    await leave.click();
+    await closed;
+    await page.bringToFront();
+  }
+  await expect(page.getByRole("button", { name: "Resume draft" })).toBeVisible();
+});
+
+test("with setup's tab closed, leaving goes to setup in the draft's tab", async ({ page, context }, info) => {
+  test.skip(info.project.name === "phone", "one tab on phones");
+  const room = await start(page, context, false);
+  await expect(draftButton(room)).toBeEnabled({ timeout: 15_000 });
+  await page.close();
+  await room.getByRole("link", { name: "Leave draft" }).click();
+  await room.waitForURL("**/fantasy/mock-draft");
+});

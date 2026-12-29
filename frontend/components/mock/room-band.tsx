@@ -1,5 +1,7 @@
 "use client";
 
+import type { MouseEvent } from "react";
+
 import { FastForwardIcon, LeaveIcon, PauseIcon, PlayIcon, UndoIcon } from "@/components/icons";
 import Link from "@/components/link";
 import { bandButton, bandIcon } from "@/components/mock/buttons";
@@ -13,6 +15,14 @@ const NUMBERS = [
   { id: "round", face: "2.8", label: "Number picks by round" }, { id: "overall", face: "#18", label: "Number picks overall" },
 ] as const;
 const SPEED_LABELS = { slow: "slow", normal: "normal", fast: "fast" } as const;
+
+/** Setup opened this tab and is still there: close it, back to setup. Otherwise (a phone, setup's tab closed) the
+ * link goes to setup in this tab. */
+function leave(e: MouseEvent) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || !window.opener || window.opener.closed) return;
+  e.preventDefault();
+  window.close();
+}
 
 /** The strip across the top of the room: where the draft is, whose pick, the clock and the controls. */
 export function RoomBand({ draft, setup, paused, readOnly, secondsLeft, onPause, onSkip, onUndo, onSetup }: {
@@ -50,7 +60,8 @@ export function RoomBand({ draft, setup, paused, readOnly, secondsLeft, onPause,
         <button type="button" className={bandIcon} disabled={readOnly || !canUndo(draft)} aria-label="Undo my pick"
                 title="Undo my pick" onClick={onUndo}><UndoIcon /></button>
         {over ? <Link href="/fantasy/mock-draft" className={bandButton}>New setup</Link> : <>
-          <Link href="/fantasy/mock-draft" className={bandIcon} aria-label="Leave draft" title="Leave draft"><LeaveIcon /></Link>
+          <Link href="/fantasy/mock-draft" className={bandIcon} aria-label="Leave draft" title="Leave draft"
+                onClick={leave}><LeaveIcon /></Link>
           {/* On phones the colour switch joins the icons and this takes the line below. */}
           <select aria-label="How fast the computer teams pick" className={`${select} max-sm:order-1 max-sm:grow`} value={setup.speed}
                   onChange={(e) => onSetup({ ...setup, speed: e.target.value as MockSetup["speed"] })}>
