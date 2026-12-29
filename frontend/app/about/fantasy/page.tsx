@@ -250,6 +250,27 @@ export default function AboutFantasyPage() {
         </p>
       </Section>
 
+      <Section id="mock-draft" title="Mock draft">
+        <p>
+          <strong>Who the computer teams pick.</strong>{" "}
+          They work from a market order: two public fantasy rankings, counted equally, nudged a little by our own projected
+          averages. Where our projection is a long way from those rankings, only the rankings count. It is meant to look like the order people really draft in, which isn&apos;t always the order we would.
+          Once a fantasy platform publishes average draft positions, you can have them draft by those instead.
+        </p>
+        <p>
+          <strong>Why no two drafts are the same.</strong>{" "}
+          Before the first pick every computer team gets its own opinion of every player, close to the market order at the
+          top and looser further down, and a slight liking for some positions over others. Each then takes the best player
+          left on its own list, as long as it can still finish with every starting spot filled and a mix of positions on
+          the interchange. Computer teams rarely take a spare ruck.
+        </p>
+        <p>
+          <strong>The results.</strong>{" "}
+          Each team is scored on its best starting side by our own projections, so a team picked from our rankings will
+          tend to look good. Treat the table as a guide to where your side is thin, not as a prediction of your league.
+        </p>
+      </Section>
+
       <Section id="trends" title="Player trends">
         <p>
           <strong>What is measured.</strong>{" "}

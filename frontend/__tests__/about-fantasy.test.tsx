@@ -19,6 +19,7 @@ test("explains the fantasy model in sections, shows the replay table and links b
     "Tiers, VORP and league settings",
     "Positions",
     "Your pre-draft list",
+    "Mock draft",
     "Player trends",
     "DPP watch",
     "With / without",
