@@ -260,7 +260,8 @@ This file provides full project context for Claude Code. Read this before making
   = 10+ games over the last two seasons, off-season form weighted by a straight line in age; ramp-up by club games missed)
   - Development adjustment fitted but NOT adopted (G 3, ridge 0; gate vs the age curve: early −0.034 SE 0.027, late −0.018
     SE 0.016; it learned ≤21 established +6.6%, ≤21 fringe −15%, 30–31/32+ established −4 to −6%, late-form weight about
-    −0.16 against the per-game model); the age curve stays (refitted b1 0.0037, b2 −0.00148)
+    −0.16 against the per-game model); the age curve stays (refitted b1 0.0037, b2 −0.00148; b1 0.0025, b2 −0.00129
+    since the retrained models of 2026-12-28)
   - Ramp-up adopted (`fit_fantasy_ramp.py`, fit 2015–2018, gate 2019/2021: MAE diff −0.193, SE 0.026): first game of the
     season ×0.967, short break (after a bye, or 1–2 club games missed) ×0.979, first game back after 3+ missed ×0.971,
     second game back ×0.971, 3rd–5th games back none. Availability tau 2.0 -> 2.5 (look 3 pre-season total coverage 82%); sigma 0.12
@@ -282,16 +283,24 @@ This file provides full project context for Claude Code. Read this before making
   - Projection vs 2026 average (replay 2022–2026): breakouts at 24+ fall further than projected (−5.7 vs −2.5), under-24
     breakouts and hot finishes hold (model right); 24+ hot finishes fade (+1.9 projected, −1.4 actual): a possible fix
 - Fantasy between-season correction (`backlog-implementation-2`, 2026-12-28; spec `docs/superpowers/specs/2026-12-28-fantasy-between-season-design.md`, plan
-  `docs/superpowers/plans/2026-12-28-fantasy-between-season.md`): tried, **not adopted**; the age curve stays and no projection changed. Idea: pre-season projections lean on
+  `docs/superpowers/plans/2026-12-28-fantasy-between-season.md`): tried, **not adopted**; the age curve stays and it changed no projection. Idea: pre-season projections lean on
   a player's last few games (Neale 2026 average 102, 2027 projection 83), so move them towards last season's average, the two seasons before it, level and age
-  (`fantasy_projection/between.py`, `Calibration.between` None; run by `replay_fantasy_season.py --fit --retest` only, report `data/fantasy_between_report.json`; needs 10+ games last season)
+  (`fantasy_projection/between.py`, `Calibration.between` None; report `data/fantasy_between_report.json`; needs 10+ games last season)
   - Fit 2015–2018, gate 2019–2021 vs the age curve (SE clustered by player): pre-season to R6 MAE −0.011 (SE 0.050) -> FAIL (needed 2 SE); R7+ −0.061 (SE 0.038);
     pre-season top 20 2.2 points less over-projected (SE 1.2). Fade 12 games. Weight on (last season's average − projection) 0.14 (SE 0.05), against 0.35 (0.06) in a
     regression on the 2022–2026 replay
   - Elite veterans don't decline more slowly: term −0.4 points a year after 28 for 95+ averages (SE 0.4, 54 players), dropped; 95+ in three straight seasons and 30+ the
     next: −9.2 the next season to 2021 (27), −10.0 in 2022–2026 (17). Gawn and Zorko are exceptions
   - Caveat: the replay's per-game model is trained on 2012–2021, so the fit and gate seasons (this, the age curve, the development adjustment) are in-sample for it and 2022–2026
-    aren't; that may hide part of the problem (not checked). A fair re-test needs per-game models trained only on earlier seasons, and 2019–2021 is no longer a fresh gate
+    aren't
+  - Re-test 2026-12-29 (spec and plan `2026-12-29-fantasy-between-season-retest`; `fit_fantasy_between.py`, run once, `data/fantasy_between_retest.json`): the per-game model, age
+    curve and coefficients for each season 2018–2026 trained only on earlier seasons, three parts one at a time, four pass marks each -> **none kept, no projection changed**.
+    Pre-season to R6 MAE / R7+ MAE / change in the pre-season top 20's over-projection (points):
+    - Last season's average: −0.014 (SE 0.005) / −0.010 (0.004) / +0.27 (0.24): real but tiny (weight 0.05–0.10), failed the top-20 mark
+    - Two seasons before: −0.002 (0.008) / −0.011 (0.005) / +0.30 (0.14): failed two marks
+    - Under-24s: −0.048 (0.026, z −1.87, needed 2) / −0.013 (0.017) / −1.07 (0.23): the near miss. It raises under-24s and lowers everyone else a little; re-check after 2027
+    - Players 30+ who averaged 90+ (110 player-seasons) are over-projected by 2.0 pre-season, not under-projected: the model isn't too harsh on them as a group
+    - The replay's caveat above didn't hide a useful correction. 2018–2026 are now all used: any further test needs 2027
 - Fantasy teammates in and out (`backlog-implementation-2`, 2026-12-28; specs `2026-12-28-fantasy-teammate-absences-design.md`, `2026-12-28-fantasy-ruck-changes-design.md`, plans of
   the same names): the next-game model knows who inherits work. `fantasy/absences.py`: a player's recent share (hitouts, clearances) rescaled by who is named (`named_weight` from
   `roster.py`: 1 a player, an extended squad's INT names share 5 places, 0 an emergency; missing = neutral). Parts in use are stored with the model (`FeatureSettings.parts`)
@@ -301,7 +310,13 @@ This file provides full project context for Claude Code. Read this before making
     holdout look 6, 2,838 games, MAE 17.60 -> 17.23 (−0.377, SE 0.065) -> **ADOPTED**. Bias left: partner out +4.6 (was +11.1), partner back in −4.0 (was −8.4)
   - Per-game backtest after the ramp-up 16.46 -> 16.41; season replay look 4: rest-of-season average MAE 9.74 -> 9.58 (pre-season 10.39), top-50 overlap 33.0
   - The season rankings use the retrained model but are neutral on who is in or out, and never use the ruckmen's set (e.g. Briggs joining Nankervis in 2027 isn't in their season
-    averages): next, weight teammates by chance of playing
+    averages)
+  - Season rankings, teammates weighted by chance of playing: measured 2026-12-29 on 2015–2018 only (per-game models trained on earlier seasons), **not pursued** (nothing built, no gate or
+    holdout look used). Midfielders: all points MAE +0.043 (SE 0.015), pre-season +0.158 (0.032), worse; centred on the league mean, share of the move that was real −0.20 (SE 0.28).
+    Ruckmen (~25 a season): a plain sum overstates rivals (clubs rarely name two main rucks); supply fitted on lineups 0.595 + 0.283 × others + 0.432 × own, share real 0.62 (SE 0.34), scaled by it
+    MAE −0.032 (SE 0.043). Briggs with Nankervis 2027: the fitted version would take 1.4 and 2.8 points off. The next-game model does allow for it.
+    Re-check rucks after 2027: clubs whose second ruck took 25%+ of the ruck contests were 24% / 26% of club games in 2024 / 2025 but 51% in 2026 (55% in 2022), two main rucks named together
+    9% / 11% -> 26%, main rucks' average 90.2 -> 82.2 (developer: centre ball-up rule change before 2026), so 2015–2018 may understate it
   - `HOLDOUT_LOOKS` 6, `REPLAY_LOOKS` 4, `WET_LOOKS` 3. Old model files still load and predict the same; the old code can't use the new files (deploy code before uploading models)
 - With / without (`backlog-implementation-2`, 2026-12-28; spec `docs/superpowers/specs/2026-12-28-fantasy-with-without-design.md`, plan of the same name): `/fantasy/with-without`,
   descriptive only (no projection uses it). Who benefits (default: pick a missing player, every current teammate with and without him) | One player (his games with and without each
@@ -664,6 +679,7 @@ afl-analytics-hub/
 │   ├── train_fantasy.py        # Fantasy model: CV + single holdout + final refit -> data/fantasy_*.joblib, fantasy_report.json
 │   ├── fit_fantasy_absences.py # Teammate-absence parts: gate + holdout, run once -> data/fantasy_absences.json, both fantasy models (adopted)
 │   ├── fit_fantasy_ruck.py     # Ruckmen's own model set: one holdout test, run once -> data/fantasy_ruck.json, both fantasy models (adopted)
+│   ├── fit_fantasy_between.py  # Between-season correction re-test, run once -> data/fantasy_between_retest.json (not adopted)
 │   ├── fit_fantasy_ramp.py     # Fantasy return ramp-up factors on out-of-fold scores -> data/fantasy_ramp.joblib
 │   ├── fit_fantasy_ranges.py   # Fantasy per-game 10/50/90% ranges from out-of-fold errors by band -> data/fantasy_ranges.joblib
 │   ├── seed_fantasy_backtest.py # honest 2022–2026 fantasy backtest rows -> fantasy_estimates
@@ -687,7 +703,7 @@ afl-analytics-hub/
 │   │                           # brownlow_model.joblib, brownlow_holdout_model.joblib, brownlow_report.json,
 │   │                           # brownlow_projection_report.json, lineup_model.joblib, lineup_report.json, elo_lineup_model.joblib, elo_lineup_report.json, fantasy_model.joblib, fantasy_holdout_model.joblib,
 │   │                           # fantasy_report.json, fantasy_absences.json, fantasy_ruck.json, fantasy_projection_fit.joblib, fantasy_projection_live.joblib, fantasy_ramp.joblib, fantasy_ranges.joblib, trends_model.joblib, trends_holdout_model.joblib, trends_report.json,
-│   │                           # fantasy_projection_report.json, fantasy_between_report.json, offdef_model.joblib, offdef_report.json
+│   │                           # fantasy_projection_report.json, fantasy_between_report.json, fantasy_between_retest.json, fantasy_between_rows.pkl, offdef_model.joblib, offdef_report.json
 │   ├── pyproject.toml          # pytest config (pythonpath=".", testpaths="tests")
 │   ├── requirements.R          # R package dependencies installer script
 │   ├── requirements.txt        # Python data processing & modeling dependencies (incl. pytest)
@@ -856,6 +872,7 @@ python data_pipeline/train_offdef.py          # by hand: attack/defence ratings 
 python data_pipeline/train_fantasy.py          # by hand, once a season: fantasy CV + holdout + final model (keeps the adopted absence parts and ruckmen's set; was ~45 min, now fits 6 at a time: not re-timed)
 python data_pipeline/fit_fantasy_absences.py    # done once 2026-12-28 (refuses to re-run): teammate-absence parts, retrained models
 python data_pipeline/fit_fantasy_ruck.py        # done once 2026-12-28 (refuses to re-run): ruckmen's model set
+python data_pipeline/fit_fantasy_between.py     # done once 2026-12-29 (refuses to re-run): between-season correction re-test, nothing kept
 python data_pipeline/fit_fantasy_ramp.py         # by hand, after train_fantasy.py, before replay_fantasy_season.py --fit: return ramp-up on out-of-fold scores (fit 2015-2018, gate 2019/2021) -> data/fantasy_ramp.joblib (~25 s)
 python data_pipeline/fit_fantasy_ranges.py       # by hand, after fit_fantasy_ramp.py, before seed_fantasy_backtest.py: per-game ranges from out-of-fold errors (fit 2015-2018, check 2019/2021) -> data/fantasy_ranges.joblib (~25 s)
 python data_pipeline/seed_fantasy_backtest.py  # by hand: 2022–2026 fantasy backtest rows (~1 min)
