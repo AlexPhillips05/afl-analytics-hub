@@ -47,8 +47,8 @@ export default function AboutFantasyPage() {
         <p>
           It also looks at who else is playing. If a club&apos;s main ruck is out, the other ruck is projected to take
           on more of the ruck work, and when the main ruck returns he gives it back. Midfielders are treated the same
-          way, using each player&apos;s share of the club&apos;s clearances. This is only as good as the team news, and
-          the season rankings don&apos;t allow for teammates in and out yet.
+          way, using each player&apos;s share of the club&apos;s clearances. This is only as good as the team news. The
+          season rankings don&apos;t allow for teammates in and out: when we checked, it didn&apos;t make them more accurate.
         </p>
         <p>
           A score is never exact, so each projection comes with a range: the 10th to 90th percentile of what he
