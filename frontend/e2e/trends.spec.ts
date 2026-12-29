@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+import { openFantasyNav } from "./fantasy-nav";
+
 // Needs the API running with the real database (player_trends: 2027 live pre-season, backtest 2021-2026).
 
 test("the sub-nav links Rankings and Player trends", async ({ page }) => {
   await page.goto("/fantasy");
-  const nav = page.getByRole("navigation", { name: "Fantasy" });
+  const nav = await openFantasyNav(page);
   await expect(nav.getByRole("link", { name: "Rankings" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Player trends" }).click();
   await expect(page).toHaveURL(/\/fantasy\/trends/);

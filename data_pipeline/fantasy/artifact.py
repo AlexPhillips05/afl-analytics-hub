@@ -6,6 +6,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
+from fantasy.absences import ruckman_rows
 from fantasy.direct import DirectModel
 from fantasy.features import FeatureSettings
 from fantasy.rates import RateModel
@@ -19,6 +20,13 @@ MODES = ("per_stat", "direct", "baseline")
 
 
 @dataclass
+class RuckModels:
+    """A second TOG and per-stat set, with the ruck part, used only for ruckmen (absences.ruckman_rows)."""
+    tog: TogModel
+    rates: dict[str, RateModel]
+
+
+@dataclass
 class FantasyModel:
     settings: FeatureSettings
     tog: TogModel
@@ -29,6 +37,7 @@ class FantasyModel:
     debut_mean: float              # baseline for a player with no earlier game
     trained_seasons: tuple[int, int]
     version: str                   # stored on every estimate row
+    ruck: RuckModels | None = None  # none in files from before fit_fantasy_ruck.py
 
     def _components(self, features: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """(expected TOG, quarter factor, per-stat rates scaled for the mode)."""
@@ -37,6 +46,10 @@ class FantasyModel:
         tog = self.tog.predict(features)
         quarter = features["quarter_factor"].to_numpy(float)
         rates = np.column_stack([self.rates[s].predict_rate(features) for s in STATS])
+        if self.ruck is not None and (rucks := ruckman_rows(features)).any():
+            rows = features[rucks]
+            tog[rucks] = self.ruck.tog.predict(rows)
+            rates[rucks] = np.column_stack([self.ruck.rates[s].predict_rate(rows) for s in STATS])
         raw = fantasy_score(rates * (tog * quarter)[:, None])
         if self.mode == "per_stat":
             return tog, quarter, rates

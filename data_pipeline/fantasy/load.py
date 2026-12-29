@@ -18,7 +18,8 @@ _GROUPS = (("back", BACK), ("mid", MID), ("ruck", RUCK), ("forward", FORWARD), (
 
 UPCOMING_COLUMNS = ("game_key", "season", "round_number", "is_final", "date", "team", "opponent", "is_home",
                     "player_id", "position", "team_win_prob")
-TARGET_COLUMNS = ("time_on_ground", *STATS, "kick_ins", "centre_bounce_attendances", "fantasy_points")
+TARGET_COLUMNS = ("time_on_ground", *STATS, "kick_ins", "centre_bounce_attendances", "clearances",
+                  "fantasy_points")
 GAME_COLUMNS = (*UPCOMING_COLUMNS, "played", *TARGET_COLUMNS)
 
 

@@ -8,7 +8,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBRegressor
 
-from fantasy.features import TOG_COLUMNS, matrix
+from fantasy.features import matrix, tog_columns
 
 TOG_KINDS = ("ridge", "xgboost")
 RESIDUALS_KEPT = 5000      # per status x era
@@ -36,9 +36,10 @@ class TogModel:
     kind: str
     estimator: object
     residuals: dict[str, np.ndarray]
+    parts: tuple[str, ...] = ()
 
     def predict(self, features: pd.DataFrame) -> np.ndarray:
-        return np.clip(self.estimator.predict(matrix(features, TOG_COLUMNS)), 1.0, 100.0)
+        return np.clip(self.estimator.predict(matrix(features, tog_columns(self.parts))), 1.0, 100.0)
 
     def residual_pool(self, key: str) -> np.ndarray:
         """Residuals for a status x era; an unseen pair uses the same status in any era, else everything."""
@@ -61,13 +62,14 @@ def residual_pools(resid: np.ndarray, keys: np.ndarray, seed: int = 0) -> dict[s
 
 def with_residuals(model: TogModel, resid, keys, seed: int = 0) -> TogModel:
     """The same TOG model with its residual pools rebuilt from other (e.g. out-of-fold) residuals."""
-    return TogModel(model.kind, model.estimator, residual_pools(np.asarray(resid, float), np.asarray(keys), seed))
+    pools = residual_pools(np.asarray(resid, float), np.asarray(keys), seed)
+    return TogModel(model.kind, model.estimator, pools, model.parts)
 
 
-def fit_tog(kind: str, rows: pd.DataFrame, seed: int = 0) -> TogModel:
-    X = matrix(rows, TOG_COLUMNS)
+def fit_tog(kind: str, rows: pd.DataFrame, seed: int = 0, parts=()) -> TogModel:
+    X = matrix(rows, tog_columns(parts))
     y = rows["time_on_ground"].to_numpy(float)
     estimator = make_tog_estimator(kind)
     estimator.fit(X, y)
     resid = y - np.clip(estimator.predict(X), 1.0, 100.0)
-    return TogModel(kind, estimator, residual_pools(resid, residual_keys(rows).to_numpy(), seed))
+    return TogModel(kind, estimator, residual_pools(resid, residual_keys(rows).to_numpy(), seed), tuple(parts))

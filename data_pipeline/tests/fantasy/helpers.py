@@ -27,6 +27,7 @@ def synthetic_games(seasons=(2024, 2025), n_rounds=6, seed=0) -> pd.DataFrame:
                     row["hitouts"] = float(rng.poisson(0.4 * tog)) if pos == "RK" else 0.0
                     row["kick_ins"] = float(rng.poisson(2)) if pos == "CHB" else 0.0
                     row["centre_bounce_attendances"] = float(rng.poisson(15)) if pos in ("RK", "C") else 0.0
+                    row["clearances"] = {"RK": 2.0, "C": 6.0}.get(pos, 0.0)
                     rows.append(row)
     frame = pd.DataFrame(rows)
     frame["fantasy_points"] = fantasy_score(frame)

@@ -3,7 +3,7 @@ export default function Loading() {
     <main
       aria-busy="true"
       aria-label="Loading your list…"
-      className="mx-auto flex w-full max-w-[90rem] flex-col gap-4 px-4 pt-6 pb-16 sm:px-8 sm:pt-7 lg:px-12"
+      className="mx-auto flex w-full max-w-[90rem] flex-col gap-4 px-4 pt-4 pb-16 sm:px-8 sm:pt-7 lg:px-12"
     >
       <div className="flex flex-col gap-3">
         <div className="breathe h-8 w-64 bg-rule" />

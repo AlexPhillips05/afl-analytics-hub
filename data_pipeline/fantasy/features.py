@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from fantasy.absences import absence_columns, part_columns
 from fantasy.load import LINES, bench_era, position_group, quarter_factor
 from fantasy.scoring import STATS
 
@@ -26,6 +27,7 @@ class FeatureSettings:
     concession_half_life: float = 10.0
     baseline_half_life: float = 8.0
     prior_tog: float = 400.0      # weight of the role prior in a career rate, in TOG points (~5 games)
+    parts: tuple[str, ...] = ()   # fantasy.absences parts the models use (none in files from before 2026-12-28)
 
 
 OWN_POSITION_COLUMNS = ["is_bench", "is_sub", "is_emergency", *[f"line_{g}" for g in LINE_GROUPS]]
@@ -40,8 +42,16 @@ def stat_columns(stat: str) -> list[str]:
     return [f"short_{stat}", f"long_{stat}", f"career_{stat}", f"league_{stat}", f"opp_{stat}"]
 
 
-def rate_columns(stat: str) -> list[str]:
-    return COMMON_COLUMNS + stat_columns(stat)
+def rate_columns(stat: str, parts=()) -> list[str]:
+    return COMMON_COLUMNS + part_columns(parts) + stat_columns(stat)
+
+
+def tog_columns(parts=()) -> list[str]:
+    return TOG_COLUMNS + part_columns(parts)
+
+
+def direct_columns(parts=()) -> list[str]:
+    return DIRECT_COLUMNS + part_columns(parts)
 
 
 DIRECT_COLUMNS = COMMON_COLUMNS + [c for s in STATS for c in stat_columns(s)] + ["fp_short", "fp_long", "fp_base"]
@@ -190,13 +200,14 @@ def build_features(games: pd.DataFrame, settings: FeatureSettings = FeatureSetti
     # Role shares (kick-ins and CBAs exist from 2021: NaN before, so shares_known = 0)
     team_game = [g["game_key"], g["team"]]
     for col, name in (("hitouts", "hitout_share"), ("kick_ins", "kick_in_share"),
-                      ("centre_bounce_attendances", "cba_share")):
+                      ("centre_bounce_attendances", "cba_share"), ("clearances", "cl_share")):
         value = g[col].where(g["played"])
         total = value.groupby(team_game).transform("sum").replace(0.0, np.nan)
         g[name] = _prior_ewm(value / total, player, settings.share_half_life)
     g["shares_known"] = g["cba_share"].notna().astype(float)
-    for name in ("hitout_share", "kick_in_share", "cba_share"):
+    for name in ("hitout_share", "kick_in_share", "cba_share", "cl_share"):
         g[name] = g[name].fillna(0.0)
+    g = pd.concat([g, absence_columns(g)], axis=1)
 
     g["ruck_absent"] = _ruck_absent(g)
     g = pd.concat([g, _concession(g, line_rates, settings.concession_half_life)], axis=1)

@@ -10,13 +10,13 @@ export const metadata: Metadata = {
     "was tested.",
 };
 
-// Backtest replay of 2022 to 2026 (look 3, with the ramp-up), by stage of the season
+// Backtest replay of 2022 to 2026 (look 4, clearance shares added), by stage of the season
 // (fantasy projection report). Naive figures in brackets.
 const REPLAY = [
-  { stage: "Pre-season", avg: "10.6 (11.0)", games: "5.1 (5.1)", cover: "76%", total: "82%", rank: "0.76" },
-  { stage: "Rounds 0 to 6", avg: "9.9 (10.5)", games: "3.9 (4.0)", cover: "77%", total: "83%", rank: "0.84" },
-  { stage: "Rounds 7 to 15", avg: "9.4 (10.0)", games: "2.4 (2.3)", cover: "76%", total: "82%", rank: "0.94" },
-  { stage: "Round 16 on", avg: "9.9 (10.4)", games: "0.8 (0.9)", cover: "77%", total: "84%", rank: "0.99" },
+  { stage: "Pre-season", avg: "10.4 (11.0)", games: "5.1 (5.1)", cover: "77%", total: "82%", rank: "0.77" },
+  { stage: "Rounds 0 to 6", avg: "9.7 (10.5)", games: "3.9 (4.0)", cover: "78%", total: "83%", rank: "0.85" },
+  { stage: "Rounds 7 to 15", avg: "9.3 (10.0)", games: "2.4 (2.3)", cover: "76%", total: "82%", rank: "0.94" },
+  { stage: "Round 16 on", avg: "9.8 (10.4)", games: "0.8 (0.9)", cover: "77%", total: "84%", rank: "0.99" },
 ];
 
 const head = "pb-2 pr-4 text-right text-xs font-semibold tracking-wide text-muted uppercase";
@@ -43,6 +43,12 @@ export default function AboutFantasyPage() {
           whether he plays at home. Before team sheets are out, it projects the 23 players on each club&apos;s current
           list most likely to play (so a player traded in, or back from injury, can appear), and the team sheets
           take over once they are named.
+        </p>
+        <p>
+          It also looks at who else is playing. If a club&apos;s main ruck is out, the other ruck is projected to take
+          on more of the ruck work, and when the main ruck returns he gives it back. Midfielders are treated the same
+          way, using each player&apos;s share of the club&apos;s clearances. This is only as good as the team news. The
+          season rankings don&apos;t allow for teammates in and out: when we checked, it didn&apos;t make them more accurate.
         </p>
         <p>
           A score is never exact, so each projection comes with a range: the 10th to 90th percentile of what he
@@ -91,11 +97,17 @@ export default function AboutFantasyPage() {
       <Section id="tested" title="How it was tested">
         <p>
           The next-game model was fitted on 2012 to 2021 and then tested on 2022 to 2026, seasons it had not
-          seen. These are backtest results. Across 49,160 player games, its average miss was 16.5 points, against
+          seen. These are backtest results. Across 49,160 player games, its average miss was 16.4 points, against
           17.3 for a simple recent-average baseline. Its 10th to 90th percentile ranges held the real score 80% of
-          the time, as they aim to (80 to 83% at every level of projected score). The ranges were first simulated
+          the time, as they aim to (79 to 84% at every level of projected score). The ranges were first simulated
           and held 76%, too narrow for middle-of-the-road players; they were refitted on 2015 to 2021 and checked
           on 2019 and 2021 before this test.
+        </p>
+        <p>
+          Allowing for teammates was tested the same way before it was added. For rucks it lowered the average miss
+          from 17.6 to 17.2 points over 2,838 games, and it was better in all five seasons. Rucks are still projected
+          about 5 points too low when their partner is out and 4 too high when he comes back; before, it was 11 and 8.
+          For everyone else the gain was very small.
         </p>
         <p>
           The season projection was replayed after every round of 2022 to 2026, using only what was known then and
@@ -144,8 +156,8 @@ export default function AboutFantasyPage() {
           more games matched the real order (1 is identical).
         </p>
         <p>
-          The projected season average beat the simple projection at every stage, by 0.4 to 0.6 points. Before the
-          season, the model&apos;s top 50 included on average 32 of the real top 50.
+          The projected season average beat the simple projection at every stage, by 0.6 to 0.8 points. Before the
+          season, the model&apos;s top 50 included on average 33 of the real top 50.
         </p>
       </Section>
 
@@ -158,12 +170,12 @@ export default function AboutFantasyPage() {
         </p>
         <p>
           Season-total ranges were far too narrow before the games-played nudge (38% of real totals inside before the
-          season); they now hold 82 to 84%. Season average ranges sit a little under target (76 to 77%), while
-          next-game ranges now hold 80%. This replay is the third look at 2022 to 2026, after
-          the ramp-up was added; the earlier ones are in the project&apos;s records.
+          season); they now hold 82 to 84%. Season average ranges sit a little under target (76 to 78%), while
+          next-game ranges now hold 80%. This replay is the fourth look at 2022 to 2026, after
+          clearance shares were added; the earlier ones are in the project&apos;s records.
         </p>
         <p>
-          In 2025 the projected average was no better than the simple projection (10.3 points off for both). The
+          In 2025 the projected average was barely better than the simple projection (10.2 points off against 10.3). The
           replay also began each season with the clubs&apos; lists as they ended it, a small hindsight in who was
           included.
         </p>
@@ -398,6 +410,32 @@ export default function AboutFantasyPage() {
         </p>
       </Section>
 
+      <Section id="with-without" title="With / without">
+        <p>
+          <strong>What is shown.</strong>{" "}
+          Who benefits takes a missing player and compares every teammate&apos;s games with and without him: AFL Fantasy
+          points, and shares of the club&apos;s centre bounces, kick-ins and ruck contests. One player turns it around: his
+          games with and without each teammate. Only home-and-away games for the same club count, from the missing
+          player&apos;s first one in the seasons chosen, and a game with under half the time on the ground counts as missed. A
+          comparison needs at least 3 games together and 2 apart.
+        </p>
+        <p>
+          <strong>Likely to last.</strong>{" "}
+          Most of a points difference isn&apos;t down to the absence: a teammate who has simply improved shows one too. We
+          compared what players did next in games the teammate missed and games he played (2022 to 2026). After 4 to 6 games
+          apart, about 16% of a points difference was really the absence, against about half of a change in centre bounces
+          or kick-ins. Even after 13 or more it was about 28% for points. So Likely to last shrinks the difference, and
+          more so with fewer games apart. A change in centre bounces or kick-ins tells you more. We haven&apos;t tested
+          ruck contests this way.
+        </p>
+        <p>
+          <strong>Which look back.</strong>{" "}
+          This season and last held up better than going back further. This season alone was level with it for points and
+          better for centre bounces and kick-ins, but it has far fewer comparisons, so try it later in a season. None of this feeds the projections: the
+          next-game model has its own allowance for missing ruckmen and midfielders.
+        </p>
+      </Section>
+
       <Section id="fantasy-data" title="Fantasy data">
         <p>
           <strong>What is shown.</strong>{" "}
@@ -462,7 +500,7 @@ export default function AboutFantasyPage() {
         </p>
         <p>
           The adjustment was fitted on 2012 to 2021 and tested once on the 2022 to 2026 projections, using the rain
-          that fell: in the 113 wet games it lowered the average miss from 16.10 to 15.98 points. Part of that comes
+          that fell: in the 113 wet games it lowered the average miss from 16.01 to 15.89 points. Part of that comes
           from those seasons&apos; projections running a little high everywhere; giving dry games the same adjustment
           helps about a third as much, so most of the gain is the rain. Forecasts come from Open-Meteo and are only
           as good as the forecast: rain a few days out is uncertain, and the tag updates as the game gets closer.

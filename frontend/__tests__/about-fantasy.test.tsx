@@ -21,6 +21,7 @@ test("explains the fantasy model in sections, shows the replay table and links b
     "Your pre-draft list",
     "Player trends",
     "DPP watch",
+    "With / without",
     "Fantasy data",
     "Defence vs position",
     "Wet weather"

@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+import { openFantasyNav } from "./fantasy-nav";
+
 // Needs the API running with the real database (player_matches with fantasy points and role stats, 2021 onward).
 
 test("the sub-nav reaches Fantasy data; it opens on fantasy points for all clubs, as counts", async ({ page }) => {
   await page.goto("/fantasy");
-  await page.getByRole("navigation", { name: "Fantasy" }).getByRole("link", { name: "Fantasy data" }).click();
+  await (await openFantasyNav(page)).getByRole("link", { name: "Fantasy data" }).click();
   await expect(page).toHaveURL(/\/fantasy\/data/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Fantasy points · All clubs");
   await expect(page.getByRole("link", { name: "Count" })).toHaveAttribute("aria-current", "true");

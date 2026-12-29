@@ -18,17 +18,18 @@ class RateModel:
     stat: str
     kind: str
     estimator: object
+    parts: tuple[str, ...] = ()
 
     def predict_rate(self, features: pd.DataFrame) -> np.ndarray:
-        X = matrix(features, rate_columns(self.stat))
+        X = matrix(features, rate_columns(self.stat, self.parts))
         if self.kind == "glm":
             return self.estimator.predict(X)
         # Explicit zero margin: without it XGBoost adds its auto base_score (the mean count) to the rate.
         return self.estimator.predict(X, base_margin=np.zeros(len(X)))
 
 
-def fit_rate(stat: str, kind: str, rows: pd.DataFrame) -> RateModel:
-    X = matrix(rows, rate_columns(stat))
+def fit_rate(stat: str, kind: str, rows: pd.DataFrame, parts=()) -> RateModel:
+    X = matrix(rows, rate_columns(stat, parts))
     exposure = rows["exposure"].to_numpy(float)
     y = rows[stat].to_numpy(float)
     if kind == "glm":
@@ -41,4 +42,4 @@ def fit_rate(stat: str, kind: str, rows: pd.DataFrame) -> RateModel:
         estimator.fit(X, y, base_margin=np.log(exposure))
     else:
         raise ValueError(f"Unknown rate model kind {kind!r}")
-    return RateModel(stat, kind, estimator)
+    return RateModel(stat, kind, estimator, tuple(parts))

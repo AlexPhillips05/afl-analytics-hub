@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 let path = "/fantasy";
@@ -21,23 +21,31 @@ describe("sub-navs", () => {
     expect(screen.getByRole("link", { name: "Rankings" })).not.toHaveAttribute("aria-current");
   });
 
-  test("the Fantasy pages run Rankings, Fantasy data, Player trends, DPP watch, Pre-draft list, Mock draft", () => {
+  test("the Fantasy pages run Rankings, Fantasy data, Player trends, DPP watch, With / without, Pre-draft list, Mock draft", () => {
     path = "/fantasy/list";
     render(<FantasyNav />);
     expect(screen.getAllByRole("link").map((a) => a.textContent))
-      .toEqual(["Rankings", "Fantasy data", "Player trends", "DPP watch", "Pre-draft list", "Mock draft"]);
+      .toEqual(["Rankings", "Fantasy data", "Player trends", "DPP watch", "With / without", "Pre-draft list", "Mock draft"]);
     expect(screen.getByRole("link", { name: "Pre-draft list" })).toHaveAttribute("aria-current", "page");
   });
 
-  test("phones: the six Fantasy pages are a grid of three across, by full name; About stays one row", () => {
-    path = "/fantasy";
+  test("phones: the seven Fantasy pages fold under the current one, which opens them; About stays one row", () => {
+    path = "/fantasy/dpp-watch";
     const { unmount } = render(<FantasyNav />);
-    expect(screen.getByRole("list").className).toContain("max-md:grid-cols-[repeat(3,auto)]");
-    expect(screen.getByRole("link", { name: "DPP watch" }).textContent).toBe("DPP watch");
+    const button = screen.getByRole("button", { name: "DPP watch Fantasy pages" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("list").className).toContain("max-md:hidden");
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("list").className).toContain("max-md:grid-cols-2");
+    fireEvent.keyDown(screen.getByRole("link", { name: "Rankings" }), { key: "Escape" });
+    expect(screen.getByRole("list").className).toContain("max-md:hidden");
+    expect(button).toHaveFocus();
     unmount();
     path = "/about";
     render(<AboutNav />);
-    expect(screen.getByRole("list").className).not.toContain("grid");
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("list").className).not.toContain("hidden");
   });
 
   test("Mock draft is current on its page", () => {

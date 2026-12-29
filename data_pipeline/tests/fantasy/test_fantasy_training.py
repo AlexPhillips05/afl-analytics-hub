@@ -1,8 +1,10 @@
 import numpy as np
+import pandas as pd
 
+from fantasy.artifact import FantasyModel
 from fantasy.features import FeatureSettings, build_features
 from fantasy.scoring import STATS
-from fantasy.training import (choose, fit_components, make_folds, oof_baseline, oof_rate, oof_tog,
+from fantasy.training import (choose, fit_components, fit_before, make_folds, oof_baseline, oof_rate, oof_tog,
                               select_settings, trainable)
 from tests.fantasy.helpers import synthetic_games
 
@@ -58,3 +60,18 @@ def test_fit_components_uses_out_of_fold_pools_by_default():
     in_sample = fit_components(f, index, "ridge", kinds, "ridge", oof=False)
     out_fold = fit_components(f, index, "ridge", kinds, "ridge")
     assert not np.array_equal(in_sample[0].residual_pool("field|0"), out_fold[0].residual_pool("field|0"))
+
+
+def test_fit_before_never_sees_the_season_or_later():
+    f = build_features(synthetic_games(seasons=(2023, 2024, 2025), n_rounds=8))
+    kinds = {s: "glm" for s in STATS}
+    tog, rates, direct, sim, debut = fit_components(f, f.index[trainable(f)], "ridge", kinds, "ridge", oof=False)
+    model = FantasyModel(FeatureSettings(), tog, rates, sim, "per_stat", direct, debut, (2023, 2025), "all")
+    a = fit_before(model, f, 2024)
+    changed = f.copy()
+    changed.loc[changed["season"] >= 2024, [*STATS, "time_on_ground"]] *= 3
+    b = fit_before(model, changed, 2024)
+    rows = f[f["season"] == 2024]
+    pd.testing.assert_frame_equal(a.expected(rows), b.expected(rows))
+    assert not np.allclose(a.expected(rows)["expected_score"], model.expected(rows)["expected_score"])
+    assert a.trained_seasons == (2023, 2023) and a.ruck is None and a.settings == model.settings

@@ -77,6 +77,10 @@ together. After an Instant Rollback, Vercel stops putting new production builds 
 until you promote one or undo the rollback: do that once the fix is merged. The next normal deploy moves the server
 forward again.
 
+- A rollback restores code, not models. Code from before `backlog-implementation-2` (merged after PR #51) can't read the
+  fantasy models uploaded with it (`Can't get attribute 'RuckModels'`): the fantasy jobs fail until the old files are
+  back. Copy the `*.joblib` and `fantasy_wet.json` files in the PC's `data_pipeline/data/before_absences/` over those in
+  `data_pipeline/data/` (keep the new ones somewhere first), then `./prod.sh upload-models`.
 - Rolling back to a commit from before stage 3 fails safely (it has no `deploy/deploy.sh` or ghcr images): nothing
   changes.
 - A successful dispatch from a branch leaves the server (and its local `main`) on that branch's commit: the next

@@ -6,9 +6,10 @@ import numpy as np
 import pandas as pd
 
 from fantasy.features import build_features
-from fantasy.load import LINES, combine, position_group, upcoming_frame
+from fantasy.load import LINES, combine, position_group, quarter_factor, upcoming_frame
 from fantasy.ramp import RampState
 from fantasy_projection.availability import AvailabilityModel, chances_for, player_states
+from fantasy_projection.between import add_season_features
 from fantasy_projection.development import development_features
 from fantasy_projection.ramp_season import expected_multipliers, ramp_states, slot_after_bye
 from fantasy_projection.simulate import simulate_season
@@ -25,11 +26,20 @@ class SeasonInputs:
     after_round: int
     remaining_rounds: int
     players: pd.DataFrame        # player_id, team, age, games_so_far, points_so_far, chance_next (his club's next game,
-    #                              a bye round skipped; NaN when his club has no remaining games)
+    #                              a bye round skipped; NaN when his club has no remaining games), proj_avg
+    #                              (rest_average in normal-length points) and the adjustments' columns
+    #                              (development, between)
     expected: np.ndarray         # (players, slots) expected score if he plays (no age adjustment); NaN: no game
     sd: np.ndarray
     chance: np.ndarray
     rounds: pd.DataFrame         # player_id, team, round_number, game_key, opponent, chance, expected_score, score_sd
+
+
+def rest_average(chance: np.ndarray, expected: np.ndarray) -> np.ndarray:
+    """Per player: the chance-weighted average expected score over the remaining games (NaN with no chance of one)."""
+    games = chance.sum(axis=1)
+    points = (chance * np.nan_to_num(expected)).sum(axis=1)
+    return np.where(games > 0, points / np.maximum(games, 1e-12), np.nan)
 
 
 def last_positions(history: pd.DataFrame) -> dict[str, str]:
@@ -61,6 +71,7 @@ def projection_inputs(model, availability: AvailabilityModel, games: pd.DataFram
     dev = development_features(history, season).set_index("player_id")
     players["established"] = players["player_id"].map(dev["established"]).fillna(False).astype(bool)
     players["form_gap"] = players["player_id"].map(dev["form_gap"]).fillna(0.0).astype(float)
+    players = add_season_features(players, history, season)
 
     up = upcoming_rows(roster, schedule)
     if up.empty:
@@ -82,8 +93,10 @@ def projection_inputs(model, availability: AvailabilityModel, games: pd.DataFram
               for c in ("expected_score", "score_sd", "chance")}
     first = rows[rows["slot"] == 0].set_index("player_id")["chance"]
     players["chance_next"] = players["player_id"].map(first)
+    chance = np.nan_to_num(matrix["chance"])
+    players["proj_avg"] = rest_average(chance, matrix["expected_score"]) / quarter_factor(season)
     return SeasonInputs(season, after_round, int(schedule["round_number"].nunique()), players,
-                        matrix["expected_score"], matrix["score_sd"], np.nan_to_num(matrix["chance"]),
+                        matrix["expected_score"], matrix["score_sd"], chance,
                         _round_table(rows, roster, schedule))
 
 
@@ -124,7 +137,7 @@ def _round_table(rows: pd.DataFrame, roster: pd.DataFrame, schedule: pd.DataFram
 
 def _no_games(season: int, after_round: int, players: pd.DataFrame) -> SeasonInputs:
     empty = np.zeros((len(players), 0))
-    players = players.assign(chance_next=np.nan)
+    players = players.assign(chance_next=np.nan, proj_avg=np.nan)
     rounds = pd.DataFrame(columns=["player_id", "team", "round_number", "game_key", "opponent", "chance",
                                    "expected_score", "score_sd"])
     return SeasonInputs(season, after_round, 0, players, empty, empty, empty, rounds)
@@ -132,8 +145,8 @@ def _no_games(season: int, after_round: int, players: pd.DataFrame) -> SeasonInp
 
 def summarise(inputs: SeasonInputs, sigma: float, adjust, n_sims: int = 2000,
               seed: int = 0, tau: float = 0.0) -> pd.DataFrame:
-    """Season rows (SEASON_ROW_COLUMNS) from the inputs, with the player adjustment (the development adjustment or
-    the age curve: anything with for_players) applied to expected scores and SDs."""
+    """Season rows (SEASON_ROW_COLUMNS) from the inputs, with the player adjustment (the between-season correction, the
+    development adjustment or the age curve: anything with for_players) applied to expected scores and SDs."""
     p = inputs.players
     mult = adjust.for_players(p)[:, None]
     sim = simulate_season(p["points_so_far"].to_numpy(), p["games_so_far"].to_numpy(), inputs.expected * mult,

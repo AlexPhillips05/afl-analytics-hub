@@ -127,6 +127,15 @@ def test_players_carry_development_columns(world):
     assert p["established"].dtype == bool and p["form_gap"].notna().all()
 
 
+def test_players_carry_between_season_columns(world):
+    p = world.full.players.set_index("player_id")
+    assert (p.loc["A1", "last_games"], p.loc["NEW", "last_games"]) == (8, 0)
+    i = world.full.players["player_id"].tolist().index("A1")
+    chance, expected = world.full.chance[i], np.nan_to_num(world.full.expected[i])
+    assert p.loc["A1", "proj_avg"] == pytest.approx((chance * expected).sum() / chance.sum())
+    assert p["one_season"].dtype == bool
+
+
 def test_summarise_takes_any_adjustment(world):
     class Half:
         def for_players(self, players):

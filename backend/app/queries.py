@@ -766,6 +766,14 @@ def positions_in_force(conn, season: int, round_: int) -> dict[str, list[str]]:
     """, {"s": season, "r": round_}) if not fallback}
 
 
+def latest_positions(conn) -> dict[str, list[str]]:
+    """Each player's most recent AFL Fantasy positions, from whichever season he last had them (a former player's
+    last ones); our own fallback positions don't count."""
+    return {pid: list(pos) for pid, pos in _all(conn, """
+        SELECT DISTINCT ON (player_id) player_id, positions FROM fantasy_positions
+        WHERE NOT fallback ORDER BY player_id, season DESC, from_round DESC""")}
+
+
 def position_updates(conn, first_season: int) -> dict[int, list[int]]:
     """season -> the rounds AFL Fantasy's in-season position updates applied from, ascending."""
     found: dict[int, list[int]] = {}
@@ -798,6 +806,37 @@ def role_rows(conn, season: int) -> list[tuple]:
         JOIN players p ON p.id = pm.player_id
         WHERE m.season IN (%(s)s, %(s)s - 1) AND NOT m.is_final
     """, {"s": season})
+
+
+def appearances(conn, first_season: int, last_season: int, min_tog: int) -> list[tuple]:
+    """with_without.Appearance values: home-and-away games with at least `min_tog`% time on ground."""
+    return _all(conn, """
+        SELECT pm.player_id, p.given_name || ' ' || p.surname, t.name, pm.match_id, m.date, pm.fantasy_points
+        FROM player_matches pm
+        JOIN matches m ON m.id = pm.match_id
+        JOIN teams t ON t.id = pm.team_id
+        JOIN players p ON p.id = pm.player_id
+        WHERE m.season BETWEEN %s AND %s AND NOT m.is_final AND pm.time_on_ground >= %s
+    """, (first_season, last_season, min_tog))
+
+
+def club_rows(conn, team: str, first_season: int, last_season: int) -> list[tuple]:
+    """with_without.ClubRow values: every player's row in one club's home-and-away games."""
+    return _all(conn, """
+        SELECT pm.player_id, p.given_name || ' ' || p.surname, m.id, m.season, m.round_number, m.date, opp.name,
+               pm.time_on_ground, pm.fantasy_points, pm.centre_bounce_attendances, pm.kick_ins, pm.ruck_contests
+        FROM player_matches pm
+        JOIN matches m ON m.id = pm.match_id
+        JOIN teams own ON own.id = pm.team_id
+        JOIN teams opp ON opp.id = CASE WHEN pm.team_id = m.home_team_id THEN m.away_team_id ELSE m.home_team_id END
+        JOIN players p ON p.id = pm.player_id
+        WHERE own.name = %s AND m.season BETWEEN %s AND %s AND NOT m.is_final
+    """, (team, first_season, last_season))
+
+
+def list_season(conn) -> int | None:
+    """The latest season with club lists."""
+    return _all(conn, "SELECT max(season) FROM club_lists")[0][0]
 
 
 def team_names(conn) -> set[str]:

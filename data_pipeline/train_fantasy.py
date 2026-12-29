@@ -30,23 +30,39 @@ from fantasy.load import games_frame
 from fantasy.rates import STAT_KINDS
 from fantasy.scoring import STATS, fantasy_score
 from fantasy.tog import TOG_KINDS
-from fantasy.training import (DEV_LAST, FIRST_SEASON, HOLDOUT_FIRST, HOLDOUT_LAST, VALIDATION_SEASONS, baseline,
-                              choose, expected_score, fit_components, make_folds, mae, oof_baseline, oof_direct,
-                              oof_rate, oof_tog, rate_deviance, select_settings, trainable)
+from fantasy.training import (DEV_LAST, FIRST_SEASON, HOLDOUT_FIRST, HOLDOUT_LAST, SETTINGS_GRID, VALIDATION_SEASONS,
+                              baseline, choose, expected_score, fit_components, fit_ruck, make_folds, mae,
+                              oof_baseline, oof_direct, oof_rate, oof_tog, rate_deviance, select_settings, trainable)
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 MODEL_PATH = DATA_DIR / "fantasy_model.joblib"
 HOLDOUT_MODEL_PATH = DATA_DIR / "fantasy_holdout_model.joblib"
 REPORT_PATH = DATA_DIR / "fantasy_report.json"
+ABSENCES_PATH = DATA_DIR / "fantasy_absences.json"     # fit_fantasy_absences.py: the teammate-absence parts in use
+RUCK_PATH = DATA_DIR / "fantasy_ruck.json"             # fit_fantasy_ruck.py: whether ruckmen get their own set
 # Times the 2022-2026 holdout has been scored. Look 2 (2026-12-15): ranges refitted out-of-fold (spec 2); point
 # predictions unchanged.
 # Look 3 (2026-12-22): seed_fantasy_backtest.py re-scored 2022-2026 with the spec 5 ramp-up (point predictions x ramp
 # factors; this script's model unchanged).
 # Look 4 (2026-12-23): seed_fantasy_backtest.py re-scored 2022-2026 with ranges from fit_fantasy_ranges.py (10/50/90%
 # from 2015-2021 out-of-fold errors by expected-score band; point predictions unchanged): coverage 75.7% -> 80.1%.
-# A next run of this script is look 5.
-HOLDOUT_LOOKS = 4
+# Look 5 (2026-12-28): fit_fantasy_absences.py scored the teammate-absence parts once, before the ramp-up.
+# Look 6 (2026-12-28): fit_fantasy_ruck.py scored the ruckmen's set once, on ruckmen only, before the ramp-up.
+# A next run of this script is look 7.
+HOLDOUT_LOOKS = 6
 HOLDOUT_DRAWS = 1000
+
+
+def absence_parts() -> tuple[str, ...]:
+    """The adopted absence parts (none before fit_fantasy_absences.py has adopted any)."""
+    if not ABSENCES_PATH.exists():
+        return ()
+    report = json.loads(ABSENCES_PATH.read_text())
+    return tuple(report["parts"]) if report["adopted"] else ()
+
+
+def ruck_adopted() -> bool:
+    return RUCK_PATH.exists() and json.loads(RUCK_PATH.read_text())["adopted"]
 
 
 def win_probabilities(conn) -> dict[str, float]:
@@ -73,23 +89,24 @@ def main() -> int:
     games = games_frame(pm, win)
     print(f"{len(games)} player games, {games['season'].min()}-{games['season'].max()}")
 
-    settings, f, settings_table = select_settings(games)
+    parts = absence_parts()
+    settings, f, settings_table = select_settings(games, tuple(replace(s, parts=parts) for s in SETTINGS_GRID))
     print("Settings (CV MAE, per-stat GLM):", *(f"  {r}" for r in settings_table), f"-> {settings}", sep="\n")
     folds = make_folds(f)
     val = pd.Index(np.concatenate([va for _, _, va in folds]))
     actual = f.loc[val, "fantasy_points"]
 
-    tog_oof = {k: oof_tog(k, f, folds) for k in TOG_KINDS}
+    tog_oof = {k: oof_tog(k, f, folds, parts) for k in TOG_KINDS}
     tog_mae = {k: float(np.mean(np.abs(v - f.loc[v.index, "time_on_ground"]))) for k, v in tog_oof.items()}
     tog_kind = min(tog_mae, key=tog_mae.get)
     print(f"TOG CV MAE {tog_mae} -> {tog_kind}")
 
-    rate_oof = {s: {k: oof_rate(s, k, f, folds) for k in STAT_KINDS} for s in STATS}
+    rate_oof = {s: {k: oof_rate(s, k, f, folds, parts) for k in STAT_KINDS} for s in STATS}
     rate_dev = {s: {k: rate_deviance(s, v, f) for k, v in d.items()} for s, d in rate_oof.items()}
     rate_kinds = {s: min(d, key=d.get) for s, d in rate_dev.items()}
     print(f"Rate models (CV deviance): {rate_kinds}")
 
-    direct_oof = {k: oof_direct(k, f, folds) for k in DIRECT_KINDS}
+    direct_oof = {k: oof_direct(k, f, folds, parts) for k in DIRECT_KINDS}
     direct_mae = {k: mae(v, f) for k, v in direct_oof.items()}
     direct_kind = min(direct_mae, key=direct_mae.get)
 
@@ -107,9 +124,10 @@ def main() -> int:
     ok = trainable(f)
     dev = f.index[ok & (f["season"] <= DEV_LAST)]
     hold = f.index[ok & f["season"].between(HOLDOUT_FIRST, HOLDOUT_LAST)]
-    tog_m, rates_m, direct_m, sim_m, debut = fit_components(f, dev, tog_kind, rate_kinds, direct_kind)
+    tog_m, rates_m, direct_m, sim_m, debut = fit_components(f, dev, tog_kind, rate_kinds, direct_kind, parts=parts)
     per_stat_model = FantasyModel(settings, tog_m, rates_m, sim_m, "per_stat", direct_m, debut,
-                                  (FIRST_SEASON, DEV_LAST), "holdout")
+                                  (FIRST_SEASON, DEV_LAST), "holdout",
+                                  fit_ruck(f, dev, tog_kind, rate_kinds, parts) if ruck_adopted() else None)
     h = f.loc[hold]
     holdout_pred = {"per_stat": per_stat_model.expected(h)["expected_score"],
                     "direct": pd.Series(direct_m.predict(h), index=hold),
@@ -133,9 +151,11 @@ def main() -> int:
     # Final refit on every season for live use.
     all_rows = f.index[ok]
     last = int(f.loc[all_rows, "season"].max())
-    tog_f, rates_f, direct_f, sim_f, debut_f = fit_components(f, all_rows, tog_kind, rate_kinds, direct_kind)
+    tog_f, rates_f, direct_f, sim_f, debut_f = fit_components(f, all_rows, tog_kind, rate_kinds, direct_kind,
+                                                            parts=parts)
     final = FantasyModel(settings, tog_f, rates_f, sim_f, mode, direct_f, debut_f, (FIRST_SEASON, last),
-                         f"fantasy:{mode}({FIRST_SEASON}-{last})-{today}")
+                         f"fantasy:{mode}({FIRST_SEASON}-{last})-{today}",
+                         fit_ruck(f, all_rows, tog_kind, rate_kinds, parts) if ruck_adopted() else None)
     save(final, MODEL_PATH)
 
     report = {
