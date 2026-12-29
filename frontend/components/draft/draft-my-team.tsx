@@ -9,6 +9,7 @@ import type { SlotGroup } from "@/lib/draft/types";
 import { DRAFT_POSITIONS } from "@/lib/draft/vorp";
 import { team as clubFor } from "@/lib/teams";
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";
+import { InterchangeRule } from "@/components/interchange-rule";
 
 const small = "inline-flex h-8 items-center text-sm font-semibold text-muted underline transition-colors duration-150 "
   + "hover:text-ink focus-visible:outline-2 "
@@ -133,11 +134,7 @@ export function DraftMyTeam({ team, best, rows, offBoard, dispatch }: {
       <ol className="flex flex-col">{starters}</ol>
       {bench.length > 0 ? (
         <>
-          {/* The interchange bench under a heavy rule, as the board's tier rules. */}
-          <p aria-hidden="true" className="relative mt-2 h-6">
-            <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 bg-rule-strong" />
-            <span className="cond relative bg-ground pr-3 text-[0.8125rem] leading-6 tracking-[0.08em] text-ink">INT</span>
-          </p>
+          <InterchangeRule />
           <ol aria-label="Interchange" className="flex flex-col">{bench}</ol>
         </>
       ) : null}

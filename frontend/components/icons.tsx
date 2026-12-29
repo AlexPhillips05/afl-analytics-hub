@@ -52,6 +52,51 @@ export const ChevronIcon = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 );
 
+/** Two panels beside each other, and one above the other: the draft room's layouts. */
+export const SideBySideIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M2 3h4v10H2zM10 3h4v10h-4z" />
+  </Icon>
+);
+
+export const StackedIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M2 2h12v4H2zM2 10h12v4H2z" />
+  </Icon>
+);
+
+/** The mock draft's controls: solid, as on a player. */
+export const PauseIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
+export const PlayIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3.5 1.5 14 8 3.5 14.5z" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
+export const FastForwardIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M1 2.5 8 8l-7 5.5zM8 2.5 15 8l-7 5.5z" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
+export const UndoIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M5.5 2.5 2.5 5.5l3 3M3 5.5h6.5a4 4 0 0 1 0 8H5" />
+  </Icon>
+);
+
+/** A doorway and an arrow out of it. */
+export const LeaveIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M6.5 2H2v12h4.5M6.5 8h7M11 5l3 3-3 3" />
+  </Icon>
+);
+
 export const ArrowIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M2.5 8h10M9 4.5 12.5 8 9 11.5" />
@@ -86,6 +131,14 @@ export const MedalIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M3.5 0.5h3l2 5.5h-3zM12.5 0.5h-3l-2 5.5h3z" fill="currentColor" stroke="none" />
     <circle cx="8" cy="10.5" r="5" fill="currentColor" stroke="none" />
     <circle cx="8" cy="10.5" r="2.75" fill="none" stroke="var(--ground)" strokeWidth="1.25" />
+  </Icon>
+);
+
+/** A star: a player queued in the mock draft; filled when he is. */
+export const StarIcon = ({ filled, ...p }: SVGProps<SVGSVGElement> & { filled: boolean }) => (
+  <Icon {...p}>
+    <path d="M8 1.8 9.9 5.9 14.4 6.4 11 9.4 12 13.8 8 11.5 4 13.8 5 9.4 1.6 6.4 6.1 5.9Z" strokeWidth="1.5"
+          fill={filled ? "currentColor" : "none"} />
   </Icon>
 );
 
