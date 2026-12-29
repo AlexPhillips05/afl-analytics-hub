@@ -511,6 +511,21 @@ def fantasy_adp(conn, season: int) -> dict[str, dict[str, float]]:
     return out
 
 
+def fantasy_market_ranks(conn, season: int) -> dict[str, dict[str, int]]:
+    """Each outside source's latest list for the season: source -> {player_id: rank}. For the blend only
+    (app/market.py): a source's own ranks are never returned by the API."""
+    rows = _all(conn, """
+        SELECT r.source, r.player_id, r.rank FROM fantasy_market_ranks r
+        JOIN (SELECT source, max(as_of) AS d FROM fantasy_market_ranks WHERE season = %(s)s GROUP BY source) l
+          ON l.source = r.source AND l.d = r.as_of
+        WHERE r.season = %(s)s
+    """, {"s": season})
+    out: dict[str, dict[str, int]] = {}
+    for source, pid, rank in rows:
+        out.setdefault(source, {})[pid] = rank
+    return out
+
+
 def fantasy_injuries(conn, season: int, live: bool, after_round: int | None) -> dict[str, tuple]:
     """The injury list in force for a board: player_id -> (injury, estimated_return, updated_date, kind). Its date is
     today for a live season, and for a backtest the day before the first game after `after_round` (none after the last

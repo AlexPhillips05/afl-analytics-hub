@@ -354,6 +354,7 @@ class FantasyPlayerRow(BaseModel):
     last_season_games: int = 0
     injury: InjuryNote | None = None
     adp: dict[str, float | None] = {}      # per platform (ADP_PLATFORMS), None when not listed
+    market_rank: int                       # place in the mock draft's blended market order, 1 = first
     ppr: float
     vorp: float
     vorp_position: str | None

@@ -318,6 +318,24 @@ def test_players_adp_latest_snapshot_per_platform(fantasy_client, test_url):
     assert p["p3"]["adp"] == {"afl": None, "keeper": None, "slyder": None}      # 2026 doesn't leak into 2027
 
 
+def test_players_market_rank_blends_the_latest_lists(fantasy_client, test_url):
+    url = "/api/fantasy/players?season=2027&round=-1"
+    rank = lambda u=url: {p["player_id"]: p["market_rank"] for p in fantasy_client.get(u).json()["players"]}
+    assert rank() == {"p1": 1, "p2": 2, "p3": 3}                 # no lists: our projected average
+    _run(test_url, """
+        INSERT INTO fantasy_market_ranks (season, source, as_of, player_id, rank) VALUES
+          (2027, 'keeper', '2026-12-22', 'p3', 1), (2027, 'keeper', '2026-12-22', 'p2', 2),
+          (2027, 'keeper', '2026-12-01', 'p1', 1),
+          (2027, 'keeppod', '2026-12-29', 'p3', 1),
+          (2026, 'keeppod', '2027-01-05', 'p1', 1)
+    """)
+    # Ours 1, 2, 3; keeper (its latest list only) p3 1, p2 2, p1 left out so 3; keeppod p3 1, the others 2:
+    # outside averages p1 2.5, p2 2, p3 1; ours only nudges them.
+    assert rank() == {"p3": 1, "p2": 2, "p1": 3}
+    assert rank(url + "&position=MID") == {"p1": 3}              # a filter keeps the overall place
+    assert "keeppod" not in fantasy_client.get(url).text          # no source's own figures
+
+
 def test_round_fixtures_carry_their_weather(fantasy_client, test_url):
     rnd = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()
     assert rnd["fixtures"][0]["weather"] is None                  # no weather row: roofed ground or no data

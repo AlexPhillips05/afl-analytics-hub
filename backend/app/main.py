@@ -16,6 +16,7 @@ from app.dvp import MIN_TOG, DvpRow, build_dvp, prepare
 from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
                          STARTER_LIMITS, BASES, ADP_PLATFORMS, points_per_game, points_per_round, vorp)
 from app.queries import FANTASY_ESTIMATE_STATS
+from app.market import market_order
 from app.metrics import match_bits, summarise, tip_correct
 from app.out_of_position import FIRST_SEASON as POSITION_FIRST_SEASON, RoleRow, check_update, find as find_out_of_position
 from app.ratings import RatingRow, build_history
@@ -447,6 +448,11 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
     values = vorp([(p["player_id"], p["ppr"], p["positions"]) for p in players], league_size, starters, bench)
     for p in players:
         p["vorp"], p["vorp_position"] = values[p["player_id"]]
+    remaining = rows[0][16] if rows else 0          # rounds left: the same on every row
+    market = market_order({p["player_id"]: p["expected_rest_avg"] if remaining else p["expected_season_avg"]
+                           for p in players}, queries.fantasy_market_ranks(conn, season))
+    for p in players:
+        p["market_rank"] = market[p["player_id"]]
     key = {"avg": lambda p: -(p["expected_season_avg"] or 0.0), "total": lambda p: -p["expected_season_total"],
            "vorp": lambda p: -p["vorp"]}[sort]
     players.sort(key=key)
@@ -454,7 +460,6 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
         players = [p for p in players if position in p["positions"]]
     for rank, p in enumerate(players, start=1):
         p["rank"] = rank
-    remaining = rows[0][16] if rows else 0
     return {"season": season, "round": round_, "source": source, "remaining_rounds": remaining,
             "settings": {"league_size": league_size, "def": def_, "mid": mid, "ruc": ruc, "fwd": fwd,
                          "flex": flex, "bench": bench, "sort": sort, "basis": basis}, "players": players}
