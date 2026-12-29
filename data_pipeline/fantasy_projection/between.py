@@ -1,13 +1,13 @@
-"""Between-season correction: moves a player's pre-season projection towards what his full season averages say, in
-place of the age curve for players with MIN_GAMES+ home-and-away games last season (everyone else keeps the curve).
-In normal-length points (a 2020 score / 0.8), with P the unadjusted projected rest-of-season average, L last season's
+"""Between-season correction: moves a player's projection towards what his full season averages say, on top of the age
+curve, for players with MIN_GAMES+ home-and-away games last season (everyone else keeps the curve alone). In
+normal-length points (a 2020 score / 0.8), with P the projected rest-of-season average before the curve, L last season's
 average and E the mean of the two seasons before (L when neither has MIN_GAMES):
 
-    c = b . TERMS                                   (design(), the last term only when the fit kept it)
-    fade = 1 / (1 + games this season / G)
-    multiplier = ((1 - fade) P curve(age) + fade (P + c)) / P, limited to LIMITS
+    projection = curve(age) x (P + fade x c),   fade = 1 / (1 + games this season / FADE_GAMES)
+    c = const + the columns of the PARTS in use,   1 + fade x c / P limited to LIMITS
 
-Fitted on the season replay's out-of-sample rows (fantasy_projection.replay.rest_frame). Pure."""
+Each part is tested on its own, in order, walking forward: a season is scored with the curve and coefficients fitted on
+earlier seasons only (choose_parts). Fitted on replay rows (fantasy_projection.replay.rest_frame). Pure."""
 from dataclasses import dataclass
 
 import numpy as np
@@ -15,16 +15,19 @@ import pandas as pd
 
 from fantasy.evaluate import MIN_Z
 from fantasy.load import quarter_factor
-from fantasy_projection.aging import CENTRE_AGE, IDENTITY, AgeCurve
+from fantasy_projection.aging import CENTRE_AGE, IDENTITY, AgeCurve, fit_age_curve
 
 MIN_GAMES = 10
-LEVEL = 80.0
-YOUNG, OLD, ELITE = 24.0, 28.0, 95.0
+FADE_GAMES = 12.0
+YOUNG = 24.0
 LIMITS = (0.75, 1.33)
-ELITE_MIN_PLAYERS = 10          # with only a few players the clustered SE of the elite term is far too small
-TERMS = ("const", "last_gap", "earlier_gap", "earlier_gap_young", "level", "young", "old", "young_one_season")
-ELITE_TERM = "old_elite"
+PARTS = {"last": ("last_gap",), "earlier": ("earlier_gap",), "youth": ("young", "young_one_season")}   # test order
 PLAYER_COLUMNS = ("last_games", "last_avg", "earlier_avg", "one_season")
+
+TEST_SEASONS = tuple(range(2018, 2027))
+SPLIT_SEASON = 2022       # a part must help both before this season and from it on
+LATE_ROUND = 7            # rows from this after-round on must be no worse (within 1 SE)
+TOP_N = 20
 
 
 def season_features(history: pd.DataFrame, season: int) -> pd.DataFrame:
@@ -59,58 +62,39 @@ def _age(frame: pd.DataFrame) -> np.ndarray:
     return frame["age"].fillna(CENTRE_AGE).to_numpy(float)
 
 
-def design(frame: pd.DataFrame, elite: bool) -> np.ndarray:
-    """(rows, terms): the correction's inputs, before the fade."""
-    age, last = _age(frame), frame["last_avg"].to_numpy(float)
-    gap = frame["earlier_avg"].to_numpy(float) - last
-    young, old = np.maximum(0.0, YOUNG - age), np.maximum(0.0, age - OLD)
-    cols = [np.ones(len(frame)), last - frame["proj_avg"].to_numpy(float), gap, gap * (age < YOUNG), last - LEVEL,
-            young, old, young * frame["one_season"].to_numpy(bool)]
-    if elite:
-        cols.append(old * (last >= ELITE))
-    return np.column_stack(cols)
+def design(frame: pd.DataFrame, parts) -> np.ndarray:
+    """(rows, columns): the parts' inputs in points, before the fade and without the constant."""
+    last, young = frame["last_avg"].to_numpy(float), np.maximum(0.0, YOUNG - _age(frame))
+    columns = {"last_gap": last - frame["proj_avg"].to_numpy(float),
+               "earlier_gap": frame["earlier_avg"].to_numpy(float) - last,
+               "young": young, "young_one_season": young * frame["one_season"].to_numpy(bool)}
+    names = [c for part in parts for c in PARTS[part]]
+    return np.column_stack([columns[c] for c in names]) if names else np.zeros((len(frame), 0))
 
 
-def fade(games_so_far, fade_games: float) -> np.ndarray:
-    return 1.0 / (1.0 + np.asarray(games_so_far, float) / fade_games)
+def fade(games_so_far) -> np.ndarray:
+    return 1.0 / (1.0 + np.asarray(games_so_far, float) / FADE_GAMES)
 
 
 @dataclass(frozen=True)
 class BetweenSeason:
-    b: tuple[float, ...]          # one per TERMS, plus ELITE_TERM when kept
-    fade_games: float
+    parts: tuple[str, ...]
+    const: float
+    b: tuple[float, ...]          # one per column of the parts, in order
     curve: AgeCurve = IDENTITY
 
-    @property
-    def elite(self) -> bool:
-        return len(self.b) > len(TERMS)
-
     def correction(self, frame: pd.DataFrame) -> np.ndarray:
-        """Points added to P before the season starts (NaN inputs give NaN)."""
-        return design(frame, self.elite) @ np.asarray(self.b, float)
+        """c: points added to P before the season starts (NaN inputs give NaN)."""
+        return self.const + design(frame, self.parts) @ np.asarray(self.b, float)
 
     def for_players(self, players: pd.DataFrame) -> np.ndarray:
         mult = self.curve.for_players(players)
         ok = eligible(players)
-        if ok.any():
+        if self.parts and ok.any():
             p = players[ok]
-            f = fade(p["games_so_far"], self.fade_games)
-            raw = (1.0 - f) * mult[ok] + f * (1.0 + self.correction(p) / p["proj_avg"].to_numpy(float))
-            mult[ok] = np.clip(raw, *LIMITS)
+            move = fade(p["games_so_far"]) * self.correction(p) / p["proj_avg"].to_numpy(float)
+            mult[ok] = mult[ok] * np.clip(1.0 + move, *LIMITS)
         return mult
-
-
-FADE_GRID = (3.0, 6.0, 12.0)
-LATE_ROUND = 7        # gate: rows from this after-round on must be no worse than the age curve (within 1 SE)
-TOP_N = 20
-
-
-def _target(frame: pd.DataFrame, fade_games: float, curve: AgeCurve):
-    """(eligible rows, residual in normal-length points after the faded age curve, fade, weights)."""
-    fr = frame[eligible(frame) & (frame["actual"] > 0).to_numpy()]
-    f, p = fade(fr["games_so_far"], fade_games), fr["proj_avg"].to_numpy(float)
-    actual = fr["actual"].to_numpy(float) / fr["season"].map(quarter_factor).to_numpy(float)
-    return fr, actual - ((1.0 - f) * p * curve.for_players(fr) + f * p), f, fr["rest_games"].to_numpy(float)
 
 
 def _least_squares(x: np.ndarray, y: np.ndarray, w: np.ndarray, players) -> tuple[np.ndarray, np.ndarray]:
@@ -123,52 +107,37 @@ def _least_squares(x: np.ndarray, y: np.ndarray, w: np.ndarray, players) -> tupl
     return b, np.sqrt(np.diag(cov))
 
 
-def fit_between(frame: pd.DataFrame, fade_games: float, elite: bool, curve: AgeCurve
-                ) -> tuple[BetweenSeason, np.ndarray]:
-    """The correction on `frame` and its coefficients' standard errors. The constant is then set so the weighted mean
-    pre-season projection equals the age curve's: players are re-ordered, the overall level isn't moved."""
-    fr, y, f, w = _target(frame, fade_games, curve)
-    x = design(fr, elite)
-    b, se = _least_squares(x * f[:, None], y, w, fr["player_id"])
+def fit_between(frame: pd.DataFrame, parts, curve: AgeCurve) -> tuple[BetweenSeason, np.ndarray]:
+    """The parts' coefficients on `frame`, given the age curve, and their standard errors. The constant is then set so
+    these players' weighted mean pre-season projection stays where the curve puts it: they are re-ordered, not
+    lifted."""
+    parts = tuple(parts)
+    fr = frame[eligible(frame) & (frame["actual"] > 0).to_numpy()]
+    if not parts:
+        return BetweenSeason((), 0.0, (), curve), np.zeros(0)
+    m, w = curve.for_players(fr), fr["rest_games"].to_numpy(float)
+    x = design(fr, parts)
+    actual = fr["actual"].to_numpy(float) / fr["season"].map(quarter_factor).to_numpy(float)
+    scale = (m * fade(fr["games_so_far"]))[:, None]
+    b, se = _least_squares(np.column_stack([np.ones(len(fr)), x]) * scale,
+                           actual - m * fr["proj_avg"].to_numpy(float), w, fr["player_id"])
     pre = (fr["after_round"] < 0).to_numpy()
-    if pre.any():
-        curve_shift = fr["proj_avg"].to_numpy(float) * (curve.for_players(fr) - 1.0)
-        b[0] += np.average((curve_shift - x @ b)[pre], weights=w[pre])
-    return BetweenSeason(tuple(float(v) for v in b), float(fade_games), curve), se
+    const = -np.average((x @ b[1:])[pre], weights=(w * m)[pre]) if pre.any() else b[0]
+    return BetweenSeason(parts, float(const), tuple(float(v) for v in b[1:]), curve), se[1:]
 
 
-def _held_out_error(frame: pd.DataFrame, fade_games: float, elite: bool, curve: AgeCurve) -> float:
-    """Leave-one-season-out weighted squared error, each held-out season's own level removed."""
-    total = 0.0
-    for season in sorted(frame["season"].unique()):
-        model, _ = fit_between(frame[frame["season"] != season], fade_games, elite, curve)
-        fr, y, f, w = _target(frame[frame["season"] == season], fade_games, curve)
-        if len(fr) == 0:
-            continue
-        resid = y - f * model.correction(fr)
-        total += float((w * (resid - np.average(resid, weights=w)) ** 2).sum())
-    return total
-
-
-def choose_between(frame: pd.DataFrame, curve: AgeCurve) -> tuple[BetweenSeason, dict]:
-    """The fade by leave-one-season-out error; the elite-veteran term only if it also lowers that error, its
-    coefficient is at least MIN_Z standard errors from 0 and at least ELITE_MIN_PLAYERS players in the fit rows carry
-    it. Fitted on every season of `frame`."""
-    grid = {(g, e): _held_out_error(frame, g, e, curve) for g in FADE_GRID for e in (False, True)}
-    g = min(FADE_GRID, key=lambda v: grid[(v, False)])
-    with_elite, se = fit_between(frame, g, True, curve)
-    coef, coef_se = with_elite.b[-1], float(se[-1])
-    fr = _target(frame, g, curve)[0]
-    players = int(fr.loc[(fr["last_avg"] >= ELITE) & (_age(fr) > OLD), "player_id"].nunique())
-    keep = bool(grid[(g, True)] < grid[(g, False)] and coef_se > 0 and abs(coef) >= MIN_Z * coef_se
-                and players >= ELITE_MIN_PLAYERS)
-    model, errors = fit_between(frame, g, keep, curve)
-    names = TERMS + ((ELITE_TERM,) if keep else ())
-    return model, {"grid": {f"{k[0]}/{'elite' if k[1] else 'plain'}": v for k, v in grid.items()}, "fade_games": g,
-                   "elite": {"coefficient": coef, "se": coef_se, "players": players, "kept": keep},
-                   # the constant is reset after the fit, so the least-squares SE isn't its own
-                   "coefficients": {n: {"b": b, "se": None if n == "const" else float(s)}
-                                    for n, b, s in zip(names, model.b, errors)}}
+def walk_forward(frame: pd.DataFrame, parts, seasons=TEST_SEASONS) -> tuple[pd.Series, list[dict]]:
+    """(projections of `frame`'s rows in `seasons`, each season's fit): a season's age curve and coefficients come
+    from the seasons before it only."""
+    out, fits = [], []
+    for season in seasons:
+        train, test = frame[frame["season"] < season], frame[frame["season"] == season]
+        curve = fit_age_curve(train["age"], train["projected"], train["actual"], train["rest_games"])
+        model, se = fit_between(train, parts, curve)
+        out.append(pd.Series(test["projected"].to_numpy(float) * model.for_players(test), index=test.index))
+        fits.append({"season": int(season), "trained_on": sorted(int(s) for s in train["season"].unique()),
+                     "curve": [curve.b1, curve.b2], "const": model.const, "b": list(model.b), "se": se.tolist()})
+    return pd.concat(out), fits
 
 
 def clustered_diff(candidate, baseline, actual, players) -> tuple[float, float]:
@@ -186,48 +155,67 @@ def _top_over(frame: pd.DataFrame, projection: np.ndarray) -> float:
     return float((projection[top] - frame["actual"].to_numpy(float)[top]).mean())
 
 
-def gate_between(model: BetweenSeason, frame: pd.DataFrame) -> tuple[bool, dict]:
-    """On `frame` (the gate seasons), against the model's own age curve: better by MIN_Z SE to round 6, no worse than
-    1 SE after, and each season's pre-season top TOP_N no more over-projected (within 1 SE)."""
-    base = frame["projected"].to_numpy(float) * model.curve.for_players(frame)
-    cand = frame["projected"].to_numpy(float) * model.for_players(frame)
+def gate_part(frame: pd.DataFrame, base, cand) -> tuple[bool, dict]:
+    """The four pass marks for `cand` against `base` (projections of `frame`'s rows): pre-season to round 6 better by
+    MIN_Z SE; round 7 on no worse than 1 SE; the pre-season top TOP_N no more over-projected (1 SE over seasons);
+    pre-season to round 6 better both before SPLIT_SEASON and from it on."""
+    base, cand = np.asarray(base, float), np.asarray(cand, float)
     ok, early = eligible(frame), (frame["after_round"] < LATE_ROUND).to_numpy()
+    old = (frame["season"] < SPLIT_SEASON).to_numpy()
     actual, players = frame["actual"].to_numpy(float), frame["player_id"].to_numpy()
 
     def diff(rows):
         if rows.sum() < 2:
-            return {"rows": int(rows.sum()), "diff": 0.0, "se": 0.0}
+            raise ValueError("A pass mark has no rows to score")
         d, se = clustered_diff(cand[rows], base[rows], actual[rows], players[rows])
         return {"rows": int(rows.sum()), "diff": d, "se": se}
 
-    e, l = diff(ok & early), diff(ok & ~early)
+    out = {"early": diff(ok & early), "late": diff(ok & ~early), "early_before": diff(ok & early & old),
+           "early_after": diff(ok & early & ~old)}
     seasons = []
     for season in sorted(frame["season"].unique()):
         rows = ((frame["season"] == season) & (frame["after_round"] < 0)).to_numpy()
-        if rows.any():
-            seasons.append({"season": int(season), "curve": _top_over(frame[rows], base[rows]),
-                            "between": _top_over(frame[rows], cand[rows])})
-    extra = np.array([s["between"] - s["curve"] for s in seasons])
-    top = {"seasons": seasons, "diff": float(extra.mean()) if len(extra) else 0.0,
-           "se": float(extra.std(ddof=1) / np.sqrt(len(extra))) if len(extra) > 1 else 0.0}
-    checks = {"early": bool(e["diff"] < -MIN_Z * e["se"]), "late": bool(l["diff"] <= l["se"]),
-              "top": bool(top["diff"] <= top["se"])}
-    return all(checks.values()), {"early": e, "late": l, "top": top, "checks": checks}
+        seasons.append({"season": int(season), "base": _top_over(frame[rows], base[rows]),
+                        "candidate": _top_over(frame[rows], cand[rows])})
+    extra = np.array([s["candidate"] - s["base"] for s in seasons])
+    out["top"] = {"seasons": seasons, "diff": float(extra.mean()),
+                  "se": float(extra.std(ddof=1) / np.sqrt(len(extra)))}
+    out["checks"] = {"early": bool(out["early"]["diff"] < -MIN_Z * out["early"]["se"]),
+                     "late": bool(out["late"]["diff"] <= out["late"]["se"]),
+                     "top": bool(out["top"]["diff"] <= out["top"]["se"]),
+                     "both_halves": bool(out["early_before"]["diff"] < 0 and out["early_after"]["diff"] < 0)}
+    return all(out["checks"].values()), out
 
 
-def breakdown(model: BetweenSeason, frame: pd.DataFrame) -> dict:
-    """Eligible pre-season rows by group: bias (actual minus projected) and MAE, age curve against the correction."""
-    fr = frame[eligible(frame) & (frame["after_round"] < 0).to_numpy()]
-    actual, projected = fr["actual"].to_numpy(float), fr["projected"].to_numpy(float)
-    curve, new = actual - projected * model.curve.for_players(fr), actual - projected * model.for_players(fr)
+def choose_parts(frame: pd.DataFrame, seasons=TEST_SEASONS) -> tuple[tuple[str, ...], list[dict]]:
+    """(parts kept, one result per part): each part in turn against the parts kept so far."""
+    test = frame[frame["season"].isin(seasons)]
+    base = curve = walk_forward(frame, (), seasons)[0].loc[test.index]
+    kept, results = (), []
+    for part in PARTS:
+        projection, fits = walk_forward(frame, (*kept, part), seasons)
+        cand = projection.loc[test.index]
+        passed, marks = gate_part(test, base, cand)
+        results.append({"part": part, "with": list(kept), "kept": passed, "marks": marks, "fits": fits,
+                        "groups": breakdown(test, curve, cand)})
+        if passed:
+            kept, base = (*kept, part), cand
+    return kept, results
+
+
+def breakdown(frame: pd.DataFrame, curve, cand) -> dict:
+    """Eligible pre-season rows by group, for information: bias (actual minus projected) and MAE with the age curve
+    alone and with `cand`."""
+    pre = eligible(frame) & (frame["after_round"] < 0).to_numpy()
+    fr = frame[pre]
+    actual = fr["actual"].to_numpy(float)
+    a, b = actual - np.asarray(curve, float)[pre], actual - np.asarray(cand, float)[pre]
     age, last = _age(fr), fr["last_avg"].to_numpy(float)
-    jump = last - fr["earlier_avg"].to_numpy(float) > 8
-    one = fr["one_season"].to_numpy(bool)
+    jump, one = last - fr["earlier_avg"].to_numpy(float) > 8, fr["one_season"].to_numpy(bool)
     groups = {"all": age > 0, "under 22": age < 22, "22-23": (age >= 22) & (age < 24),
-              "24-27": (age >= 24) & (age < 28),
-              "28-29": (age >= 28) & (age < 30), "30+": age >= 30, "one season, under 24": one & (age < 24),
-              "breakout, under 24": jump & (age < 24), "breakout, 24+": jump & (age >= 24),
-              "elite, 30+": (age >= 30) & (last >= ELITE)}
-    return {name: {"rows": int(m.sum()), "bias_curve": float(curve[m].mean()), "bias": float(new[m].mean()),
-                   "mae_curve": float(np.abs(curve[m]).mean()), "mae": float(np.abs(new[m]).mean())}
+              "24-27": (age >= 24) & (age < 28), "28-29": (age >= 28) & (age < 30), "30+": age >= 30,
+              "one season, under 24": one & (age < 24), "breakout, under 24": jump & (age < 24),
+              "breakout, 24+": jump & (age >= 24), "30+, averaged 90+": (age >= 30) & (last >= 90)}
+    return {name: {"rows": int(m.sum()), "bias_curve": float(a[m].mean()), "bias": float(b[m].mean()),
+                   "mae_curve": float(np.abs(a[m]).mean()), "mae": float(np.abs(b[m]).mean())}
             for name, m in groups.items() if m.any()}

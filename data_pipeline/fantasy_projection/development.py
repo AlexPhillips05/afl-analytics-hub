@@ -7,7 +7,8 @@ expected score (and SD)
 
 established: 10+ home-and-away games across the last two seasons; f = 0 without 5 games last season. Fitted on the
 season replay's out-of-sample residuals (log actual / projected rest-of-season average) and centred so the pre-season
-fit rows have no overall level shift. Pure."""
+fit rows have no overall level shift. Not adopted (2026-12-22): nothing runs the fit or gate now; they are kept as the
+record of that test. Pure."""
 from dataclasses import dataclass
 
 import numpy as np

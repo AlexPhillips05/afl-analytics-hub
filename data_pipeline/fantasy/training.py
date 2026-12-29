@@ -1,11 +1,13 @@
 """Fantasy training pieces: folds, out-of-fold predictions, component fitting and the model choice. Pure."""
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from sklearn.metrics import mean_poisson_deviance
 
 from fantasy.absences import ruckman_rows
-from fantasy.artifact import RuckModels
+from fantasy.artifact import FantasyModel, RuckModels
 from fantasy.direct import fit_direct
 from fantasy.features import FeatureSettings, build_features
 from fantasy.rates import fit_rate
@@ -180,6 +182,17 @@ def fit_ruck(features: pd.DataFrame, index: pd.Index, tog_kind: str, rate_kinds:
     train, parts = features.loc[index], ("ruck", *parts)
     return RuckModels(fit_tog(tog_kind, train, parts=parts),
                       {s: fit_rate(s, rate_kinds[s], train, parts) for s in STATS})
+
+
+def fit_before(model: FantasyModel, features: pd.DataFrame, season: int) -> FantasyModel:
+    """A per-stat model of the same kinds and parts, fitted only on seasons before `season`: what would have projected
+    it. For the season projection's averages: no ruckmen's set (it never uses one) and `model`'s own spread settings."""
+    train = features[trainable(features) & (features["season"] < season)]
+    parts = model.settings.parts
+    return replace(model, mode="per_stat", tog=fit_tog(model.tog.kind, train, parts=parts),
+                   rates={s: fit_rate(s, model.rates[s].kind, train, parts) for s in STATS}, direct=None, ruck=None,
+                   debut_mean=debut_mean(train), trained_seasons=(int(train["season"].min()), season - 1),
+                   version=f"walk-forward-{season}")
 
 
 def choose(cv_mae: dict, cv_pass: dict, holdout_mae: dict) -> str:

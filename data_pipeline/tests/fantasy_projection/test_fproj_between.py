@@ -1,12 +1,15 @@
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
 
+import fit_fantasy_between as script
 from fantasy_projection import between
 from fantasy_projection.aging import AgeCurve
-from fantasy_projection.between import (TERMS, BetweenSeason, add_season_features, breakdown, choose_between,
-                                        clustered_diff, eligible, fit_between, gate_between, season_features)
-from fantasy_projection.calibration import Calibration, adjustment
+from fantasy_projection.between import (PARTS, BetweenSeason, add_season_features, choose_parts, clustered_diff,
+                                        eligible, fit_between, gate_part, season_features, walk_forward)
+from fantasy_projection.calibration import Calibration, adjustment, load, load_between, save
 
 CURVE = AgeCurve(0.004, -0.0015)
 
@@ -40,58 +43,52 @@ def _players(**cols):
     return pd.DataFrame({**base, **cols})
 
 
-def _model(fade_games=6.0, **terms):
-    return BetweenSeason(tuple(terms.get(t, 0.0) for t in TERMS), fade_games, CURVE)
+LAST = BetweenSeason(("last",), 0.0, (0.5,), CURVE)                  # + 0.5 x (100 - 80) = 10 points
+ALL = BetweenSeason(tuple(PARTS), 0.5, (0.5, 0.25, 1.5, -1.0), CURVE)
 
 
-def test_correction_fades_into_the_age_curve():
-    m = _model(last_gap=0.5)                                         # + 0.5 x (100 - 80) = 10 points
+def test_correction_sits_inside_the_age_curve_and_fades():
     curve = CURVE.multiplier(30.0)
-    assert m.for_players(_players())[0] == pytest.approx(90 / 80)
-    assert m.for_players(_players(games_so_far=[6]))[0] == pytest.approx(0.5 * curve + 0.5 * 90 / 80)
-    assert m.for_players(_players(games_so_far=[10 ** 9]))[0] == pytest.approx(curve)
+    assert LAST.for_players(_players())[0] == pytest.approx(curve * 90 / 80)
+    assert LAST.for_players(_players(games_so_far=[12]))[0] == pytest.approx(curve * 85 / 80)
+    assert LAST.for_players(_players(games_so_far=[10 ** 9]))[0] == pytest.approx(curve)
+    assert BetweenSeason((), 0.0, (), CURVE).for_players(_players())[0] == curve
 
 
 def test_who_keeps_the_age_curve():
-    m, curve = _model(last_gap=0.5), CURVE.multiplier(30.0)
     for cols in ({"last_games": [9]}, {"proj_avg": [np.nan]}, {"proj_avg": [0.0]},
                  {"last_games": [0], "last_avg": [np.nan], "earlier_avg": [np.nan]}):
-        assert m.for_players(_players(**cols))[0] == curve
-    assert m.for_players(_players(age=[np.nan]))[0] == pytest.approx(90 / 80)
+        assert LAST.for_players(_players(**cols))[0] == CURVE.multiplier(30.0)
+    assert LAST.for_players(_players(age=[np.nan]))[0] == pytest.approx(90 / 80)      # read as 25
 
 
 def test_limits():
-    assert _model(const=500.0).for_players(_players())[0] == 1.33
-    assert _model(const=-500.0).for_players(_players())[0] == 0.75
+    for const, limit in ((500.0, 1.33), (-500.0, 0.75)):
+        m = BetweenSeason(("last",), const, (0.0,), CURVE)
+        assert m.for_players(_players())[0] == pytest.approx(limit * CURVE.multiplier(30.0))
 
 
-def test_each_term():
+def test_each_part():
     young = _players(age=[21.0], last_avg=[90.0], earlier_avg=[70.0], one_season=[True])
-    for term, points in {"earlier_gap": -20, "earlier_gap_young": -20, "level": 10, "young": 3, "old": 0,
-                         "young_one_season": 3}.items():
-        assert _model(**{term: 1.0}).correction(young)[0] == pytest.approx(points), term
-    assert _model(old=1.0).correction(_players(age=[33.0]))[0] == 5.0
-    assert _model(earlier_gap_young=1.0).correction(_players(age=[30.0], earlier_avg=[70.0]))[0] == 0.0
-    elite = BetweenSeason((*[0.0] * len(TERMS), 1.0), 6.0, CURVE)
-    assert elite.correction(_players(age=[33.0]))[0] == 5.0
-    assert elite.correction(_players(age=[33.0], last_avg=[94.0]))[0] == 0.0
+    for part, b, points in (("last", (1.0,), 10), ("earlier", (1.0,), -20), ("youth", (1.0, 0.0), 3),
+                            ("youth", (0.0, 1.0), 3)):
+        assert BetweenSeason((part,), 0.0, b).correction(young)[0] == pytest.approx(points), part
+    old = _players(age=[30.0], one_season=[True])
+    assert BetweenSeason(("youth",), 0.0, (1.0, 1.0)).correction(old)[0] == 0.0
 
 
-def test_adjustment_prefers_the_correction_and_reads_old_files():
+def test_adjustment_reads_old_files_and_the_adopted_correction(tmp_path):
     cal = Calibration(None, 0.1, CURVE, "t")
     assert adjustment(cal) is CURVE
-    del cal.__dict__["between"]                                      # a joblib file from before this change
+    del cal.__dict__["between"]                                      # a joblib file from before it existed
     assert adjustment(cal) is CURVE
-    cal.between = _model()
-    assert adjustment(cal) is cal.between
+    cal.between = LAST
+    assert adjustment(cal) is LAST
+    assert load_between("live", CURVE, tmp_path / "none.joblib") is None
 
 
-TRUE = dict(last_gap=0.5, earlier_gap=0.25, earlier_gap_young=-0.2, level=-0.1, young=1.5, old=-0.8,
-            young_one_season=-1.0)
-
-
-def _rest_frame(true, seasons=(2015, 2016, 2017, 2018), n=400, seed=0, noise=6.0):
-    """n players a season, each at pre-season, round 4 and round 10."""
+def _rest_frame(true, seasons, n=300, seed=0, noise=6.0):
+    """n players a season, each at pre-season, round 4 and round 10; the truth is `true`'s projection plus noise."""
     rng = np.random.default_rng(seed)
     parts = []
     for season in seasons:
@@ -110,65 +107,28 @@ def _rest_frame(true, seasons=(2015, 2016, 2017, 2018), n=400, seed=0, noise=6.0
 
 
 def test_fit_recovers_the_coefficients_and_keeps_the_level():
-    fr = _rest_frame(_model(**TRUE), n=1500)
-    m, _ = fit_between(fr, 6.0, False, CURVE)
-    got = dict(zip(TERMS, m.b))
-    for term, value in TRUE.items():
-        assert abs(got[term] - value) < (0.35 if term.startswith("young") else 0.12), term
+    fr = _rest_frame(ALL, (2016, 2017, 2018), n=2000)
+    m, se = fit_between(fr, PARTS, CURVE)
+    np.testing.assert_allclose(m.b, ALL.b, atol=0.3)
+    assert abs(m.b[0] - 0.5) < 0.1 and len(se) == 4 and (se > 0).all()
     pre = fr[fr["after_round"] < 0]
-    assert m.correction(pre).mean() == pytest.approx((pre["proj_avg"] * (CURVE.for_players(pre) - 1)).mean())
+    assert np.average(m.correction(pre), weights=CURVE.for_players(pre)) == pytest.approx(0, abs=1e-9)
 
 
 def test_fit_reads_2020_in_normal_length_points():
-    fr = _rest_frame(_model(**TRUE), n=1500)
+    fr = _rest_frame(ALL, (2018,))
     short = fr.assign(season=2020, projected=fr["projected"] * 0.8, actual=fr["actual"] * 0.8)
-    np.testing.assert_allclose(fit_between(short, 6.0, False, CURVE)[0].b, fit_between(fr, 6.0, False, CURVE)[0].b)
+    np.testing.assert_allclose(fit_between(short, PARTS, CURVE)[0].b, fit_between(fr, PARTS, CURVE)[0].b)
 
 
-def test_choice_of_fade_and_elite_term():
-    m, report = choose_between(_rest_frame(_model(**TRUE), n=1500), CURVE)
-    assert m.fade_games == 6.0 and not m.elite and not report["elite"]["kept"]
-    assert report["coefficients"]["const"]["se"] is None             # reset after the fit: the SE isn't its own
-    assert report["coefficients"]["last_gap"]["se"] > 0
-    true = BetweenSeason((*_model(**TRUE).b, 2.0), 6.0, CURVE)
-    m, report = choose_between(_rest_frame(true, n=1500), CURVE)
-    assert m.elite and report["elite"]["kept"] and abs(m.b[-1] - 2.0) < 0.5
-
-
-def test_elite_term_needs_a_player_to_measure_it(monkeypatch):
-    fr = _rest_frame(_model(**TRUE))
-    fr["last_avg"] = fr["last_avg"].clip(upper=94.0)
-    monkeypatch.setattr(between, "_held_out_error", lambda frame, g, elite, curve: 0.0 if elite else 1.0)
-    m, report = choose_between(fr, CURVE)
-    assert not m.elite and not report["elite"]["kept"] and report["elite"]["se"] == 0.0
-    assert report["elite"]["players"] == 0
-
-
-def test_elite_term_needs_enough_players():
-    # a large true effect, carried by 3 elite veterans only
-    true = BetweenSeason((*_model(**TRUE).b, 5.0), 6.0, CURVE)
-    fr = _rest_frame(_model(**TRUE))
-    fr["last_avg"] = fr["last_avg"].clip(upper=94.0)
-    vets = fr["player_id"].isin(["2015-0", "2016-0", "2017-0"])
-    fr.loc[vets, ["age", "last_avg", "earlier_avg", "proj_avg", "projected"]] = [34.0, 110.0, 110.0, 100.0, 100.0]
-    fr.loc[vets, "actual"] = 100.0 * true.for_players(fr[vets])
-    m, report = choose_between(fr, CURVE)
-    elite, g = report["elite"], report["fade_games"]
-    assert report["grid"][f"{g}/elite"] < report["grid"][f"{g}/plain"]     # the other conditions would keep it
-    assert abs(elite["coefficient"]) >= 2 * elite["se"] > 0
-    assert elite["players"] == 3 and not elite["kept"] and not m.elite
-
-
-def test_fit_weights_rows_by_rest_games():
-    fr = _rest_frame(_model(**TRUE))
-    fr["rest_games"] = np.random.default_rng(5).integers(1, 23, len(fr))
-    m, _ = fit_between(fr, 6.0, False, CURVE)
-    pre = fr[fr["after_round"] < 0]
-    shift = pre["proj_avg"] * (CURVE.for_players(pre) - 1)
-    assert np.average(m.correction(pre), weights=pre["rest_games"]) == pytest.approx(
-        np.average(shift, weights=pre["rest_games"]))
-    equal, _ = fit_between(fr.assign(rest_games=12), 6.0, False, CURVE)
-    assert not np.allclose(m.b, equal.b)
+def test_a_season_is_projected_from_earlier_seasons_only():
+    fr = _rest_frame(LAST, (2015, 2016, 2017, 2018, 2019))
+    before, fits = walk_forward(fr, ("last",), (2018,))
+    changed = fr.copy()
+    changed.loc[changed["season"] >= 2018, "actual"] = 1.0
+    after, _ = walk_forward(changed, ("last",), (2018,))
+    pd.testing.assert_series_equal(before, after)
+    assert fits[0]["trained_on"] == [2015, 2016, 2017] and set(fr.loc[before.index, "season"]) == {2018}
 
 
 def test_least_squares_errors_are_clustered_by_player():
@@ -190,43 +150,83 @@ def test_clustered_diff_counts_a_repeated_player_once():
     assert one == two == -1.5 and se_two == pytest.approx(se_one)
 
 
-GATE = (2019, 2020, 2021)
+ALL_SEASONS = tuple(range(2015, 2027))
 
 
-def test_gate_passes_a_real_effect_and_fails_noise():
-    m, _ = fit_between(_rest_frame(_model(**TRUE)), 6.0, False, CURVE)
-    passed, report = gate_between(m, _rest_frame(_model(**TRUE), GATE, seed=1))
-    assert passed and report["early"]["diff"] < 0
-    flat = _rest_frame(CURVE, seed=2)
-    passed, report = gate_between(fit_between(flat, 6.0, False, CURVE)[0], _rest_frame(CURVE, GATE, seed=3))
-    assert not passed and not report["checks"]["early"]
+def test_real_parts_are_kept_in_order_and_noise_is_not():
+    # a one-season youngster's lift: the refitted age curve would take up one shared by every under-24
+    true = BetweenSeason(("last", "youth"), 0.0, (0.5, 0.0, 4.0), CURVE)
+    kept, results = choose_parts(_rest_frame(true, ALL_SEASONS))
+    assert kept == ("last", "youth")
+    assert [(r["part"], r["with"], r["kept"]) for r in results] == [
+        ("last", [], True), ("earlier", ["last"], False), ("youth", ["last"], True)]     # not with the dropped part
+    assert results[0]["groups"]["all"]["mae"] < results[0]["groups"]["all"]["mae_curve"]
+    assert "30+, averaged 90+" in results[0]["groups"]
+    json.dumps(results)
+    assert choose_parts(_rest_frame(CURVE, ALL_SEASONS, seed=2))[0] == ()
 
 
-def test_gate_fails_when_the_top_is_more_over_projected():
-    # right about nearly everyone, but the truth for those above 100 is 5 under the age curve and the correction's
-    # extra 0.2 points per point above 80 lifts them further: only the pre-season top 20 check can block it
-    fr = _rest_frame(_model(**TRUE), GATE, seed=1)
-    m, _ = fit_between(_rest_frame(_model(**TRUE)), 6.0, False, CURVE)
-    top = fr["last_avg"] > 100
-    fr.loc[top, "actual"] = fr.loc[top, "projected"] * CURVE.for_players(fr[top]) - 5
-    b = list(m.b)
-    b[TERMS.index("level")] += 0.2
-    passed, report = gate_between(BetweenSeason(tuple(b), 6.0, CURVE), fr)
-    assert report["checks"] == {"early": True, "late": True, "top": False} and not passed
+def _marks(better):
+    """gate_part on 2018-2026 rows whose candidate misses by 5 - better(rows) where the base misses by 5."""
+    fr = _rest_frame(CURVE, tuple(range(2018, 2027)))
+    fr["projected"], jitter = fr["actual"] + 5.0, np.random.default_rng(1).normal(0, 0.1, len(fr))
+    return gate_part(fr, fr["projected"], fr["projected"] - better(fr) + jitter)
 
 
-def test_gate_fails_when_only_later_rounds_are_worse():
-    m, _ = fit_between(_rest_frame(_model(**TRUE)), 6.0, False, CURVE)
-    fr = _rest_frame(_model(**TRUE), GATE, seed=1)
-    late = fr["after_round"] >= 7
-    fr.loc[late, "actual"] = fr.loc[late, "projected"] * CURVE.for_players(fr[late])
-    passed, report = gate_between(m, fr)
-    assert report["checks"] == {"early": True, "late": False, "top": True} and not passed
+def test_each_pass_mark_can_fail_alone():
+    ones = pd.Series(1.0, index=range(10 ** 5))
+    assert _marks(lambda f: ones.loc[f.index])[0]
+    early = lambda f: f["after_round"] < 7                                                # noqa: E731
+    cases = {"late": lambda f: ones.loc[f.index].where(early(f), -1.0),
+             "both_halves": lambda f: ones.loc[f.index].where(f["season"] >= 2022, -0.2),
+             "top": lambda f: ones.loc[f.index].where(f["actual"] < 98, -1.0)}
+    for name, better in cases.items():
+        passed, marks = _marks(better)
+        assert not passed and [k for k, v in marks["checks"].items() if not v] == [name]
+    assert not _marks(lambda f: 0.0 * ones.loc[f.index])[1]["checks"]["early"]
 
 
-def test_breakdown_groups():
-    fr = _rest_frame(_model(**TRUE))
-    out = breakdown(_model(**TRUE), fr)
-    assert out["all"]["rows"] == (eligible(fr) & (fr["after_round"] < 0)).sum()
-    assert out["all"]["mae"] < out["all"]["mae_curve"]
-    assert {"elite, 30+", "breakout, 24+", "one season, under 24"} <= set(out)
+def test_gate_scores_only_players_the_correction_applies_to():
+    fr = _rest_frame(CURVE, tuple(range(2018, 2027)))
+    fr.loc[fr.index % 2 == 0, "last_games"] = 5
+    marks = gate_part(fr, fr["projected"], fr["projected"])[1]
+    assert marks["early"]["rows"] == (eligible(fr) & (fr["after_round"] < 7)).sum() < len(fr) / 2
+
+
+def test_round_6_is_early_and_round_7_late():
+    fr = _rest_frame(CURVE, tuple(range(2018, 2027)))
+    fr["after_round"] = fr["after_round"].map({-1: -1, 4: 6, 10: 7})
+    marks = gate_part(fr, fr["projected"], fr["projected"])[1]
+    assert marks["early"]["rows"] == 2 * marks["late"]["rows"] == 2 * (fr["after_round"] == 7).sum()
+
+
+def test_the_script_projects_a_season_with_a_model_trained_before_it(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(script, "fit_before", lambda model, features, season: ("model before", season))
+    monkeypatch.setattr(script, "_records", lambda model, *a: seen.update(model=model, seasons=a[4]) or "records")
+    monkeypatch.setattr(script, "rest_frame", lambda records: records)
+    cal = Calibration(None, 0.1, CURVE, "t")
+    assert script.season_frame(2019, "m", "f", cal, None, None, None, None, None, None) == "records"
+    assert seen == {"model": ("model before", 2019), "seasons": (2019,)}
+
+
+def test_the_script_refuses_a_second_run(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(script, "REPORT_PATH", tmp_path / "done.json")
+    (tmp_path / "done.json").write_text("{}")
+    monkeypatch.setattr(script, "connect", lambda: pytest.fail("read the database"))
+    assert script.main() == 1 and "has been run" in capsys.readouterr().err
+
+
+def test_adopting_switches_on_both_files_and_the_replay_never_saw_2022(tmp_path, monkeypatch):
+    curves = {"FIT_PATH": CURVE, "LIVE_PATH": AgeCurve(0.002, -0.001)}
+    for name, curve in curves.items():
+        monkeypatch.setattr(script, name, tmp_path / name)
+        save(Calibration(None, 0.12, curve, name, tau=2.5), tmp_path / name)
+    monkeypatch.setattr(script, "BETWEEN_PATH", tmp_path / "between")
+    monkeypatch.setattr(script, "load_between", lambda k, c: load_between(k, c, tmp_path / "between"))
+    frame = _rest_frame(LAST, ALL_SEASONS)
+    script.adopt(("last",), frame)
+    fit, live = load(tmp_path / "FIT_PATH"), load(tmp_path / "LIVE_PATH")
+    assert fit.between == fit_between(frame[frame["season"] <= 2021], ("last",), CURVE)[0]
+    assert live.between == fit_between(frame, ("last",), curves["LIVE_PATH"])[0]
+    assert adjustment(live) is live.between and (live.sigma, live.tau) == (0.12, 2.5)
