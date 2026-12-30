@@ -824,6 +824,7 @@ model FantasySeasonProjection {
   seasonTotalP90         Float    @map("season_total_p90")
   chanceNext             Float?   @map("chance_next")
   remainingRounds        Int      @map("remaining_rounds")
+  pAvg100                Float?   @map("p_avg_100") // chance of a 100+ season average if he plays 10+ games
   simulations            Int
   modelVersion           String   @map("model_version")
   generatedAt            DateTime @default(now()) @map("generated_at") @db.Timestamptz(6)
