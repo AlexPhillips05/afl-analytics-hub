@@ -12,6 +12,7 @@ INSERT INTO fantasy_season_projections (season, after_round, source, player_id, 
   (2027, -1, 'live', 'p2', 2, 0, NULL, 20, 105, 105, 2100, 90, 118, 1600, 2500, 0.9, 24, 2000, 'v'),
   (2027, -1, 'live', 'p3', 1, 0, NULL, 21, 95, 95, 1995, 82, 108, 1500, 2400, 0.9, 24, 2000, 'v'),
   (2027, 1, 'live', 'p1', 1, 1, 120, 21, 108, 108.6, 2388, 95, 121, 1900, 2800, 0.95, 23, 2000, 'v');
+UPDATE fantasy_season_projections SET p_avg_100 = 0.81 WHERE player_id = 'p1' AND after_round = -1;
 INSERT INTO fantasy_positions (season, from_round, player_id, positions, fallback) VALUES
   (2027, 1, 'p1', '{MID}', false), (2027, 2, 'p1', '{MID,FWD}', false), (2027, 1, 'p2', '{RUC}', false),
   (2027, 1, 'p3', '{DEF}', true);
@@ -54,6 +55,7 @@ def test_players_default_sort_positions_and_benchmark(fantasy_client):
     assert p["p2"]["af_status"] == "injured" and p["p1"]["af_proj_avg"] == 112.0
     # last season (2026, home-and-away only, any club): p2 100 and 115; p1's 2027 game doesn't count; p3 no games
     assert p["p2"]["last_season_avg"] == 107.5 and p["p2"]["last_season_games"] == 2
+    assert p["p1"]["p_avg_100"] == 0.81 and p["p3"]["p_avg_100"] is None
     assert p["p1"]["last_season_avg"] is None and p["p3"]["last_season_games"] == 0
     after = fantasy_client.get("/api/fantasy/players?season=2027").json()          # latest round by default
     assert after["round"] == 1 and after["players"][0]["positions"] == ["MID", "FWD"]

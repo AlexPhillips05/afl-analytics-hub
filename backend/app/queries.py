@@ -485,7 +485,7 @@ def fantasy_board(conn, season: int, source: str, after_round: int) -> list[tupl
                coalesce(pos.fallback, true), f.games_so_far, f.avg_so_far, f.expected_games_remaining,
                f.expected_rest_avg, f.expected_season_avg, f.expected_season_total, f.season_avg_p10,
                f.season_avg_p90, f.season_total_p10, f.season_total_p90, f.chance_next, f.remaining_rounds,
-               bench.proj_avg, bench.status, last.avg, coalesce(last.games, 0)
+               bench.proj_avg, bench.status, last.avg, coalesce(last.games, 0), f.p_avg_100
         FROM fantasy_season_projections f
         JOIN players p ON p.id = f.player_id
         JOIN teams t ON t.id = f.team_id

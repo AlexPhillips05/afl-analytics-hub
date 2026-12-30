@@ -352,6 +352,7 @@ class FantasyPlayerRow(BaseModel):
     af_status: str | None
     last_season_avg: float | None = None    # home-and-away average last season (any club); None with no games
     last_season_games: int = 0
+    p_avg_100: float | None = None          # chance of a 100+ season average if he plays 10+ games
     injury: InjuryNote | None = None
     adp: dict[str, float | None] = {}      # per platform (ADP_PLATFORMS), None when not listed
     market_rank: int                       # place in the mock draft's blended market order, 1 = first

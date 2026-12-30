@@ -434,7 +434,7 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
     players = []
     for r in rows:
         (pid, name, team, positions, fallback, games, avg, exp_games, rest_avg, season_avg, total, ap10, ap90,
-         tp10, tp90, chance, remaining, af_avg, af_status, last_avg, last_games) = r
+         tp10, tp90, chance, remaining, af_avg, af_status, last_avg, last_games, p_avg_100) = r
         players.append({"player_id": pid, "name": name, "team": team, "positions": list(positions),
                         "position_fallback": fallback, "games_so_far": games, "avg_so_far": avg,
                         "expected_games_remaining": exp_games, "expected_rest_avg": rest_avg,
@@ -442,6 +442,7 @@ def fantasy_players(season: int, round: int | None = None, sort: str = "avg",
                         "season_avg_p10": ap10, "season_avg_p90": ap90, "season_total_p10": tp10,
                         "season_total_p90": tp90, "chance_next": chance, "af_proj_avg": af_avg,
                         "af_status": af_status, "last_season_avg": last_avg, "last_season_games": last_games,
+                        "p_avg_100": p_avg_100,
                         "injury": _injury(injuries.get(pid)),
                         "adp": {k: adp.get(pid, {}).get(k) for k in ADP_PLATFORMS},
                         "ppr": points_per_round(rest_avg, exp_games, remaining, season_avg) if basis == "round"
