@@ -8,8 +8,9 @@ import { Select } from "@/components/round-picker";
 import { SEGMENT, segmentState } from "@/components/segmented";
 import { FANTASY_LIMITS } from "@/lib/fantasy";
 import { pickLabel, roundOf } from "@/lib/mock/order";
+import { loadSiren, unlock } from "@/lib/mock/sound";
 import { newDraft, orderOptions, type StartRow } from "@/lib/mock/start";
-import { browserStore, claim, readMock, readSetup, writeMock, writeSetup } from "@/lib/mock/storage";
+import { browserStore, claim, deleteMock, readMock, readSetup, writeMock, writeSetup } from "@/lib/mock/storage";
 import {
   isFinished, type MockDraft, type MockLeague, type MockOrder, type MockSetup, type MockTimer, TIMERS, totalPicks,
 } from "@/lib/mock/types";
@@ -51,6 +52,7 @@ export function MockSetupForm({ season, rows }: { season: number; rows: StartRow
   const [setup, setSetup] = useState<MockSetup | null>(null);
   const [saved, setSaved] = useState<MockDraft | null>(null);
   const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -89,7 +91,19 @@ export function MockSetupForm({ season, rows }: { season: number; rows: StartRow
     claim("setup");   // a room still open on the old draft stops
     setSaved(draft);
     setAsking(false);
+    setDeleting(false);
+    if (setup!.sound !== false) {                 // the siren sounds as the room opens: have it ready
+      void loadSiren();
+      void unlock().catch(() => {});
+    }
     openRoom(router);
+  }
+  function remove() {
+    claim("setup");   // a room still open on it stops, so it can't save the draft again
+    if (!deleteMock(season)) return setFailed(true);
+    setSaved(null);
+    setAsking(false);
+    setDeleting(false);
   }
 
   return (
@@ -101,7 +115,18 @@ export function MockSetupForm({ season, rows }: { season: number; rows: StartRow
               ? <>You have a draft under way: pick {pickLabel(saved.picks.length, saved.league.leagueSize, setup.numbers)}, round {roundOf(saved.picks.length, saved.league.leagueSize) + 1}.</>
               : <>Your last mock draft is finished.</>}
           </p>
-          <button type="button" className={button} onClick={() => openRoom(router)}>{unfinished ? "Resume draft" : "View results"}</button>
+          {deleting ? (
+            <div role="group" aria-label="Delete your draft?" className="flex flex-wrap items-center gap-3">
+              <p className="text-sm">Delete it for good?</p>
+              <button type="button" className={solid} onClick={remove}>Delete it</button>
+              <button type="button" className={button} onClick={() => setDeleting(false)}>Cancel</button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={button} onClick={() => openRoom(router)}>{unfinished ? "Resume draft" : "View results"}</button>
+              <button type="button" className={button} onClick={() => setDeleting(true)}>Delete draft</button>
+            </div>
+          )}
         </section>
       ) : null}
 

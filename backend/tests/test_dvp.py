@@ -3,7 +3,7 @@ from datetime import date
 import psycopg2
 import pytest
 
-from app.dvp import DvpGame, DvpRow, build_dvp, differences, prepare
+from app.dvp import DvpGame, DvpRow, build_dvp, differences, match_ups, prepare
 
 
 def g(player, opp, round_, points, line="DEF", team="Carlton"):
@@ -45,6 +45,19 @@ def test_board_positions_byes_and_last_five():
     assert gee["season"]["avg"] == 55                            # c was never named on the field: overall only
     assert gee["rounds"][1]["diff"] is None and gee["rounds"][1]["avg"] == 30
     assert board["league"]["RUC"] is None
+
+
+def test_match_up_is_the_boards_figure_for_the_position_he_plays():
+    prev = {"a": [50] * 5, "b": [80] * 5}
+    games = [g("a", "Geelong", 1, 50, "MID"), g("a", "Geelong", 2, 50, "MID"), g("a", "Sydney", 3, 60, "FWD"),
+             g("b", "Sydney", 3, 90, "MID")]
+    board = build_dvp(games, prev)
+    ups = match_ups(games, prev, {"a": ["FWD", "MID"], "b": ["DEF"], "c": ["MID"]},
+                    {"a": "Sydney", "b": "Sydney", "c": "Sydney", "d": "Sydney", "e": "Carlton"})
+    assert ups["a"] == {"position": "MID", "diff": cell(board, "Sydney", "MID")["season"]["diff"]}   # mostly a MID lately
+    assert "b" not in ups                                         # listed DEF only: nobody has played there v Sydney
+    assert ups["c"]["position"] == "MID"                          # no games: his first position
+    assert "d" not in ups and "e" not in ups                      # no position; no games against them
 
 
 def row(season, round_, position, points=70, tog=80):

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 
+import { ClubChip } from "@/components/club-swatch";
 import { FantasyPanelBlock, FantasyPanels } from "@/components/fantasy-panel-slot";
 import { FantasyPlayerPanel, type PanelDetail } from "@/components/fantasy-player-panel";
 import { FantasyPlayerToggle } from "@/components/fantasy-player-toggle";
@@ -11,32 +12,15 @@ import { TeamFields } from "@/components/team-fields";
 import { WetKeyItem, WetTag } from "@/components/wet-tag";
 import type { FantasyEstimate, FantasyFixture, FantasyRound, InjuryNote, Source } from "@/lib/api";
 import { InjuryKeyItem, InjuryTag } from "@/components/fantasy-injury-tag";
-import { isPale, readableTextOn } from "@/lib/color";
 import { capitalise, percent, tipMarginText } from "@/lib/format";
 import {
   groupRound, roundGrid, roundLabel, roundScale, statusTag, type FantasyParams, type RoundGroup,
   type Scale,
 } from "@/lib/fantasy";
-import { fieldColours, team, type Team, venueName } from "@/lib/teams";
+import { team, type Team, venueName } from "@/lib/teams";
 import { applyWet, wetScoreTitle, wetTag } from "@/lib/weather";
 
 export const NOT_NAMED = "Teams not named yet: projecting each club's listed players most likely to play";
-
-export function ClubChip({ club, colour }: { club: Team; colour: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="cond inline-flex h-5 w-9 shrink-0 items-center justify-center text-xs leading-none"
-      style={{
-        background: colour,
-        color: readableTextOn(colour),
-        boxShadow: `inset 0 0 0 1px ${isPale(colour) ? "var(--field-edge-pale)" : "var(--field-edge)"}`,
-      }}
-    >
-      {club.code}
-    </span>
-  );
-}
 
 const rangeLabel = (e: FantasyEstimate) =>
   `Expected ${Math.round(e.expected_score)}, 10–90% outcome range ${Math.round(e.p10)} to ${Math.round(e.p90)}`;
@@ -61,12 +45,12 @@ export function RangeMark({ estimate, scale, width = COL.range }: {
 }
 
 // Each row's number columns, shared with the column heads.
-const COL = { score: "w-10 shrink-0 text-right", range: "w-20 shrink-0 sm:w-24 lg:w-36" };
+const COL = { score: "w-14 shrink-0 text-right", range: "w-20 shrink-0 lg:w-36" };
 
-/** Grid placement: `narrow` on phones (one column), `wide` from 640px (two columns). */
+/** Grid placement: `narrow` on phones (one column), `wide` from 768px (two columns: any narrower and the names run into the scores). */
 const place = (slot: { narrow: number; wide: number }): CSSProperties =>
   ({ "--r": slot.narrow, "--rw": slot.wide }) as CSSProperties;
-const rowClass = "row-start-(--r) sm:row-start-(--rw)";
+const rowClass = "row-start-(--r) md:row-start-(--rw)";
 
 const tag = "px-1 text-xs leading-4";
 
@@ -74,8 +58,8 @@ const tag = "px-1 text-xs leading-4";
  * (as the Rankings board's open row). */
 const OPEN_ROW = "relative -mx-2 px-2 bg-[color-mix(in_srgb,var(--ink)_8%,var(--ground))]";
 
-function PlayerRow({ estimate, club, colour, params, open, status, scale, positions, injury }: {
-  estimate: FantasyEstimate; club: Team; colour: string; params: FantasyParams; open: boolean;
+function PlayerRow({ estimate, club, params, open, status, scale, positions, injury }: {
+  estimate: FantasyEstimate; club: Team; params: FantasyParams; open: boolean;
   status: string | null; scale: Scale; injury?: InjuryNote;
   /** His AFL Fantasy positions, as on the Rankings board (none when the board doesn't list him). */
   positions: string[];
@@ -84,7 +68,7 @@ function PlayerRow({ estimate, club, colour, params, open, status, scale, positi
   const name = estimate.name ?? "Unnamed player";
   return (
     <span className={`flex min-h-[2.125rem] items-center gap-2 border-t border-rule py-1 ${open ? OPEN_ROW : ""}`}>
-      <ClubChip club={club} colour={colour} />
+      <ClubChip club={club} />
       <span className="ml-1 flex min-w-0 grow flex-wrap items-center gap-x-1.5 gap-y-0.5">
         <span className="text-sm leading-[1.125rem] font-semibold">
           {name}
@@ -97,8 +81,8 @@ function PlayerRow({ estimate, club, colour, params, open, status, scale, positi
         ) : null}
       </span>
       <span className={`cond ${COL.score} text-lg leading-none`} title={wetScoreTitle(estimate)}>
-        <span className="sr-only">{estimate.unadjusted ? "Wet-adjusted expected score " : "Expected score "}</span>
-        {Math.round(estimate.expected_score)}
+        <span className="sr-only">{estimate.unadjusted ? "Wet-adjusted projected score " : "Projected score "}</span>
+        {estimate.expected_score.toFixed(2)}
       </span>
       <RangeMark estimate={estimate} scale={scale} />
       {/* The details toggle, last in the row (a slot of the same width when there is no player to open). */}
@@ -167,9 +151,9 @@ function ColumnHead({ club, slot, side }: { club: Team; slot: { narrow: number; 
   return (
     <div style={place(slot)}
          className={`${rowClass} ${side} flex items-end gap-2 pt-3 pb-1.5 text-xs leading-4 font-semibold text-muted
-           sm:pt-0`}>
+           md:pt-0`}>
       <span className="grow text-sm leading-5 text-ink">{club.name}</span>
-      <span aria-hidden="true" className={COL.score}>Exp</span>
+      <span aria-hidden="true" className={COL.score}>Proj</span>
       <span aria-hidden="true" className={COL.range}>10–90% Outcome Range</span>
       <span aria-hidden="true" className="w-6 shrink-0 sm:w-7" />
     </div>
@@ -191,7 +175,6 @@ function GameBlock({ group, row, scale, roundName, ...props }: BlockProps) {
   const { params } = props;
   const home = team(fixture.home);
   const away = team(fixture.away);
-  const colours = fieldColours(home, away);
   const openHome = homeRows.findIndex((e) => e.player_id !== null && e.player_id === params.player);
   const openAway = awayRows.findIndex((e) => e.player_id !== null && e.player_id === params.player);
   const open = openHome >= 0 ? { side: "home" as const, index: openHome }
@@ -203,7 +186,7 @@ function GameBlock({ group, row, scale, roundName, ...props }: BlockProps) {
   const column = (side: "home" | "away") => {
     const rows = side === "home" ? homeRows : awayRows;
     const club = side === "home" ? home : away;
-    const colStart = side === "home" ? "sm:col-start-1" : "sm:col-start-2";
+    const colStart = side === "home" ? "md:col-start-1" : "md:col-start-2";
     const other = side === "home" ? "away" : "home";
     return (
       <>
@@ -215,7 +198,7 @@ function GameBlock({ group, row, scale, roundName, ...props }: BlockProps) {
               <li key={e.player_id ?? `${e.name}-${i}`} data-player={e.name ?? undefined}
                   aria-current={isOpen ? "true" : undefined} className="contents">
                 <span style={place(grid[side][i])} className={`${rowClass} ${colStart} block min-w-0`}>
-                  <PlayerRow estimate={e} club={club} colour={colours[side]} params={params} open={isOpen}
+                  <PlayerRow estimate={e} club={club} params={params} open={isOpen}
                              status={statusTag(e.status, unnamed[side], unnamed[other])} scale={scale}
                              positions={(e.player_id && props.positions?.get(e.player_id)) || []}
                              injury={e.player_id ? props.injuries?.get(e.player_id) : undefined} />
@@ -261,15 +244,15 @@ function GameBlock({ group, row, scale, roundName, ...props }: BlockProps) {
         </div>
       ) : (
         <p className="flex items-center gap-2 text-sm leading-6 font-semibold">
-          <ClubChip club={home} colour={colours.home} />
+          <ClubChip club={home} />
           <span>{home.name}</span>
           <span className="font-normal text-muted">v</span>
           <span>{away.name}</span>
-          <ClubChip club={away} colour={colours.away} />
+          <ClubChip club={away} />
         </p>
       )}
       {notNamed ? <p className="text-sm leading-6 text-muted">{NOT_NAMED}</p> : null}
-      <div className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
         {column("home")}
         {column("away")}
       </div>
@@ -299,8 +282,8 @@ export function FantasyRoundGames({ data: raw, roundName, ...props }: Props & { 
       <div className="flex flex-col gap-1">
         <h2 id="round-games-heading" className="cond text-2xl leading-none">{name} games</h2>
         <p className="max-w-[72ch] text-sm leading-6 text-muted">
-          Expected AFL Fantasy score for the game in fluoro, 10–90% Outcome Range boxed, on one scale from {scale.min}
-          to {scale.max}.
+          Projected AFL Fantasy score for the game in fluoro, 10–90% Outcome Range boxed, on one scale from{" "}
+          {scale.min} to {scale.max}.
         </p>
         {groups.some((g) => [...g.home, ...g.away].some((e) => e.player_id && props.injuries?.has(e.player_id))) ? (
           <p className="mt-1"><InjuryKeyItem /></p>

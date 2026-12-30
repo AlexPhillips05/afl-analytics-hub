@@ -37,3 +37,11 @@ test("the bar's late echo never writes an old position back into the box (it sto
   fireEvent.scroll(box);
   expect(bar.scrollLeft).toBe(160);
 });
+
+test("the bar's strip is there while the bar is hidden, so showing it moves nothing", () => {
+  const { container } = render(<TopScrollbar className="box"><p>fits</p></TopScrollbar>);
+  const strip = container.querySelector<HTMLElement>("[data-top-scrollbar-strip]")!;
+  expect(strip.querySelector("[data-top-scrollbar]")).toHaveClass("hidden");
+  expect(strip).toHaveClass("h-[18px]");
+  expect(strip).not.toHaveClass("hidden");
+});

@@ -4,8 +4,9 @@ import { describe, expect, test, vi } from "vitest";
 let path = "/fantasy";
 vi.mock("next/navigation", () => ({ usePathname: () => path }));
 
-import { AboutNav } from "@/components/about-nav";
+import { ABOUT_PAGES, AboutNav } from "@/components/about-nav";
 import { FantasyNav } from "@/components/fantasy-nav";
+import { SubNav } from "@/components/sub-nav";
 
 describe("sub-navs", () => {
   test("Rankings is current on /fantasy only; Player trends on its page", () => {
@@ -29,7 +30,7 @@ describe("sub-navs", () => {
     expect(screen.getByRole("link", { name: "Pre-draft list" })).toHaveAttribute("aria-current", "page");
   });
 
-  test("phones: the seven Fantasy pages fold under the current one, which opens them; About stays one row", () => {
+  test("phones: the seven Fantasy pages fold under the current one, which opens them; four pages stay one row", () => {
     path = "/fantasy/dpp-watch";
     const { unmount } = render(<FantasyNav />);
     const button = screen.getByRole("button", { name: "DPP watch Fantasy pages" });
@@ -43,7 +44,7 @@ describe("sub-navs", () => {
     expect(button).toHaveFocus();
     unmount();
     path = "/about";
-    render(<AboutNav />);
+    render(<SubNav label="About" pages={ABOUT_PAGES.slice(0, 4)} root="/about" />);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByRole("list").className).not.toContain("hidden");
   });
@@ -87,6 +88,6 @@ describe("sub-navs", () => {
     render(<AboutNav />);
     expect(screen.getByRole("navigation", { name: "About" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ladder" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "The model" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Tip model" })).not.toHaveAttribute("aria-current");
   });
 });

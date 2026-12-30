@@ -8,7 +8,8 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import Link from "@/components/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { ClubChip, headBase, linkClass, ruled } from "@/components/fantasy-board";
+import { ClubChip } from "@/components/club-swatch";
+import { headBase, linkClass, ruled } from "@/components/fantasy-board";
 import { ListRow, NewTag, PLAYER_CELL, RANK_CELL, useCoarsePointer } from "@/components/list/list-row";
 import { ListToolbar, nextLimit, useAdpPlatform, useShowLimit } from "@/components/list/list-toolbar";
 import { FirstTierRule, LIST_COLUMNS, TierRule } from "@/components/list/tier-rule";

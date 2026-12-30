@@ -1,25 +1,15 @@
+import { ClubSwatch } from "@/components/club-swatch";
 import { GameTime } from "@/components/game-time";
 import type { FantasyEstimate } from "@/lib/api";
-import { isPale, readableTextOn } from "@/lib/color";
 import { statusLabel, venueMark, workingRows } from "@/lib/fantasy";
 import { team as clubFor } from "@/lib/teams";
 
-/** A club's code on a 36x20 chip of its colour (pale colours get the field edge); the name for screen readers. */
+/** A club's 36x20 chip; the name for screen readers (`named`: shown). */
 export function ClubChip({ team, named = false }: { team: string; named?: boolean }) {
   const club = clubFor(team);
   return (
     <span className="inline-flex items-center gap-2">
-      <span
-        aria-hidden="true"
-        className="cond inline-flex h-5 w-9 shrink-0 items-center justify-center text-xs leading-none"
-        style={{
-          background: club.colour,
-          color: readableTextOn(club.colour),
-          boxShadow: `inset 0 0 0 1px ${isPale(club.colour) ? "var(--field-edge-pale)" : "var(--field-edge)"}`,
-        }}
-      >
-        {club.code}
-      </span>
+      <ClubSwatch club={club} small />
       <span className={named ? "" : "sr-only"}>{club.name}</span>
     </span>
   );

@@ -38,10 +38,14 @@ export type MockSetup = {
   speed: "slow" | "normal" | "fast"; layout: "side" | "top";
   /** How picks are numbered: "2.8" (absent too) or "#18". */
   numbers?: PickNumbers;
+  /** The draft room's sounds; on unless switched off. */
+  sound?: boolean;
 };
 export const TIMERS: readonly MockTimer[] = [0, 30, 60, 90];
 /** Milliseconds per computer pick. */
 export const SPEEDS = { slow: 2000, normal: 1000, fast: 300 } as const;
+/** A new draft holds its first pick this long: the siren (public/sounds/siren.mp3, 3.55 s), heard or not. */
+export const SIREN_MS = 3600;
 export const DEFAULT_SETUP: MockSetup = {
   league: { leagueSize: 10, def: 2, mid: 3, ruc: 1, fwd: 2, flex: 0, bench: 4, basis: "round" },
   position: "random", order: "market", timer: 0, speed: "normal", layout: "side",

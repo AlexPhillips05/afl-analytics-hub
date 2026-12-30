@@ -1,7 +1,7 @@
 import Link from "@/components/link";
 
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";
-import { ClubChip } from "@/components/fantasy-round-games";
+import { ClubChip } from "@/components/club-swatch";
 import type { OutOfPositionBoard, OutOfPositionPlayer, PlayedRole, RoleReason, RoleSwap } from "@/lib/api";
 import { possibleReason, reasons, ROLE_CHIP, swapReason } from "@/lib/out-of-position";
 import { team } from "@/lib/teams";
@@ -74,7 +74,7 @@ export function OutOfPositionTable({ id, title, note, empty, players, board }: {
                   <th scope="row" className={`${cell} pr-3 text-left font-semibold`}>
                     <Link href={rankingsPlayerHref(board.season, board.round, p.player_id)} className="hover:underline">{p.name}</Link>
                     <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <ClubChip club={club} colour={club.colour} />
+                      <ClubChip club={club} />
                       <span className="sr-only">{club.name}, listed as </span>
                       <FantasyPositionTags positions={p.listed} />
                     </span>

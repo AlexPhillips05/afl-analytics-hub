@@ -126,6 +126,28 @@ def differences(games: list[DvpGame], previous: dict[str, list[int]]) -> list[fl
     return out
 
 
+def match_ups(games: list[DvpGame], previous: dict[str, list[int]], positions: dict[str, list[str]],
+              opponents: dict[str, str]) -> dict[str, dict]:
+    """{player: {position, diff}}: how players in his position have scored against his next opponent (`opponents`), as
+    build_dvp's season figure. His position: of his AFL Fantasy ones (`positions`), the line he played most in his last
+    LAST_GAMES of `games`, else the first; without any, that line."""
+    scores: dict[tuple[str, str], list[tuple[int, float | None]]] = defaultdict(list)
+    lines: dict[str, list[str]] = defaultdict(list)
+    for x, diff in sorted(zip(games, differences(games, previous)), key=lambda g: g[0].date, reverse=True):
+        if x.line:
+            scores[x.opponent, x.line].append((x.fantasy, diff))
+            lines[x.player_id].append(x.line)
+    out = {}
+    for player, opponent in opponents.items():
+        recent, own = lines[player][:LAST_GAMES], positions.get(player, [])
+        played = [line for line in recent if not own or line in own]
+        position = max(played, key=played.count) if played else own[0] if own else None
+        diff = _summary(scores[opponent, position])["diff"] if position else None
+        if diff is not None:
+            out[player] = {"position": position, "diff": diff}
+    return out
+
+
 def build_dvp(games: list[DvpGame], previous: dict[str, list[int]]) -> dict:
     """{rounds, league, teams}: per club and position the season, the club's last LAST_GAMES games, and every round
     (aligned with rounds; `opponent` None = bye)."""

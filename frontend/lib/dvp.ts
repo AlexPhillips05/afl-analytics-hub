@@ -65,10 +65,18 @@ export function band(value: number, digits: number): DvpBand {
   return diff < -5 ? "much-less" : "less";
 }
 
+/** Each band's fill: its own two-sided scale, not the share steps (yellow is second highest there). About usual has none. */
+export const DVP_FILL: Record<DvpBand, string> = {
+  "much-less": "bg-below-2", less: "bg-below-1", same: "", more: "bg-above-1", "much-more": "bg-above-2",
+};
+/** "+3.1", "−2.5" or "0.0". */
+export function signed(v: number, digits: number): string {
+  const s = Math.abs(v).toFixed(digits);
+  return Number(s) === 0 ? s : `${v > 0 ? "+" : "−"}${s}`;
+}
+
 /** "+3.1", "−2.5" or "0.0" for a difference; the plain figure under Points. */
 export function formatFigure(v: number | null, params: RolesParams, digits: number): string {
   if (v === null) return "—";
-  const s = Math.abs(v).toFixed(digits);
-  if (params.show !== "diff" || Number(s) === 0) return s;
-  return `${v > 0 ? "+" : "−"}${s}`;
+  return params.show === "diff" ? signed(v, digits) : Math.abs(v).toFixed(digits);
 }

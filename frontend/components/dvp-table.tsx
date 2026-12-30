@@ -1,22 +1,17 @@
-import { ClubChip } from "@/components/fantasy-round-games";
+import { ClubChip } from "@/components/club-swatch";
 import { PIN_EDGE } from "@/components/pin-edge";
 import { roundCell, roundName, ROUND_W, ruled, SortHead, STRETCH_ROUNDS } from "@/components/roles-grid";
 import { TopScrollbar } from "@/components/top-scrollbar";
 import type { DvpBoard, DvpFigures, DvpPosition, DvpTeam } from "@/lib/api";
 import {
-  band, cellOf, DVP_COLUMNS, DVP_KEY, type DvpBand, formatFigure, ranks, shown, sortClubs, summaryOf,
+  band, cellOf, DVP_COLUMNS, DVP_FILL, DVP_KEY, formatFigure, ranks, shown, sortClubs, summaryOf,
 } from "@/lib/dvp";
 import { ordinal } from "@/lib/ladder";
 import type { RolesParams } from "@/lib/roles";
 import { team } from "@/lib/teams";
 
-// Its own two-sided scale, not the share steps: those run from a little to a lot (yellow is second highest), this either
-// side of a player's usual score. The same two strengths each side; about usual has no fill.
-const FILL: Record<DvpBand, string> = {
-  "much-less": "bg-below-2", less: "bg-below-1", same: "", more: "bg-above-1", "much-more": "bg-above-2",
-};
 /** No difference to go by: no fill. */
-const fill = (f: DvpFigures, digits: number) => (f.diff === null ? "" : FILL[band(f.diff, digits)]);
+const fill = (f: DvpFigures, digits: number) => (f.diff === null ? "" : DVP_FILL[band(f.diff, digits)]);
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 function Key({ rounds }: { rounds: boolean }) {
@@ -26,7 +21,7 @@ function Key({ rounds }: { rounds: boolean }) {
       <li className={item}>Points above or below their usual scores:</li>
       {DVP_KEY.map(({ band: b, label }) => (
         <li key={b} className={item}>
-          <span aria-hidden="true" className={`inline-block h-4 w-[18px] shrink-0 shadow-[inset_0_0_0_1px_var(--rule)] ${FILL[b]}`} />
+          <span aria-hidden="true" className={`inline-block h-4 w-[18px] shrink-0 shadow-[inset_0_0_0_1px_var(--rule)] ${DVP_FILL[b]}`} />
           {label}
         </li>
       ))}
@@ -41,7 +36,7 @@ function Club({ name }: { name: string }) {
   const club = team(name);
   return (
     <span className="flex items-center gap-2">
-      <ClubChip club={club} colour={club.colour} />
+      <ClubChip club={club} />
       <span className="whitespace-nowrap max-sm:sr-only">{club.name}</span>
     </span>
   );

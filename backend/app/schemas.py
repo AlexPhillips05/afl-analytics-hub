@@ -398,6 +398,21 @@ class FantasyGameRow(BaseModel):
     home: bool | None = None  # his club at home
 
 
+class FantasyForm(BaseModel):
+    """What he scored before the game, latest first (home-and-away games since 2012)."""
+    last: list[int]                     # his last 5
+    opponent: list[tuple[int, int]]     # (season, score), his last 3 against this opponent
+    venue: list[tuple[int, int]]        # (season, score), his last 3 at this ground
+    this_season: tuple[float, int] | None = None   # (average, games) so far
+    last_season: tuple[float, int] | None = None
+
+
+class MatchUp(BaseModel):
+    """How players in his position have scored against his opponent (as /api/fantasy/dvp's season figure)."""
+    position: str                       # DEF / MID / RUC / FWD
+    diff: float                         # points above (+) or below their usual scores
+
+
 class FantasyEstimateRow(BaseModel):
     fixture_id: str
     player_id: str | None = None
@@ -413,6 +428,8 @@ class FantasyEstimateRow(BaseModel):
     team: str | None = None
     # This round: the expected score adjusted for 5mm+ of rain at the ground (null: dry, roofed or no weather)
     wet_expected_score: float | None = None
+    form: FantasyForm | None = None  # This round only
+    dvp: MatchUp | None = None       # This round only
     start_time: datetime | None = None
     opponent: str | None = None
     home: bool | None = None  # next game: his club at home
@@ -454,6 +471,8 @@ class FantasyRound(BaseModel):
     round: int
     fixtures: list[FantasyFixture]
     games: list[FantasyEstimateRow]
+    dvp_season: int | None = None    # the season the match-ups (`dvp`) are from
+    dvp_rounds: int | None = None    # rounds of this season behind them; None when they are last season's
 
 
 class TrendSeason(BaseModel):

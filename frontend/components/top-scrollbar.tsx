@@ -9,6 +9,10 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
  * touch, wheel and keyboard scrolling; the top bar is a mouse affordance, hidden from assistive tech and not shown on
  * touch screens (their scrollbars can't be dragged).
  *
+ * Its strip is always there, bar or not: whether the box is wide is only known once the page's code runs, and a bar
+ * that made its own room pushed the table down then. A click under way at that moment was lost (pressed on a button,
+ * let go on whatever had moved under the pointer).
+ *
  * `edge` is the box's own negative margin (the sheet bleeds to the screen edge on phones), so the bar lines up with it.
  */
 export function TopScrollbar({ className, edge = "", children }: {
@@ -60,14 +64,17 @@ export function TopScrollbar({ className, edge = "", children }: {
   };
 
   return (
-    <>
-      <div ref={bar} aria-hidden="true" data-top-scrollbar="" onScroll={() => follow("bar")}
-           className={`${edge} overflow-x-auto overflow-y-hidden pointer-coarse:hidden ${wide ? "" : "hidden"}`}>
-        <div style={{ width, height: 1 }} />
+    <div className="min-w-0">
+      {/* 18px: the tallest usual scrollbar (Windows, 17px) and the bar's 1px content. */}
+      <div data-top-scrollbar-strip="" className={`${edge} flex h-[18px] flex-col justify-end pointer-coarse:hidden`}>
+        <div ref={bar} aria-hidden="true" data-top-scrollbar="" onScroll={() => follow("bar")}
+             className={`overflow-x-auto overflow-y-hidden ${wide ? "" : "hidden"}`}>
+          <div style={{ width, height: 1 }} />
+        </div>
       </div>
       <div ref={box} onScroll={() => follow("box")} className={className}>
         {children}
       </div>
-    </>
+    </div>
   );
 }

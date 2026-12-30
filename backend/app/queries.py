@@ -592,7 +592,9 @@ FANTASY_ESTIMATE_STATS = ("kicks", "handballs", "marks", "tackles", "frees_for",
 
 def fantasy_round_estimates(conn, season: int, round_: int) -> list[tuple]:
     """Spec 1 next-game projections of a round's fixtures (live rows, else backtest), by the score shown (the
-    wet-adjusted expected score where there is one)."""
+    wet-adjusted expected score where there is one). Last, his scores before that game, latest first: his last 5, and
+    [season, score] for his last 3 against that opponent and at that ground (2012 on, home-and-away, any club he played
+    for; null when there are none), then [average, games] this season and last."""
     stats = ", ".join(f"e.{s}" for s in FANTASY_ESTIMATE_STATS)
     return _all(conn, f"""
         WITH src AS (
@@ -601,7 +603,8 @@ def fantasy_round_estimates(conn, season: int, round_: int) -> list[tuple]:
                 WHERE f.season = %(s)s AND f.round_number = %(r)s AND e.source = 'live') THEN 'live' ELSE 'backtest' END
         )
         SELECT e.fixture_id, e.player_id, p.given_name || ' ' || p.surname, e.status, e.position, e.expected_tog,
-               e.expected_score, e.p10, e.p50, e.p90, {stats}, t.name, e.wet_expected_score
+               e.expected_score, e.p10, e.p50, e.p90, {stats}, t.name, e.wet_expected_score,
+               form.last, form.opponent, form.venue, form.this_season, form.last_season
         FROM fantasy_estimates e
         JOIN fixtures f ON f.id = e.fixture_id
         JOIN players p ON p.id = e.player_id
@@ -612,6 +615,28 @@ def fantasy_round_estimates(conn, season: int, round_: int) -> list[tuple]:
              ORDER BY pm.team_id LIMIT 1),
             (SELECT cl.team_id FROM club_lists cl WHERE cl.season = f.season AND cl.player_id = e.player_id
              ORDER BY cl.team_id LIMIT 1))
+        LEFT JOIN LATERAL (
+            SELECT json_agg(g.score ORDER BY g.n) FILTER (WHERE g.n <= 5) AS last,
+                   json_agg(json_build_array(g.season, g.score) ORDER BY g.n) FILTER (WHERE g.met AND g.met_n <= 3) AS opponent,
+                   json_agg(json_build_array(g.season, g.score) ORDER BY g.n) FILTER (WHERE g.here AND g.here_n <= 3) AS venue,
+                   CASE WHEN count(*) FILTER (WHERE g.season = f.season) > 0 THEN json_build_array(
+                     avg(g.score) FILTER (WHERE g.season = f.season), count(*) FILTER (WHERE g.season = f.season)) END AS this_season,
+                   CASE WHEN count(*) FILTER (WHERE g.season = f.season - 1) > 0 THEN json_build_array(
+                     avg(g.score) FILTER (WHERE g.season = f.season - 1), count(*) FILTER (WHERE g.season = f.season - 1)) END AS last_season
+            FROM (
+                SELECT x.*, row_number() OVER w AS n, count(*) FILTER (WHERE x.met) OVER w AS met_n,
+                       count(*) FILTER (WHERE x.here) OVER w AS here_n
+                FROM (
+                    SELECT m.id, m.date, m.season, pm.fantasy_points AS score, m.venue_id = f.venue_id AS here,
+                           CASE WHEN pm.team_id = m.home_team_id THEN m.away_team_id ELSE m.home_team_id END
+                             = CASE t.id WHEN f.home_team_id THEN f.away_team_id WHEN f.away_team_id THEN f.home_team_id END
+                             AS met
+                    FROM player_matches pm JOIN matches m ON m.id = pm.match_id
+                    WHERE pm.player_id = e.player_id AND NOT m.is_final AND m.date < f.local_date
+                      AND pm.fantasy_points IS NOT NULL
+                ) x WINDOW w AS (ORDER BY x.date DESC, x.id)
+            ) g
+        ) form ON true
         WHERE f.season = %(s)s AND f.round_number = %(r)s AND e.source = (SELECT * FROM src)
         ORDER BY COALESCE(e.wet_expected_score, e.expected_score) DESC, p.surname
     """, {"s": season, "r": round_})
@@ -757,6 +782,15 @@ def dvp_games(conn, season: int) -> list[tuple]:
         JOIN teams opp ON opp.id = CASE WHEN pm.team_id = m.home_team_id THEN m.away_team_id ELSE m.home_team_id END
         WHERE m.season IN (%(s)s, %(s)s - 1) AND NOT m.is_final
     """, {"s": season})
+
+
+def round_start(conn, season: int, round_: int) -> tuple:
+    """(the date the round starts, home-and-away rounds with a game played before it that season)."""
+    return _all(conn, """
+        WITH c AS (SELECT min(local_date) AS day FROM fixtures WHERE season = %(s)s AND round_number = %(r)s)
+        SELECT c.day, (SELECT count(DISTINCT m.round_number) FROM matches m
+                       WHERE m.season = %(s)s AND NOT m.is_final AND m.date < c.day) FROM c
+    """, {"s": season, "r": round_})[0]
 
 
 def position_seasons(conn, first_season: int) -> list[tuple]:

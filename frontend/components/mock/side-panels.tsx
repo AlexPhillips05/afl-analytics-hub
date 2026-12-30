@@ -7,6 +7,8 @@ import { FantasyPositionTags } from "@/components/fantasy-position-tags";
 import { ChevronIcon, CrossIcon } from "@/components/icons";
 import { InterchangeRule } from "@/components/interchange-rule";
 import { rowButton } from "@/components/mock/buttons";
+import { LeavingRow } from "@/components/mock/leaving-row";
+import { useLeaving, withLeaving } from "@/components/mock/use-leaving";
 import type { DraftTeam } from "@/lib/draft/team";
 import type { SlotGroup } from "@/lib/draft/types";
 import { moveOptions } from "@/lib/mock/pins";
@@ -37,13 +39,20 @@ export function NeedsLine({ team }: { team: DraftTeam }) {
   );
 }
 
+const same = (id: string) => id;
+
 /** Players the user wants next, in order; the first still there is taken if their clock runs out. */
-export function QueuePanel({ queue, players, canDraft, readOnly, onDraft, onChange, head }: {
+export function QueuePanel({ draft, players, positions, canDraft, readOnly, onDraft, onChange, head }: {
   /** Shown in place of the heading (Board on top: the Queue | History switch). */
   head?: ReactNode;
-  queue: string[]; players: Players; canDraft: boolean; readOnly: boolean;
+  draft: MockDraft; players: Players; canDraft: boolean; readOnly: boolean;
+  /** Each player's positions, most valuable first (MockView). */
+  positions: Map<string, string[]>;
   onDraft: (id: string) => void; onChange: (queue: string[]) => void;
 }) {
+  const { queue } = draft;
+  const leaving = useLeaving(draft, queue, same);
+  const gone = new Map(leaving.map((l) => [l.id, l.team]));
   const move = (i: number, by: number) => {
     const next = [...queue];
     [next[i], next[i + by]] = [next[i + by], next[i]];
@@ -53,10 +62,17 @@ export function QueuePanel({ queue, players, canDraft, readOnly, onDraft, onChan
     <section aria-label="Queue" className={PANEL}>
       {head ?? <h2 className={HEAD}>Queue</h2>}
       <div className={BODY}>
-        {queue.length === 0 ? <p className="py-2 text-sm text-muted">Star a player to line him up for your next picks.</p> : null}
+        {queue.length + leaving.length === 0 ? <p className="py-2 text-sm text-muted">Star a player to line him up for your next picks.</p> : null}
         <ol className="flex flex-col">
-          {queue.map((id, i) => {
-            const p = players.get(id)!;
+          {withLeaving(queue, leaving).map((id) => {
+            const p = players.get(id)!, taker = gone.get(id), i = queue.indexOf(id);
+            if (taker !== undefined) {
+              return (
+                <li key={id} data-leaving={p.name} aria-hidden="true">
+                  <LeavingRow draft={draft} name={p.name} club={p.team} position={positions.get(id)?.[0]} taker={taker} />
+                </li>
+              );
+            }
             return (
               <li key={id} className="flex flex-wrap items-center gap-2 border-b border-rule py-1.5 text-sm">
                 <span>
@@ -70,7 +86,7 @@ export function QueuePanel({ queue, players, canDraft, readOnly, onDraft, onChan
                           aria-label={`Move ${p.name} down`} onClick={() => move(i, 1)}><ChevronIcon /></button>
                   <button type="button" className={`${rowButton} w-9`} disabled={readOnly} aria-label={`Remove from queue: ${p.name}`}
                           onClick={() => onChange(queue.filter((q) => q !== id))}><CrossIcon /></button>
-                  <button type="button" className={`${rowButton} px-2.5`} disabled={readOnly || !canDraft}
+                  <button type="button" className={`${rowButton} px-2.5`} disabled={readOnly || !canDraft || leaving.length > 0}
                           aria-label={`Draft from queue: ${p.name}`} onClick={() => onDraft(id)}>Draft</button>
                 </span>
               </li>

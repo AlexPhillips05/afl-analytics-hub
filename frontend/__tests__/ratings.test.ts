@@ -83,8 +83,8 @@ describe("sorting the list", () => {
 
 describe("line colours", () => {
   test("every club wears its primary, even when two are close (no clash colours on this page)", () => {
-    expect(lineColours(["Sydney", "St Kilda"])).toEqual({ Sydney: "#D3231A", "St Kilda": "#C8102E" });
-    expect(lineColours(["Sydney", "Geelong"])).toEqual({ Sydney: "#D3231A", Geelong: "#1C3C63" });
+    expect(lineColours(["Sydney", "St Kilda"])).toEqual({ Sydney: "#E1251A", "St Kilda": "#ED1B2E" });
+    expect(lineColours(["Sydney", "Geelong"])).toEqual({ Sydney: "#E1251A", Geelong: "#002244" });
   });
 });
 

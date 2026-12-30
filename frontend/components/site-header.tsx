@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 
 import { ABOUT_PAGES } from "@/components/about-nav";
 import { FANTASY_PAGES } from "@/components/fantasy-nav";
-import { CrossIcon, MenuIcon } from "@/components/icons";
+import { ChevronIcon, CrossIcon, MenuIcon } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { CONTACT_EMAIL } from "@/lib/site";
@@ -87,13 +87,19 @@ export function SiteHeader() {
           </button>
         </div>
       </div>
-      <SiteMenu open={open} pathname={pathname} onChoose={() => close(false)} />
+      {/* The key starts each opening afresh: only the current section unfolded. */}
+      <SiteMenu key={String(open)} open={open} pathname={pathname} onChoose={() => close(false)} />
     </header>
   );
 }
 
-/** The narrow-screen menu: sections as 48px ruled rows, each section's sub-pages indented beneath it. */
+/**
+ * The narrow-screen menu: sections as 48px ruled rows. A section with sub-pages is a button that unfolds them, indented
+ * beneath it (its own first page is among them); the section the reader is in starts unfolded.
+ */
 function SiteMenu({ open, pathname, onChoose }: { open: boolean; pathname: string; onChoose: () => void }) {
+  // Sections the reader has folded or unfolded; the rest follow the default.
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const mark = (active: boolean) => (active
     ? "border-band-ink text-band-ink"
     : "border-transparent text-band-muted hover:text-band-ink");
@@ -103,15 +109,30 @@ function SiteMenu({ open, pathname, onChoose }: { open: boolean; pathname: strin
         <ul>
           {NAV.map(({ href, label, pages }) => {
             const section = inSection(pathname, href);
+            const unfolded = chosen[href] ?? section;
+            const listId = `${MENU_ID}-${label.toLowerCase()}`;
+            const name = (
+              <span className={`border-b-[3px] pt-[3px] transition-colors duration-150 ${mark(section)}`}>{label}</span>
+            );
             return (
               <li key={href} className="border-b border-band-rule">
-                <Link href={href} onClick={onChoose}
-                      aria-current={!section ? undefined : !pages || pathname === href ? "page" : "true"}
-                      className="flex h-12 items-center text-base font-semibold focus-visible:-outline-offset-2">
-                  <span className={`border-b-[3px] pt-[3px] transition-colors duration-150 ${mark(section)}`}>{label}</span>
-                </Link>
                 {pages ? (
-                  <ul className="-mt-1 grid pb-3 pl-4 sm:flex sm:flex-wrap sm:gap-x-8">
+                  <button type="button" aria-expanded={unfolded} aria-controls={unfolded ? listId : undefined}
+                          aria-current={section ? "true" : undefined}
+                          onClick={() => setChosen((c) => ({ ...c, [href]: !unfolded }))}
+                          className="flex h-12 w-full items-center justify-between text-base font-semibold focus-visible:-outline-offset-2">
+                    {name}
+                    <ChevronIcon className={`mr-1 size-3.5 text-band-muted transition-transform duration-150 ${
+                      unfolded ? "rotate-180" : ""}`} />
+                  </button>
+                ) : (
+                  <Link href={href} onClick={onChoose} aria-current={section ? "page" : undefined}
+                        className="flex h-12 items-center text-base font-semibold focus-visible:-outline-offset-2">
+                    {name}
+                  </Link>
+                )}
+                {pages && unfolded ? (
+                  <ul id={listId} className="-mt-1 grid pb-3 pl-4 sm:flex sm:flex-wrap sm:gap-x-8">
                     {pages.map((page) => {
                       const active = pathname === page.href;
                       return (

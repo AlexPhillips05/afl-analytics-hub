@@ -12,7 +12,7 @@ export const mockKey = (season: number) => `btp-mock-draft-${season}`;
 export const SETUP_KEY = "btp-mock-draft-setup";
 export const OWNER_KEY = "btp-mock-draft-owner";
 
-export function browserStore(): KeyValueStore | null {
+function browserStorage(): Storage | null {
   try {
     const store = window.localStorage;
     store.getItem("btp-probe");
@@ -21,6 +21,8 @@ export function browserStore(): KeyValueStore | null {
     return null;
   }
 }
+
+export const browserStore = (): KeyValueStore | null => browserStorage();
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -54,6 +56,7 @@ export function parseSetup(v: unknown): MockSetup | null {
   if (!isObject(v) || !isLeague(v.league) || !isOrder(v.order) || !TIMERS.includes(v.timer as never)
     || typeof v.speed !== "string" || !(v.speed in SPEEDS) || (v.layout !== "side" && v.layout !== "top")
     || (v.numbers !== undefined && v.numbers !== "round" && v.numbers !== "overall")
+    || (v.sound !== undefined && typeof v.sound !== "boolean")
     || !(v.position === "random" || (Number.isInteger(v.position) && (v.position as number) >= 1
       && (v.position as number) <= v.league.leagueSize))) return null;
   return v as MockSetup;
@@ -78,6 +81,15 @@ function write(store: KeyValueStore | null, key: string, value: unknown): boolea
 
 export const readMock = (season: number, store = browserStore()) => parseMock(read(store, mockKey(season)), season);
 export const writeMock = (draft: MockDraft, store = browserStore()) => write(store, mockKey(draft.season), draft);
+/** Forget the season's draft; false if the browser wouldn't. */
+export function deleteMock(season: number, store: Pick<Storage, "removeItem"> | null = browserStorage()): boolean {
+  try {
+    store?.removeItem(mockKey(season));
+    return store !== null;
+  } catch {
+    return false;
+  }
+}
 export const readSetup = (store = browserStore()): MockSetup => parseSetup(read(store, SETUP_KEY)) ?? DEFAULT_SETUP;
 export const writeSetup = (setup: MockSetup, store = browserStore()) => write(store, SETUP_KEY, setup);
 /** Make this tab the one that may change the draft; every other open room hears of it by a storage event. */

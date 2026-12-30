@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { openSubNav } from "./fantasy-nav";
+
 // Needs the API running with the real database (fixtures 2022-2027 and predictions loaded).
 
 /** Colour mode: in the band from 1024px; below that it is inside the Menu, so open it first. */
@@ -88,11 +90,16 @@ for (const [label, path, title] of [
   test(`${label} is in the menu and opens its page`, async ({ page }) => {
     await page.goto("/about");
 
-    await (await mainNav(page)).getByRole("link", { name: label, exact: true }).first().click();
+    const nav = await mainNav(page);
+    // In the narrow-screen menu a section with sub-pages is a button that unfolds them.
+    const fold = nav.getByRole("button", { name: label, exact: true });
+    const folds = await fold.isVisible();
+    if (folds) await fold.click();
+    await nav.getByRole("link", { name: folds ? "Rankings" : label, exact: true }).click();
 
     await expect(page).toHaveURL(path);
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-    await expect((await mainNav(page)).getByRole("link", { name: label, exact: true }).first())
+    await expect((await mainNav(page)).getByRole("link", { name: folds ? "Rankings" : label, exact: true }))
       .toHaveAttribute("aria-current", "page");
   });
 }
@@ -168,21 +175,25 @@ test("ladder: the Elo switch changes the Rating column, and Ratings remembers it
 
 test("about: the sub-navigation moves between the About pages", async ({ page }) => {
   await page.goto("/about");
-  const about = page.getByRole("navigation", { name: "About" });
-  await expect(about.getByRole("link", { name: "The model" })).toHaveAttribute("aria-current", "page");
+  const about = await openSubNav(page, "About");
+  await expect(about.getByRole("link", { name: "Tip model" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "How the ladder is projected" })).toHaveCount(0);
 
   await about.getByRole("link", { name: "Ladder" }).click();
   await expect(page).toHaveURL("/about/ladder");
   await expect(page.getByRole("heading", { level: 1, name: "About the projected ladder" })).toBeVisible();
   // Desktop marks the About section as the page; the narrow-screen menu marks it "true" (its sub-page is the page).
-  await expect((await mainNav(page)).getByRole("link", { name: "About", exact: true }))
-    .toHaveAttribute("aria-current", /^(page|true)$/);
+  const main = await mainNav(page);
+  await expect(main.getByRole("link", { name: "About", exact: true })
+    .or(main.getByRole("button", { name: "About", exact: true }))).toHaveAttribute("aria-current", /^(page|true)$/);
 
+  await openSubNav(page, "About");
   await about.getByRole("link", { name: "Brownlow" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "About the Brownlow predictor" })).toBeVisible();
 
-  for (const [label, title] of [["Fantasy", "About the fantasy projections"]]) {
+  for (const [label, title] of [["Fantasy", "About the fantasy projections"], ["Changelog", "Changelog"],
+    ["Support", "Support the site"]]) {
+    await openSubNav(page, "About");
     await about.getByRole("link", { name: label }).click();
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   }

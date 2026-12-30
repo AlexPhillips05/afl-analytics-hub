@@ -3,7 +3,7 @@ import pandas as pd
 
 from fantasy_projection.position_lists import CLUB_CODES, _find, _letters, _prepared, _tokens
 
-# KeepPod's two-letter club codes, beyond those the position articles use.
+# The two-letter club codes source1 uses, beyond those the position articles use.
 _EXTRA_CODES = {"ad": "Adelaide", "ca": "Carlton", "cw": "Collingwood", "es": "Essendon", "fr": "Fremantle",
                 "ge": "Geelong", "gc": "Gold Coast", "hw": "Hawthorn", "me": "Melbourne", "ri": "Richmond",
                 "sk": "St Kilda", "sy": "Sydney", "wc": "West Coast"}

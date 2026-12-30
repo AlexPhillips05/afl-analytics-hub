@@ -791,7 +791,7 @@ model FantasyAdp {
   @@map("fantasy_adp")
 }
 
-// Outside AFL Fantasy rankings ("keeppod" = KeepPod, "keeper" = Keeper Fantasy), one list per source and date, blended
+// Outside AFL Fantasy rankings ("source1", "source2"), one list per source and date, blended
 // into the mock draft's market order. The API never returns a source's own ranks.
 model FantasyMarketRank {
   season   Int

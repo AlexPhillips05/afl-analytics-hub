@@ -2,7 +2,7 @@ import Link from "@/components/link";
 
 import { linkClass } from "@/components/fantasy-board";
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";
-import { ClubChip } from "@/components/fantasy-round-games";
+import { ClubChip } from "@/components/club-swatch";
 import { Notice } from "@/components/notice";
 import type { TrendBoard, TrendRow } from "@/lib/api";
 import { PHONE_NAME_BUDGET, roundLabel, shortName } from "@/lib/fantasy";
@@ -170,7 +170,7 @@ export function TrendsTable({ board, params }: { board: TrendBoard; params: Tren
                           <PlayerName name={r.name} />
                         </Link>
                       </span>
-                      <span className="row-start-2 flex sm:order-1"><ClubChip club={club} colour={club.colour} /></span>
+                      <span className="row-start-2 flex sm:order-1"><ClubChip club={club} /></span>
                       <span data-phone-positions="" className="row-start-2 flex flex-wrap gap-1 sm:hidden">
                         <FantasyPositionTags positions={r.positions} />
                       </span>

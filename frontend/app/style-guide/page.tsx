@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ClubSwatch } from "@/components/club-swatch";
 import { GameRow } from "@/components/game-row";
 import { Notice } from "@/components/notice";
 import { RecordBar } from "@/components/record-bar";
@@ -82,6 +83,12 @@ function Panel({ mode }: { mode: "light" | "dark" }) {
               {t.code}
             </span>
           ))}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {Object.values(TEAMS).map((t) => <ClubSwatch key={t.code} club={t} />)}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {Object.values(TEAMS).map((t) => <ClubSwatch key={t.code} club={t} small />)}
         </div>
       </section>
 

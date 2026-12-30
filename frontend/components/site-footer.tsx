@@ -18,6 +18,10 @@ export function SiteFooter() {
             Contact:{" "}
             <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-ink underline">{CONTACT_EMAIL}</a>
           </p>
+          <p>
+            A free hobby project.{" "}
+            <Link href="/about/support" className="font-semibold text-ink underline">Support the site</Link>
+          </p>
         </div>
         <p className="max-w-[60ch] sm:text-right">
           Results, player stats and Brownlow votes from AFL Tables; fixture, player stats and team sheets from the AFL;

@@ -33,6 +33,6 @@ export function applyWet(e: FantasyEstimate): FantasyEstimate {
   return { ...e, expected_score: wet, p10: e.p10 + delta, p50: e.p50 + delta, p90: e.p90 + delta, unadjusted: e };
 }
 
-/** The score cell's title when a wet adjustment moved it. */
+/** The score cell's title when a wet adjustment moved it, to two decimals as the cell shows. */
 export const wetScoreTitle = (e: FantasyEstimate) =>
-  e.unadjusted ? `Wet-adjusted from the model's ${Math.round(e.unadjusted.expected_score)}` : undefined;
+  e.unadjusted ? `Wet-adjusted from the model's ${e.unadjusted.expected_score.toFixed(2)}` : undefined;

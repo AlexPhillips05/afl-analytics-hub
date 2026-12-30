@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-import { ClubChip } from "@/components/fantasy-round-games";
+import { ClubChip } from "@/components/club-swatch";
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";
 import Link from "@/components/link";
 import { cell, Evidence, head, Why } from "@/components/out-of-position-table";
@@ -59,7 +59,7 @@ export function PositionUpdateTable({ season, update, shown }: { season: number;
                     <th scope="row" className={`${rowCell} ${PAD} text-left font-semibold`}>
                       <Link href={rankingsPlayerHref(season, update.after_round, g.player_id)} className="hover:underline">{g.name}</Link>
                       <span className="mt-1 flex items-center gap-1.5">
-                        <ClubChip club={club} colour={club.colour} />
+                        <ClubChip club={club} />
                         <span className="sr-only">{club.name}</span>
                       </span>
                     </th>

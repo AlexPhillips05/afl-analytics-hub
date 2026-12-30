@@ -66,6 +66,8 @@
      needs no help, so it takes the same faint edge as every other club. */
   --field-edge: light-dark(transparent, rgb(255 255 255 / 0.18));
   --field-edge-pale: light-dark(#141414, rgb(255 255 255 / 0.18));
+  /* Club chips: a faint edge in both modes, so the white in a guernsey tag holds against chalk. */
+  --chip-edge: light-dark(rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.18));
   /* Focus ring: ink in both modes (band-ink on the band). */
   --focus: var(--ink);
 
@@ -289,6 +291,18 @@
 @media (prefers-reduced-motion: reduce) {
   .row-flash > * {
     animation: row-flash 2500ms step-end;
+  }
+}
+
+/* The draft room: a drafted player's row holds in his position's colour, then folds shut (LEAVE_MS, use-leaving.ts). */
+@keyframes row-leave {
+  to { height: 0; }
+}
+@utility row-leave {
+  height: 3.5rem;
+  animation: row-leave 250ms var(--ease-out-quart) 750ms forwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 }
 

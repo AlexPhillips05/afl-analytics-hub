@@ -10,14 +10,21 @@ import { pickAt, pickLabel } from "@/lib/mock/order";
 import { isFinished, type MockDraft, type MockPlayer, type PickNumbers, roundsOf } from "@/lib/mock/types";
 import { team as clubFor } from "@/lib/teams";
 
+/** A drafted player's colour, by the position he plays first. */
 const FILL: Record<string, string> = { DEF: "bg-pos-def", MID: "bg-pos-mid", RUC: "bg-pos-ruc", FWD: "bg-pos-fwd" };
+
+export const pickFill = (position: string | undefined) => `${FILL[position ?? ""] ?? "bg-pos-flex"} text-marker-ink`;
+
+/** The pinned columns paint 4px past the box's edge too: some phones leave a sliver there where the picks scrolling
+ * under them would show. Elsewhere the box cuts it off. */
+const PAST_LEFT = "shadow-[-4px_0_0_var(--ground)]", PAST_RIGHT = "shadow-[4px_0_0_var(--ground)]";
 
 const Cell = memo(function Cell({ pick, label, player, positions, now, yours }: {
   pick: number; label: string; player: MockPlayer | undefined;
   /** His positions joined by "/", the one he plays first: it colours the cell. */
   positions: string; now: boolean; yours: boolean;
 }) {
-  const fill = player ? `${FILL[positions.split("/")[0]] ?? "bg-pos-flex"} text-marker-ink` : now ? "bg-ink text-ground" : "bg-surface";
+  const fill = player ? pickFill(positions.split("/")[0]) : now ? "bg-ink text-ground" : "bg-surface";
   const name = player ? shortName(player.name, 0) : "";
   // Four lines tall: name, positions, club and a spare line, which the few two-line names use.
   return (
@@ -69,18 +76,18 @@ export function PickBoard({ draft, positions, numbers }: {
       <table className="w-full table-fixed border-separate border-spacing-0">
         <thead>
           <tr>
-            <th scope="col" className="sticky top-0 left-0 z-[2] w-8 border-b-[3px] border-rule-strong bg-ground text-xs text-muted">Rd</th>
+            <th scope="col" className={`sticky top-0 left-0 z-[2] w-8 border-b-[3px] border-rule-strong bg-ground text-xs text-muted ${PAST_LEFT}`}>Rd</th>
             {Array.from({ length: teams }, (_, t) => (
               <th key={t} scope="col" className={`cond sticky top-0 z-[1] h-8 w-[6.25rem] border-b-[3px] border-rule-strong px-1 text-left text-sm ${
                 t === draft.userTeam ? "bg-ink text-ground" : "bg-ground"}`}>{teamName(t, draft)}</th>
             ))}
-            <th scope="col" className="sticky top-0 right-0 z-[2] w-7 border-b-[3px] border-rule-strong bg-ground"><span className="sr-only">Direction</span></th>
+            <th scope="col" className={`sticky top-0 right-0 z-[2] w-7 border-b-[3px] border-rule-strong bg-ground ${PAST_RIGHT}`}><span className="sr-only">Direction</span></th>
           </tr>
         </thead>
         <tbody>
           {Array.from({ length: roundsOf(draft.league) }, (_, round) => (
             <tr key={round}>
-              <th scope="row" className="cond sticky left-0 z-[1] border-b border-rule bg-ground text-sm">{round + 1}</th>
+              <th scope="row" className={`cond sticky left-0 z-[1] border-b border-rule bg-ground text-sm ${PAST_LEFT}`}>{round + 1}</th>
               {Array.from({ length: teams }, (_, t) => {
                 const pick = pickAt(round, t, teams);
                 return <Cell key={t} pick={pick} label={pickLabel(pick, teams, numbers)} player={players.get(draft.picks[pick])} positions={shown(draft.picks[pick])}
@@ -88,7 +95,7 @@ export function PickBoard({ draft, positions, numbers }: {
                              now={pick === at && !isFinished(draft)} />;
               })}
               {/* Which way the round runs. */}
-              <td className="sticky right-0 z-[1] border-b border-rule bg-ground text-muted">
+              <td className={`sticky right-0 z-[1] border-b border-rule bg-ground text-muted ${PAST_RIGHT}`}>
                 <ArrowIcon className={`mx-auto ${round % 2 === 0 ? "" : "rotate-180"}`} aria-hidden={undefined} role="img"
                            aria-label={round % 2 === 0 ? "Left to right" : "Right to left"} />
               </td>

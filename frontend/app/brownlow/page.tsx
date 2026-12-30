@@ -7,6 +7,7 @@ import { BrownlowPreseason } from "@/components/brownlow-preseason";
 import { CountSheet, washColour, WINNER_ROW } from "@/components/count-sheet";
 import { MedalIcon } from "@/components/icons";
 import { Notice } from "@/components/notice";
+import { ScrollToHash } from "@/components/scroll-to-hash";
 import { SeasonSelect } from "@/components/season-select";
 import {
   ApiError,
@@ -178,6 +179,7 @@ export default async function BrownlowPage({ searchParams }: { searchParams: Sea
         </p>
       ) : null}
       {games ? <BrownlowGames data={games} asOf={sheet.round} picked={player} /> : null}
+      <ScrollToHash />
     </Page>
   );
 }

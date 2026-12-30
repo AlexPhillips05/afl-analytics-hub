@@ -324,16 +324,16 @@ def test_players_market_rank_blends_the_latest_lists(fantasy_client, test_url):
     assert rank() == {"p1": 1, "p2": 2, "p3": 3}                 # no lists: our projected average
     _run(test_url, """
         INSERT INTO fantasy_market_ranks (season, source, as_of, player_id, rank) VALUES
-          (2027, 'keeper', '2026-12-22', 'p3', 1), (2027, 'keeper', '2026-12-22', 'p2', 2),
-          (2027, 'keeper', '2026-12-01', 'p1', 1),
-          (2027, 'keeppod', '2026-12-29', 'p3', 1),
-          (2026, 'keeppod', '2027-01-05', 'p1', 1)
+          (2027, 'source2', '2026-12-22', 'p3', 1), (2027, 'source2', '2026-12-22', 'p2', 2),
+          (2027, 'source2', '2026-12-01', 'p1', 1),
+          (2027, 'source1', '2026-12-29', 'p3', 1),
+          (2026, 'source1', '2027-01-05', 'p1', 1)
     """)
-    # Ours 1, 2, 3; keeper (its latest list only) p3 1, p2 2, p1 left out so 3; keeppod p3 1, the others 2:
+    # Ours 1, 2, 3; source2 (its latest list only) p3 1, p2 2, p1 left out so 3; source1 p3 1, the others 2:
     # outside averages p1 2.5, p2 2, p3 1; ours only nudges them.
     assert rank() == {"p3": 1, "p2": 2, "p1": 3}
     assert rank(url + "&position=MID") == {"p1": 3}              # a filter keeps the overall place
-    assert "keeppod" not in fantasy_client.get(url).text          # no source's own figures
+    assert "source1" not in fantasy_client.get(url).text          # no source's own figures
 
 
 def test_round_fixtures_carry_their_weather(fantasy_client, test_url):
@@ -360,3 +360,57 @@ def test_round_estimates_carry_the_wet_adjusted_score_and_order_by_it(fantasy_cl
     # p1's wet-adjusted 104.5 now outranks p2's 101: the round is ordered by the score shown
     assert [(g["player_id"], g["expected_score"], g["wet_expected_score"]) for g in rnd["games"]] == [
         ("p1", 99.0, 104.5), ("p2", 101.0, None)]
+
+
+def test_round_form_is_what_he_scored_before_the_game(fantasy_client, test_url):
+    # p2 plays F27-1b (2027-03-18) for Geelong at West Coast, Perth Stadium. Finals, that day's and later games don't count.
+    _run(test_url, """
+        DELETE FROM player_matches WHERE player_id = 'p2';
+        INSERT INTO matches (id, afltables_game, season, round_number, round_code, is_final, date, venue_id,
+                             home_team_id, away_team_id, home_goals, home_behinds, away_goals, away_behinds) VALUES
+          ('m1', 101, 2024, 1, 'R1', false, '2024-03-20', 2, 3, 2, 1, 1, 1, 1), ('m2', 102, 2025, 1, 'R1', false, '2025-03-20', 1, 2, 3, 1, 1, 1, 1),
+          ('m3', 103, 2025, 2, 'R2', false, '2025-03-27', 2, 4, 2, 1, 1, 1, 1), ('m4', 104, 2025, 25, 'QF', true, '2025-09-06', 2, 3, 2, 1, 1, 1, 1),
+          ('m5', 105, 2025, 3, 'R3', false, '2025-04-03', 1, 1, 2, 1, 1, 1, 1), ('m6', 106, 2025, 4, 'R4', false, '2025-04-10', 1, 1, 2, 1, 1, 1, 1),
+          ('m7', 107, 2025, 5, 'R5', false, '2025-04-17', 1, 1, 2, 1, 1, 1, 1), ('m8', 108, 2027, 1, 'R1', false, '2027-03-18', 2, 3, 2, 1, 1, 1, 1);
+        INSERT INTO player_matches (match_id, player_id, team_id, fantasy_points) VALUES
+          ('m1', 'p2', 3, 70), ('m2', 'p2', 2, 81), ('m3', 'p2', 2, 92), ('m4', 'p2', 2, 1), ('m5', 'p2', 2, 103),
+          ('m6', 'p2', 2, NULL), ('m7', 'p2', 2, 104), ('m8', 'p2', 2, 2);
+    """)
+    game = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()["games"][0]
+    assert game["player_id"] == "p2" and game["form"] == {
+        "last": [104, 103, 92, 81, 70],
+        "opponent": [[2025, 81]],                     # m1 was for West Coast, against Geelong
+        "venue": [[2025, 92], [2024, 70]], "this_season": None, "last_season": None}
+
+
+def test_round_form_is_empty_for_a_player_with_no_games(fantasy_client, test_url):
+    _run(test_url, "DELETE FROM player_matches WHERE player_id = 'p2'")
+    game = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()["games"][0]
+    assert game["form"] == {"last": [], "opponent": [], "venue": [], "this_season": None, "last_season": None}
+
+
+def test_round_form_season_averages_are_before_the_game(fantasy_client, test_url):
+    # 2026: p2 scored 100 and 115 (the seed). F27-2 is 2027's round 2, after p2's game of 2027-03-17.
+    _run(test_url, """
+        DELETE FROM player_matches WHERE player_id = 'p2' AND match_id = 'afltables-3';
+        INSERT INTO player_matches (match_id, player_id, team_id, fantasy_points) VALUES ('afltables-3', 'p2', 4, 80);
+    """)
+    form = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()["games"][0]["form"]
+    assert form["this_season"] == [80, 1] and form["last_season"] == [107.5, 2]
+
+
+def test_round_match_ups_are_last_seasons_for_round_1_then_this_seasons(fantasy_client, test_url):
+    body = fantasy_client.get("/api/fantasy/round?season=2027&round=1").json()
+    assert (body["dvp_season"], body["dvp_rounds"]) == (2026, None)
+    assert body["games"][0]["dvp"] is None      # too few games to compare with
+    _run(test_url, """
+        INSERT INTO fantasy_estimates (fixture_id, player_id, source, status, position, expected_tog, kicks, handballs,
+          marks, tackles, frees_for, frees_against, hitouts, goals, behinds, expected_score, p10, p50, p90,
+          model_version) VALUES
+          ('F27-2', 'p2', 'live', 'selected', 'MID', 85, 5, 6, 3, 3, 1, 1, 0, 0.5, 0.4, 99.0, 70, 99, 125, 'v');
+    """)
+    body = fantasy_client.get("/api/fantasy/round?season=2027&round=2").json()
+    assert (body["dvp_season"], body["dvp_rounds"]) == (2027, 1)
+    _run(test_url, "DELETE FROM matches WHERE season = 2027")
+    body = fantasy_client.get("/api/fantasy/round?season=2027&round=2").json()
+    assert (body["dvp_season"], body["dvp_rounds"]) == (2026, None)      # nothing played yet

@@ -1,10 +1,12 @@
 import { SubNav } from "@/components/sub-nav";
 
 export const ABOUT_PAGES = [
-  { href: "/about", label: "The model" },
+  { href: "/about", label: "Tip model" },
   { href: "/about/ladder", label: "Ladder" },
   { href: "/about/brownlow", label: "Brownlow" },
   { href: "/about/fantasy", label: "Fantasy" },
+  { href: "/about/changelog", label: "Changelog" },
+  { href: "/about/support", label: "Support" },
 ];
 
 export function AboutNav() {

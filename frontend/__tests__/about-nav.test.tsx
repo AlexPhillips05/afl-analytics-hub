@@ -15,17 +15,19 @@ test("lists the About pages", () => {
 
   const nav = screen.getByRole("navigation", { name: "About" });
   expect(Array.from(nav.querySelectorAll("a")).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-    ["The model", "/about"],
+    ["Tip model", "/about"],
     ["Ladder", "/about/ladder"],
     ["Brownlow", "/about/brownlow"],
     ["Fantasy", "/about/fantasy"],
+    ["Changelog", "/about/changelog"],
+    ["Support", "/about/support"],
   ]);
 });
 
 test("marks /about as current only on /about itself", () => {
   render(<AboutNav />);
 
-  expect(screen.getByRole("link", { name: "The model" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("link", { name: "Tip model" })).toHaveAttribute("aria-current", "page");
   expect(screen.getByRole("link", { name: "Ladder" })).not.toHaveAttribute("aria-current");
 });
 
@@ -34,5 +36,5 @@ test("marks a sub-page as current, not /about", () => {
   render(<AboutNav />);
 
   expect(screen.getByRole("link", { name: "Ladder" })).toHaveAttribute("aria-current", "page");
-  expect(screen.getByRole("link", { name: "The model" })).not.toHaveAttribute("aria-current");
+  expect(screen.getByRole("link", { name: "Tip model" })).not.toHaveAttribute("aria-current");
 });

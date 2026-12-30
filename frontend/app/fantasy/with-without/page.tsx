@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { linkClass } from "@/components/fantasy-board";
-import { ClubChip } from "@/components/fantasy-round-games";
+import { ClubChip } from "@/components/club-swatch";
 import Link from "@/components/link";
 import { Notice } from "@/components/notice";
 import { WithWithoutControls, WithWithoutViews } from "@/components/with-without-controls";
@@ -52,7 +52,7 @@ function Comparison({ board, params }: { board: WithWithoutBoard; params: WithWi
     <section className="mt-2 flex flex-col gap-3" aria-labelledby="with-without-heading">
       <div className="flex flex-col gap-1.5">
         <h2 id="with-without-heading" className="flex items-start gap-2">
-          <ClubChip club={club} colour={club.colour} />
+          <ClubChip club={club} />
           <span className="cond text-xl leading-5">
             {benefits ? `Who benefits when ${player.name} is out` : `${player.name} without each teammate`}
           </span>

@@ -1,31 +1,10 @@
-import type { CSSProperties } from "react";
-
+import { ClubChip } from "@/components/club-swatch";
 import { GameTime } from "@/components/game-time";
 import { TeamFields } from "@/components/team-fields";
 import { CrossIcon, EqualsIcon, TickIcon } from "@/components/icons";
-import { isPale, readableTextOn } from "@/lib/color";
 import type { BrownlowGame, BrownlowGames as Games, GamePlayerVotes } from "@/lib/api";
 import { formatChance, roundName } from "@/lib/brownlow";
-import { fieldColours, team, type Team } from "@/lib/teams";
-
-/** A club's code on its colour, the size of a player row's chip. */
-const swatchStyle = (colour: string): CSSProperties => ({
-  background: colour,
-  color: readableTextOn(colour),
-  boxShadow: `inset 0 0 0 1px ${isPale(colour) ? "var(--field-edge-pale)" : "var(--field-edge)"}`,
-});
-
-function ClubChip({ club, colour }: { club: Team; colour: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="cond inline-flex h-5 w-9 shrink-0 items-center justify-center text-xs leading-none"
-      style={swatchStyle(colour)}
-    >
-      {club.code}
-    </span>
-  );
-}
+import { team, type Team } from "@/lib/teams";
 
 // The player rows' number columns, shared with the column heads.
 const COL = {
@@ -40,10 +19,8 @@ const one = (n: number) => n.toFixed(1);
  * it reaches 8px either side so the row's content stays in line with the others. Never fluoro. */
 const PICKED_ROW = "-mx-2 px-2 bg-[color-mix(in_srgb,var(--ink)_8%,var(--ground))] shadow-[inset_3px_0_0_var(--ink)]";
 
-/** Each player's chip wears the colour his club wears in this game's band (the away club's clash colour when the two
- * primaries clash), so a chip always matches its field. */
-function Players({ game, counted, colours, picked }: {
-  game: BrownlowGame; counted: boolean; colours: { home: string; away: string }; picked?: string;
+function Players({ game, counted, picked }: {
+  game: BrownlowGame; counted: boolean; picked?: string;
 }) {
   // The top players by expected votes; then (each group after a dashed rule) any others who polled, in the order
   // given, and the picked player when he is outside the top and did not poll.
@@ -74,7 +51,7 @@ function Players({ game, counted, colours, picked }: {
             {label ? (
               <span className="basis-full text-xs leading-4 font-semibold text-muted">{label}</span>
             ) : null}
-            <ClubChip club={club} colour={p.team === game.home_team ? colours.home : colours.away} />
+            <ClubChip club={club} />
             <span className="ml-1 min-w-0 grow font-semibold">
               {p.name}
               <span className="sr-only"> ({club.name})</span>
@@ -152,7 +129,6 @@ function GameBlock({ game, counted, row, picked }: {
 }) {
   const home = team(game.home_team);
   const away = team(game.away_team);
-  const colours = fieldColours(home, away);
   const score = scoreText(game, home, away);
   const result = resultText(game, home, away);
   return (
@@ -173,18 +149,18 @@ function GameBlock({ game, counted, row, picked }: {
       </p>
       {game.home_win_prob !== null ? (
         // The tip: each club's field sized by its win chance, meeting at the seam (as on the home page).
-        <TeamFields home={home} away={away} homeWinProb={game.home_win_prob} row={row} wideNames />
+        <TeamFields home={home} away={away} homeWinProb={game.home_win_prob} row={row} />
       ) : (
         <p data-score-line="" className="flex items-center gap-2 text-sm leading-6 font-semibold">
-          <ClubChip club={home} colour={colours.home} />
+          <ClubChip club={home} />
           <span>{home.name}</span>
           {score ? <span className="cond tabular-nums">{game.home_score} – {game.away_score}</span> : <span>v</span>}
           <span>{away.name}</span>
-          <ClubChip club={away} colour={colours.away} />
+          <ClubChip club={away} />
         </p>
       )}
       {game.players.length > 0 ? (
-        <Players game={game} counted={counted} colours={colours} picked={picked} />
+        <Players game={game} counted={counted} picked={picked} />
       ) : (
         <p className="text-sm leading-6 text-muted">Votes estimated once the coaches votes are in</p>
       )}

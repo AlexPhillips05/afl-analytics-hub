@@ -137,8 +137,8 @@ This file provides full project context for Claude Code. Read this before making
     (cells per player per round: played/dnp/bye/awaiting/projected, `win_trend`), `/api/brownlow/games?season=&round=&per_game=5`
     (each game's top players with p3/p2/p1, expected and actual votes, `home_win_prob` of the stored tip)
   - Frontend: `app/brownlow/{page,loading}.tsx`, `components/{count-sheet,brownlow-round-picker,range-bar,win-sparkline,
-    brownlow-games}.tsx`, `lib/brownlow.ts`; `TeamFields` gained an opt-in `wideNames` prop (club name from 11.5rem,
-    default 8.5rem; names dropped, never truncated); `e2e/brownlow.spec.ts`. `/about/brownlow` is the method + evidence
+    brownlow-games}.tsx`, `lib/brownlow.ts`; `TeamFields` drops a club name that
+    doesn't fit, never truncates it; `e2e/brownlow.spec.ts`. `/about/brownlow` is the method + evidence
     (vote model; projection with form, chance of playing, per-player nudge, ineligibility; 2022–2026 replay vs naive)
   - Checks: backend 51 tests; Vitest 193; lint/typecheck clean; Playwright 59 (desktop + phone). Impeccable finish review:
     fix (7 material) -> fixes -> 2 regressions fixed -> ship. `npm run test:e2e` refuses to start while `./dev.sh`'s
@@ -256,9 +256,9 @@ This file provides full project context for Claude Code. Read this before making
 - Fantasy mock draft (`fantasy-mock-draft`, 2026-12-29; spec `docs/superpowers/specs/2026-12-29-fantasy-mock-draft-design.md`, plan
   `docs/superpowers/plans/2026-12-29-fantasy-mock-draft.md`): setup at `/fantasy/mock-draft`, the draft itself at `/draft-room` (own tab, same tab on phones; no site
   header or footer, `components/site-chrome.tsx`; `noindex`). Snake draft against computer teams, all in the browser (`frontend/lib/mock/`, pure; `components/mock/`)
-  - Market order (`market_rank` on `/api/fantasy/players`, `backend/app/market.py`): Keeper Fantasy's average and the KeepPod free list count equally for 80%, our projected average for 20% (`OUR_WEIGHT`); ours is left out
+  - Market order (`market_rank` on `/api/fantasy/players`, `backend/app/market.py`): two outside lists (`source1`, `source2`) count equally for 80%, our projected average for 20% (`OUR_WEIGHT`); ours is left out
     for a player it places more than 30% (and 10 places) from the outside rank (developer's call: Petracca, ours 158th, theirs 89th; he averaged 93 in his first 12 games of 2026, 63 in his last 8 as his centre bounces halved).
-    Only the blended place is ever served or shown, never a source's own rank or figure; never KeepPod's paid projections; no Tasmania players. With no lists loaded it is our
+    Only the blended place is ever served or shown, never a source's own rank or figure; never anyone's paid projections; no Tasmania players. With no lists loaded it is our
     average alone. Once `fantasy_adp` has a platform's ADP, setup offers it as the order. Loaded by hand (`load_market_ranks.py`, files in `data_pipeline/data/market/`, gitignored)
   - Computer teams: each gets its own opinion of every player before pick 1 (spread 1 + 0.2 x rank, position lean up to 8%), then takes the best left that still lets it fill every
     starter; `BENCH_EARLY` 1.25 and `SPARE_RUCK` 1.35 keep the interchange varied (DEF, MID, FWD; a spare ruck is rare). Seeded, so a draft replays the same
@@ -269,7 +269,9 @@ This file provides full project context for Claude Code. Read this before making
     left out, or the positions tie; fixed for a draft): FWD before DEF before MID in all 28 leagues tried. Sets the board's colours, My team and every team's results
   - No RUC slot: computer teams use FLEX on a ruck, and a team's first ruck isn't a spare (rucks in the market's top 60 went 15.4 places late in a 16-team FLEX-only league, now 1.2; `mock:check` "no ruck slot", limit 10).
     With a RUC slot they still never use FLEX on one
-  - Room: `pins` in the saved draft = slots the user chose for his own players (`lib/mock/pins.ts`, Move in My team; the results keep them when it costs no points); picks numbered round.pick (2.8) or overall (#18), switched in the band (`numbers` in the saved setup), at the lower right of every square (name, positions, club code from the top); the band's controls are icons; a History tab lists the picks, latest first; an arrow slides the player list shut; column heads sort; colour switch; an ADP column appears once `fantasy_adp` has figures. One draft is kept per season: starting another replaces it
+  - Room: `pins` in the saved draft = slots the user chose for his own players (`lib/mock/pins.ts`, Move in My team; the results keep them when it costs no points); picks numbered round.pick (2.8) or overall (#18), switched in the band (`numbers` in the saved setup), at the lower right of every square (name, positions, club code from the top); the band's controls are icons; a History tab lists the picks, latest first; an arrow slides the player list shut; column heads sort; colour switch; an ADP column appears once `fantasy_adp` has figures. One draft is kept per season: starting another replaces it; setup can delete it ("Delete draft", asks first)
+  - A new draft opens with the siren and holds the first pick until it is over (`SIREN_MS` 3600, sound on or off; Pause stops it and Resume starts it again, Skip to my pick ends it). Sounds (`lib/mock/sound.ts`: Web Audio, plus the recorded siren `public/sounds/siren.mp3`; `sound` in the saved setup, on by default, switched in the band)
+  - Market lists are data, not code: a deploy never carries them. Load each new copy locally **and** on live (`./prod.sh run python data_pipeline/load_market_ranks.py ...`); an empty table silently falls back to our own order
   - Results: league table by best starting side on our own projections, by position, best value and reaches, any team, CSV; no letter grades (developer's call)
   - Checks: data_pipeline 777 tests; backend 215; Vitest 781; lint/typecheck clean; `mock:check` 9; Playwright mock-draft, about-text, fantasy, fantasy-draft, fantasy-list 49 passed, 3 skipped (desktop + phone). `DESIGN.md` gained a Mock Draft section; `/about/fantasy#mock-draft`
   - Next: a difficulty setting (constants in `lib/mock/opinions.ts`), an ADP fetcher once a platform publishes one
@@ -338,6 +340,19 @@ This file provides full project context for Claude Code. Read this before making
     Re-check rucks after 2027: clubs whose second ruck took 25%+ of the ruck contests were 24% / 26% of club games in 2024 / 2025 but 51% in 2026 (55% in 2022), two main rucks named together
     9% / 11% -> 26%, main rucks' average 90.2 -> 82.2 (developer: centre ball-up rule change before 2026), so 2015–2018 may understate it
   - `HOLDOUT_LOOKS` 6, `REPLAY_LOOKS` 4, `WET_LOOKS` 3. Old model files still load and predict the same; the old code can't use the new files (deploy code before uploading models)
+- This round's Players table (`general-refinements`, 2026-12-30): Player, Pos, Proj (2 dp), Opp, DvP, season avg, L5, L3, L1, L3 v Opp, L3 Venue, range. `/api/fantasy/round` games gain `form` (scores
+  before that game: home-and-away, 2012 on, any club) and `dvp` (`match_ups` in `backend/app/dvp.py`: the DvP page's season figure, from games before the round only; this season's from Round 2, last season's up to Round 1, `dvp_season`;
+  `dvp_rounds` = rounds behind it, with a "noisy" note under 5, `DVP_SETTLED`: 2021–2026 correlation with the rest of the season 0.14 / 0.22 / 0.30 / 0.34 / 0.34 / 0.37 after 1–6 rounds, last season's about 0.35–0.4; of his AFL Fantasy positions, the line he played most in his last 5 games). Descriptive only: no projection uses them
+- Club chips and colours (`general-refinements`, 2026-12-30): every club chip has a guernsey tag beside its code (`frontend/lib/guernsey.ts`, drawn by `components/club-swatch.tsx`: `ClubSwatch`, `ClubChip`; one CSS rule per club from the
+  root layout, so long lists gain no elements), in the club's own colours, never the clash colour. Club colours in `lib/teams.ts` are the developer's list (`colour`, `clash`, `third`). `readableTextOn` picks white from 4:1 up (Port Adelaide 4.0, St Kilda 4.4). A new
+  club needs a drawing there, or its chip is plain. The tips' bars (`TeamFields`: home, Brownlow games, fantasy By game) wear the same guernsey as a 24px cap at each outer end, left off a field under 30px wide
+- Lost clicks fixed (2026-12-30): `TopScrollbar` (seven tables) made room for its bar only once the page's code ran, so /brownlow's sheet dropped 25px just after it was drawn, on load and on every round change; a click under way then was lost
+  (not a hydration delay, as first thought). Its 18px strip is now always there. Don't let anything appear above a table after load; `e2e/brownlow.spec.ts` checks the sheet never moves. Links to a game (`#game-…`) opened, refreshed or shared
+  never scrolled to it, as the page is streamed and the game arrives after the browser looks: `components/scroll-to-hash.tsx` does it. Any streamed page with `#` links into its content needs it
+- Changelog (`general-refinements`, 2026-12-30): `/about/changelog`, a static page from `frontend/lib/changelog.ts` (New Feature | Model only, developer's call; newest first, dated by the day merged to `main`).
+  Written by hand, never automatic: **after every change, check whether it needs an entry, and add one in the same piece of work for every new feature or model change** (not small improvements, fixes or ideas tested and left out): plain English, a model change with its measured effect; never the names behind `source1` / `source2`
+- Support page (2026-12-30): `/about/support`, linked in the footer; the button goes to `KOFI_URL` in `frontend/lib/site.ts` (https://ko-fi.com/behindtheposts)
+- Selects (`Select` in `components/round-picker.tsx`): a choice made before hydration was lost (shown, but no navigation); picked up on mount since 2026-12-30
 - With / without (`backlog-implementation-2`, 2026-12-28; spec `docs/superpowers/specs/2026-12-28-fantasy-with-without-design.md`, plan of the same name): `/fantasy/with-without`,
   descriptive only (no projection uses it). Who benefits (default: pick a missing player, every current teammate with and without him) | One player (his games with and without each
   teammate who played for the club this season or last; those off its list tagged "Now GEE" or "Former"). Points, centre bounce, kick-in and ruck shares; a row opens the games without him (latest 20).
@@ -630,6 +645,7 @@ afl-analytics-hub/
 ├── .github/workflows/deploy.yml # Deploy on merge to main: ghcr images, deploy.sh through AWS SSM, Vercel hook; rollback input
 ├── .github/scripts/ssm-deploy.sh # the Deploy workflow's server step (SSM send + wait)
 ├── .github/pull_request_template.md # migration / live models / one-off steps checklist
+├── .github/FUNDING.yml         # the repo's Sponsor button (Ko-fi)
 ├── prod.sh                     # the PC's only door to live: run / upload-models / refresh-local / psql (see Hosting)
 ├── prod.env.example            # template for prod.env (gitignored; server address, no secrets)
 │
@@ -771,9 +787,9 @@ afl-analytics-hub/
 ├── docs/superpowers/           # Design specs (specs/) and implementation plans (plans/)
 │                               # NOTE: currently gitignored. See "Known housekeeping" below
 │
-└── frontend/                   # Next.js application (no club logos: codes on club colours)
+└── frontend/                   # Next.js application (no club logos: codes on club colours, chips with a guernsey tag)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
-    ├── app/                    # page.tsx (home), api/squiggle/tips/route.ts (public tips feed, JSON), about/ (model; ladder/, brownlow/, fantasy/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
+    ├── app/                    # page.tsx (home), api/squiggle/tips/route.ts (public tips feed, JSON), about/ (model; ladder/, brownlow/, fantasy/, changelog/, support/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
     │                           # fantasy/ (layout.tsx sub-nav; list/ pre-draft list page + loading; trends/ page + loading; data/ fantasy data page + loading (/fantasy/roles redirects); dpp-watch/ DPP watch page + loading; with-without/ with / without page + loading; mock-draft/ mock draft setup; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), draft-room/ (the mock draft itself, no site header), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch,
     │                           # fantasy-{board,settings,round-games,round-strip,player-panel,panel-shell,working,history-chart,range-bar} ...,
@@ -806,10 +822,6 @@ afl-analytics-hub/
 ### Known housekeeping (open items)
 - `.gitignore` excludes `docs/superpowers/*`, so the Elo spec and plan referenced throughout this file are **not version-controlled**. Consider removing that ignore line
 - The tips page scrolls sideways by 18px on a 320px-wide screen (seen 2026-12-27; not from the record strip)
-- `/brownlow`: a click on a round button or vote cell in the first moment after the page loads is lost (no request, no navigation). Dev server,
-  2026-12-27: 5 of 6 immediate clicks lost, 0 of 6 after a 3 s wait, so probably before React has hydrated; not checked on the live site.
-  `e2e/brownlow.spec.ts` fails on it now and then ("choosing a round", "a played cell opens", "clicking the Win heading"). Parked by the
-  developer: look at `components/sheet-links.tsx`, `components/brownlow-round-picker.tsx` and the page's hydration time
 
 ---
 
@@ -910,8 +922,8 @@ python data_pipeline/replay_fantasy_season.py --final # by hand: only each repla
 Rscript data_pipeline/fetch_injury_list.R      # AFL.com.au injury list -> raw_afl_injury_list (--backfill 2020: Wayback, ~3.5 h)
 python data_pipeline/load_injury_list.py       # injury list snapshots -> injury_reports (seconds)
 Rscript data_pipeline/fetch_market_tips.R      # bookmakers' tips (Squiggle "Punters") -> raw_squiggle_tips (--all: 2022 on; seconds)
-python data_pipeline/load_market_ranks.py --season 2027 --source keeppod --as-of 2026-12-29 data_pipeline/data/market/keeppod.txt # by hand, for each new copy: mock draft rankings
-python data_pipeline/load_market_ranks.py --season 2027 --source keeper --as-of 2026-12-22 data_pipeline/data/market/keeper.csv
+python data_pipeline/load_market_ranks.py --season 2027 --source source1 --as-of 2026-12-29 data_pipeline/data/market/source1.txt # by hand, for each new copy: mock draft rankings
+python data_pipeline/load_market_ranks.py --season 2027 --source source2 --as-of 2026-12-22 data_pipeline/data/market/source2.csv
 python data_pipeline/load_market_tips.py       # raw_squiggle_tips -> market_tips, linked to fixtures (display only)
 Rscript data_pipeline/fetch_weather.R          # Open-Meteo daily rain/wind per open-air ground -> raw_venue_weather (first run backfills 2012 on, ~10 min)
 python data_pipeline/load_weather.py           # raw_venue_weather -> fixture_weather (observed, else forecast)
@@ -1063,7 +1075,7 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `market_tips` | `load_market_tips.py` | One per fixture per source (`punters`): the market's home win chance and margin; rebuilt from the raw rows each load; display only |
 | `raw_venue_weather` | `fetch_weather.R` | Daily rain (mm) and max wind (km/h) per open-air ground (AFL Tables name) per local date, `kind` observed (archive) / forecast; a ground's forecast rows replaced per fetch, observed upserted; no FKs |
 | `fixture_weather` | `load_weather.py` | One per fixture at an open-air ground with weather: observed once the archive has the day, else the forecast; rebuilt each load |
-| `fantasy_market_ranks` | `load_market_ranks.py` | Rankings lists for the mock draft, per player per source (`keeppod` / `keeper`) per season and `as_of`; only the blend with our average is served (`market_rank`) |
+| `fantasy_market_ranks` | `load_market_ranks.py` | Rankings lists for the mock draft, per player per source (`source1` / `source2`) per season and `as_of`; only the blend with our average is served (`market_rank`) |
 | `fantasy_adp` | (none yet: empty) | ADP per player per platform (`afl` / `keeper`) per `as_of`; the latest `as_of` per platform is served as `adp` on `/api/fantasy/players` |
 | `player_trends` | `project_trends.py`, `seed_trends_backtest.py` | Per season x after-round (−1 = pre-season) x window (`window_games`) x source (`live` / `backtest`) x listed player: games, season/recent fantasy points, every measure's season and recent values (`measures` jsonb), `unusual` (largest standardised gap, signed; in the impact's direction when the model is used), `drivers` (jsonb), `impact` (lasting impact; filled in-season, null pre-season), `prior_games` (last-season games in the baseline), `last_round`, `games_missed`; the "model agrees" cue is computed in `frontend/lib/trends.ts` (`agrees`), not stored; live re-run replaces that round only |
 
@@ -1159,12 +1171,14 @@ main        — always working; merge a feature branch in once its tests pass
 ├── squiggle-feed                    ✅ merged (public tips feed for Squiggle: /api/squiggle/tips)
 ├── backlog-implementation           ✅ merged (backlog ideas: defence vs position, DPP watch; phone Fantasy menu; Player trends leaves out injured players)
 ├── backlog-implementation-2         ✅ merged (fantasy teammates in and out; between-season correction not adopted; with / without)
-├── fantasy-mock-draft               ← CURRENT (mock draft against computer teams)
+├── fantasy-mock-draft               ✅ merged (mock draft against computer teams)
+├── general-refinements              ← CURRENT (club guernseys and colours, This round table, mock draft sounds, changelog, support page)
 └── ...
 ```
 
 ### Rules
 - Never commit directly to `main`
+- After every change, update the changelog (`frontend/lib/changelog.ts`) if it added a feature or changed a model, and check its date is the day of the merge
 - Branch naming: `feature/`, `fix/`, `chore/`
 - Each branch = one discrete unit of work (1-3 days max)
 - Branch off `main`, merge back to `main` when the work is tested

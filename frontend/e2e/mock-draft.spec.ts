@@ -125,3 +125,20 @@ test("with setup's tab closed, leaving goes to setup in the draft's tab", async 
   await room.getByRole("link", { name: "Leave draft" }).click();
   await room.waitForURL("**/fantasy/mock-draft");
 });
+
+test("a new draft waits for the siren; deleting it from setup lets go of the open room", async ({ page, context }, info) => {
+  const phone = info.project.name === "phone";
+  const room = await start(page, context, phone, { "Your position": "1" });
+  await expect(room.getByText("Starting", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(draftButton(room)).toBeDisabled();
+  await expect(room.getByText("Your pick", { exact: true })).toBeVisible();
+  await expect(draftButton(room)).toBeEnabled();
+  const setup = phone ? await context.newPage() : page;
+  if (phone) await setup.goto("/fantasy/mock-draft");
+  else await setup.bringToFront();
+  await setup.getByRole("button", { name: "Delete draft" }).click();
+  await setup.getByRole("button", { name: "Delete it" }).click();
+  await expect(setup.getByRole("button", { name: "Resume draft" })).toHaveCount(0);
+  await room.getByRole("button", { name: "Use this tab" }).click();
+  await expect(room.getByRole("heading", { name: "No draft to show" })).toBeVisible();
+});

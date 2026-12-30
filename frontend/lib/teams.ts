@@ -1,7 +1,8 @@
 import { deltaE } from "@/lib/color";
 
 // Display data for clubs and grounds, keyed by the AFL Tables names the API returns.
-// No club logos (AFL trademarks): clubs are shown as a three-letter code on the club colour.
+// Clubs are shown as a three-letter code on the club colour, the chips with a small guernsey tag (lib/guernsey.ts; six
+// carry a simplified emblem). No full club logos (AFL trademarks). Colours chosen by the developer, 2026-12-30.
 
 export type Team = {
   name: string; // full display name, e.g. "Western Bulldogs"
@@ -9,27 +10,28 @@ export type Team = {
   code: string; // three letters, e.g. "WBD"
   colour: string; // primary club colour, "#rrggbb"
   clash: string; // the club's second colour, worn when its primary is too close to the other club's (see fieldColours)
+  third?: string; // a third colour, where the guernsey tag needs one (lib/guernsey.ts)
 };
 
 export const TEAMS: Record<string, Team> = {
-  Adelaide: { name: "Adelaide Crows", short: "Adelaide", code: "ADE", colour: "#002B5C", clash: "#E21937" },
-  "Brisbane Lions": { name: "Brisbane Lions", short: "Brisbane", code: "BRI", colour: "#7C003E", clash: "#0054A4" },
-  Carlton: { name: "Carlton", short: "Carlton", code: "CAR", colour: "#0E1E2D", clash: "#FFFFFF" },
+  Adelaide: { name: "Adelaide Crows", short: "Adelaide", code: "ADE", colour: "#0F1432", clash: "#FD011D", third: "#FFA903" },
+  "Brisbane Lions": { name: "Brisbane Lions", short: "Brisbane", code: "BRI", colour: "#8B0042", clash: "#1E5F9B", third: "#EDC157" },
+  Carlton: { name: "Carlton", short: "Carlton", code: "CAR", colour: "#031E2F", clash: "#FFFFFF" },
   Collingwood: { name: "Collingwood", short: "Collingwood", code: "COL", colour: "#000000", clash: "#FFFFFF" },
-  Essendon: { name: "Essendon", short: "Essendon", code: "ESS", colour: "#CC2031", clash: "#000000" },
-  Fremantle: { name: "Fremantle", short: "Fremantle", code: "FRE", colour: "#2A0D54", clash: "#FFFFFF" },
-  Geelong: { name: "Geelong Cats", short: "Geelong", code: "GEE", colour: "#1C3C63", clash: "#FFFFFF" },
-  "Gold Coast": { name: "Gold Coast Suns", short: "Gold Coast", code: "GCS", colour: "#D41A10", clash: "#FFD100" },
-  GWS: { name: "GWS Giants", short: "GWS", code: "GWS", colour: "#F47A1A", clash: "#4A4F55" },
-  Hawthorn: { name: "Hawthorn", short: "Hawthorn", code: "HAW", colour: "#4D2004", clash: "#FBBF15" },
-  Melbourne: { name: "Melbourne", short: "Melbourne", code: "MEL", colour: "#0F1131", clash: "#DA291C" },
-  "North Melbourne": { name: "North Melbourne", short: "North", code: "NTH", colour: "#013B9F", clash: "#FFFFFF" },
-  "Port Adelaide": { name: "Port Adelaide", short: "Port", code: "PTA", colour: "#00778F", clash: "#000000" },
-  Richmond: { name: "Richmond", short: "Richmond", code: "RIC", colour: "#FFD200", clash: "#000000" },
-  "St Kilda": { name: "St Kilda", short: "St Kilda", code: "STK", colour: "#C8102E", clash: "#FFFFFF" },
-  Sydney: { name: "Sydney Swans", short: "Sydney", code: "SYD", colour: "#D3231A", clash: "#FFFFFF" },
-  "West Coast": { name: "West Coast Eagles", short: "West Coast", code: "WCE", colour: "#003087", clash: "#F2A900" },
-  Footscray: { name: "Western Bulldogs", short: "Bulldogs", code: "WBD", colour: "#014896", clash: "#BD002B" },
+  Essendon: { name: "Essendon", short: "Essendon", code: "ESS", colour: "#D30000", clash: "#000000" },
+  Fremantle: { name: "Fremantle", short: "Fremantle", code: "FRE", colour: "#2A1053", clash: "#FFFFFF" },
+  Geelong: { name: "Geelong Cats", short: "Geelong", code: "GEE", colour: "#002244", clash: "#FFFFFF" },
+  "Gold Coast": { name: "Gold Coast Suns", short: "Gold Coast", code: "GCS", colour: "#BB0000", clash: "#FFDD5E" },
+  GWS: { name: "GWS Giants", short: "GWS", code: "GWS", colour: "#FF6C01", clash: "#313B43", third: "#FFFFFF" },
+  Hawthorn: { name: "Hawthorn", short: "Hawthorn", code: "HAW", colour: "#512B1B", clash: "#FFC400" },
+  Melbourne: { name: "Melbourne", short: "Melbourne", code: "MEL", colour: "#061A33", clash: "#DE0316" },
+  "North Melbourne": { name: "North Melbourne", short: "North", code: "NTH", colour: "#003CA0", clash: "#FFFFFF" },
+  "Port Adelaide": { name: "Port Adelaide", short: "Port", code: "PTA", colour: "#008AAB", clash: "#000000", third: "#FFFFFF" },
+  Richmond: { name: "Richmond", short: "Richmond", code: "RIC", colour: "#FFD202", clash: "#000000" },
+  "St Kilda": { name: "St Kilda", short: "St Kilda", code: "STK", colour: "#ED1B2E", clash: "#FFFFFF", third: "#000000" },
+  Sydney: { name: "Sydney Swans", short: "Sydney", code: "SYD", colour: "#E1251A", clash: "#FFFFFF" },
+  "West Coast": { name: "West Coast Eagles", short: "West Coast", code: "WCE", colour: "#003087", clash: "#F4A901" },
+  Footscray: { name: "Western Bulldogs", short: "Bulldogs", code: "WBD", colour: "#0039A6", clash: "#C60C30", third: "#FFFFFF" },
 };
 
 const UNKNOWN_COLOUR = "#4B5563";

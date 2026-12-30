@@ -10,15 +10,18 @@ import { PickBoard } from "@/components/mock/pick-board";
 import { PlayerList } from "@/components/mock/player-list";
 import { RoomBand } from "@/components/mock/room-band";
 import { HEAD, HistoryPanel, NeedsLine, QueuePanel, TeamPanel } from "@/components/mock/side-panels";
+import { useDraftSounds } from "@/components/mock/use-draft-sounds";
 import { useMockDraft } from "@/components/mock/use-mock-draft";
 import { SEGMENT, segmentState } from "@/components/segmented";
 import type { FantasyBoard } from "@/lib/api";
 import { readList } from "@/lib/list/storage";
 import { isUsersPick, pick, skipToUser, undo } from "@/lib/mock/engine";
 import { moveTo } from "@/lib/mock/pins";
+import { hush, play } from "@/lib/mock/sound";
 import { newDraft } from "@/lib/mock/start";
 import { isFinished } from "@/lib/mock/types";
 import { mockView, positionValue } from "@/lib/mock/view";
+import { SITE_NAME } from "@/lib/site";
 
 const WIDE = "(min-width: 1024px)";
 const watchWide = (heard: () => void) => {
@@ -53,6 +56,11 @@ export function DraftRoom({ board }: { board: FantasyBoard }) {
   }, [room.loaded, board.season]);
   const averages = useMemo(() => new Map(board.players.map((p) => [p.player_id, p.expected_season_avg])), [board]);
 
+  useDraftSounds(draft === null || !room.owned ? null : {
+    id: draft.id, picks: draft.picks.length, starting: room.starting, paused: room.paused, yours: isUsersPick(draft), over: isFinished(draft),
+    secondsLeft: room.secondsLeft,
+  }, setup?.sound !== false);
+
   if (!room.loaded) return <main className="p-6 text-sm text-muted">Loading your draft…</main>;
   if (!draft || !engine || !setup || !view) {
     return (
@@ -68,7 +76,7 @@ export function DraftRoom({ board }: { board: FantasyBoard }) {
   const act = (next: typeof draft) => {
     if (!readOnly && next !== draft) change(next);
   };
-  const canDraft = isUsersPick(draft);
+  const canDraft = isUsersPick(draft) && !room.starting;
   const onDraft = (id: string) => {
     if (!canDraft) return;
     room.setPaused(false);                      // picking is as good as pressing Resume
@@ -78,17 +86,16 @@ export function DraftRoom({ board }: { board: FantasyBoard }) {
     ...draft, queue: draft.queue.includes(id) ? draft.queue.filter((q) => q !== id) : [...draft.queue, id],
   });
   const again = () => {
-    change(newDraft({
+    room.restart(newDraft({
       season: draft.season, rows: board.players, seed: Math.floor(Math.random() * 2 ** 31), now: new Date(),
       setup: { ...setup, league: draft.league, order: draft.order, timer: draft.timer,
         position: setup.position === "random" ? "random" : draft.userTeam + 1 },
     }));
-    room.setPaused(false);
   };
 
   const players = (
-    <PlayerList view={view} listOrder={listOrder} queue={draft.queue} canDraft={canDraft} readOnly={readOnly}
-                season={draft.season} order={draft.order} onDraft={onDraft} onQueue={onQueue} />
+    <PlayerList draft={draft} view={view} listOrder={listOrder} canDraft={canDraft} readOnly={readOnly}
+                onDraft={onDraft} onQueue={onQueue} />
   );
   const boardPanel = <PickBoard draft={draft} positions={view.positions} numbers={setup.numbers} />;
   // Board on top has no tabs: Queue and History share a column, their names its heading.
@@ -104,7 +111,7 @@ export function DraftRoom({ board }: { board: FantasyBoard }) {
     </div>
   ) : undefined;
   const history = <HistoryPanel draft={draft} players={engine.players} numbers={setup.numbers} head={head} />;
-  const queue = <QueuePanel head={head} queue={draft.queue} players={engine.players} canDraft={canDraft} readOnly={readOnly}
+  const queue = <QueuePanel head={head} draft={draft} players={engine.players} positions={view.positions} canDraft={canDraft} readOnly={readOnly}
                             onDraft={onDraft} onChange={(q) => act({ ...draft, queue: q })} />;
   const team = <TeamPanel team={view.team} players={engine.players} readOnly={readOnly}
                           onMove={(id, group) => act(moveTo(draft, id, group, view.team))} />;
@@ -142,9 +149,21 @@ export function DraftRoom({ board }: { board: FantasyBoard }) {
 
   return (
     <main className="flex h-dvh flex-col">
-      <RoomBand draft={draft} setup={setup} paused={room.paused} readOnly={readOnly} secondsLeft={room.secondsLeft}
-                onPause={() => room.setPaused(!room.paused)} onSkip={() => act(skipToUser(draft, engine))}
-                onUndo={() => act(undo(draft))} onSetup={room.setSetup} />
+      <RoomBand draft={draft} setup={setup} paused={room.paused} readOnly={readOnly} secondsLeft={room.secondsLeft} starting={room.starting}
+                onPause={() => {
+                  hush();
+                  room.setPaused(!room.paused);
+                }} onSkip={() => {
+                  hush();
+                  room.begin();                 // no need to wait for the siren
+                  act(skipToUser(draft, engine));
+                }}
+                onUndo={() => act(undo(draft))} onSetup={room.setSetup}
+                onSound={() => {
+                  const sound = setup.sound === false;
+                  room.setSetup({ ...setup, sound });
+                  if (sound) play("turn");      // so switching it on is heard
+                }} />
       {readOnly ? (
         <p role="status" className="flex flex-wrap items-center gap-3 border-b border-rule px-4 py-2 text-sm">
           This draft is open in another tab. <button type="button" className={button} onClick={room.takeOver}>Use this tab</button>
@@ -159,6 +178,12 @@ export function DraftRoom({ board }: { board: FantasyBoard }) {
         <div className="relative min-h-0 overflow-auto">
           <MockResults key={draft.id} draft={draft} view={view} averages={averages} numbers={setup.numbers} readOnly={readOnly} onAgain={again} />
           <div className="p-4">{boardPanel}</div>
+          {/* The room has no site footer. A new tab, so the results stay open. */}
+          <p className="px-4 pt-2 pb-6 text-xs leading-5 text-muted">
+            Enjoyed the mock draft? {SITE_NAME} is a free hobby project.{" "}
+            <a href="/about/support" target="_blank" aria-label="Support the site (opens in a new tab)"
+               className="font-semibold text-ink underline">Support the site</a>
+          </p>
         </div>
       ) : (
         <>

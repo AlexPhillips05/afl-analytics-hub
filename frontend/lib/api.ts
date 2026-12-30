@@ -331,6 +331,14 @@ export type FantasyGameRow = {
   home?: boolean | null; // his club at home
 };
 
+/** What a player scored before a game, latest first (home-and-away games since 2012). */
+export type FantasyForm = {
+  last: number[]; // his last 5
+  opponent: [season: number, score: number][]; // his last 3 against this opponent
+  venue: [season: number, score: number][]; // his last 3 at this ground
+  this_season?: [average: number, games: number] | null;
+  last_season?: [average: number, games: number] | null;
+};
 export type FantasyEstimate = {
   fixture_id: string;
   player_id: string | null;
@@ -346,6 +354,9 @@ export type FantasyEstimate = {
   team: string | null;
   // This round: the expected score adjusted for 5mm+ of rain at the ground (null or absent: none)
   wet_expected_score?: number | null;
+  form?: FantasyForm | null; // This round only
+  // This round only: points above or below their usual scores that players in his position score against his opponent
+  dvp?: { position: string; diff: number } | null;
   // Client only (lib/weather.ts applyWet): the estimate as the model gave it, before the wet adjustment
   unadjusted?: FantasyEstimate;
   start_time: string | null; // ISO 8601, UTC
@@ -389,7 +400,11 @@ export type FantasyFixture = {
 /** Daily weather at a fixture's ground (Open-Meteo): observed once the archive has the day, else the forecast. */
 export type FixtureWeather = { kind: "observed" | "forecast"; rain_mm: number | null; wind_kmh: number | null };
 
-export type FantasyRound = { season: number; round: number; fixtures: FantasyFixture[]; games: FantasyEstimate[] };
+export type FantasyRound = {
+  season: number; round: number; fixtures: FantasyFixture[]; games: FantasyEstimate[];
+  dvp_season?: number | null; // the season the match-ups (`dvp`) are from
+  dvp_rounds?: number | null; // rounds of this season behind them; null when they are last season's
+};
 
 export const getFantasySeasons = () => get<FantasySeason[]>("/api/fantasy/seasons");
 export const getFantasyBoard = (p: {
