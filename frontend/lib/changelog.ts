@@ -1,0 +1,313 @@
+/**
+ * The site's changelog (/about/changelog), newest first: new features and model changes only (developer's call: no small
+ * improvements, fixes or ideas tested and left out). `date` is the day it was merged. Give a model change its measured
+ * effect. Nothing here may name the outside lists behind the mock draft's order.
+ */
+export type ChangeKind = "new" | "model";
+
+export type Change = {
+  kind: ChangeKind;
+  title: string;
+  text: string;
+  link?: { href: string; label: string };
+};
+
+export type ChangeDay = { date: string; changes: Change[] };
+
+export const CHANGE_KINDS: Record<ChangeKind, { label: string; meaning: string }> = {
+  new: { label: "New Feature", meaning: "A new page or feature" },
+  model: { label: "Model", meaning: "A change to how the numbers are worked out" },
+};
+
+/** The day the site opened to the public. */
+export const SITE_LIVE = "2026-12-26";
+
+export const CHANGELOG: ChangeDay[] = [
+  {
+    date: "2026-12-30",
+    changes: [
+      {
+        kind: "new",
+        title: "Recent form and match-ups in This round",
+        text: "The Players table shows each player's season average, his last 5, 3 and 1 games, his last 3 against this opponent and at this venue, and how his position scores against the opponent. They are there to read: the projections don't use them.",
+        link: { href: "/fantasy?view=round", label: "This round" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-29",
+    changes: [
+      {
+        kind: "new",
+        title: "Mock draft",
+        text: "Practise a snake draft against computer teams that each have their own opinion of the players, then compare every team's results.",
+        link: { href: "/about/fantasy#mock-draft", label: "How the mock draft works" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-28",
+    changes: [
+      {
+        kind: "model",
+        title: "Fantasy: teammates in and out",
+        text: "Next-game projections now allow for who else is named in the midfield, and ruckmen have a model of their own that also looks at the other rucks named. On 2022 to 2026 the average miss for ruckmen fell from 17.6 to 17.2 points.",
+        link: { href: "/about/fantasy#next-game", label: "How the next game is projected" },
+      },
+      {
+        kind: "new",
+        title: "With / without",
+        text: "How players score, and how their roles change, when a teammate is missing.",
+        link: { href: "/fantasy/with-without", label: "With / without" },
+      },
+      {
+        kind: "new",
+        title: "DPP watch: position updates and reasons",
+        text: "Every position AFL Fantasy added in a season beside what DPP watch had said, and a possible reason when a player's role changes.",
+        link: { href: "/fantasy/dpp-watch?view=updates", label: "Position updates" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-27",
+    changes: [
+      {
+        kind: "new",
+        title: "DPP watch",
+        text: "Players whose recent role isn't one of their AFL Fantasy positions, so they may gain a new one.",
+        link: { href: "/fantasy/dpp-watch", label: "DPP watch" },
+      },
+      {
+        kind: "new",
+        title: "Defence vs position",
+        text: "How defenders, midfielders, rucks and forwards score against each club, compared with their usual scores.",
+        link: { href: "/fantasy/data?stat=dvp", label: "Defence vs position" },
+      },
+    ],
+  },
+  {
+    date: SITE_LIVE,
+    changes: [
+      {
+        kind: "new",
+        title: "Behind the Posts goes live",
+        text: "The site opened at behindtheposts.au. Tips and projections update themselves after each round, when teams are named and shortly before each game.",
+      },
+      {
+        kind: "model",
+        title: "Fantasy: wet weather",
+        text: "This round's scores are adjusted when 5mm or more of rain is forecast at an open-air ground: fewer marks, more tackles. In wet games from 2022 to 2026 the average miss fell from 16.1 to 16.0 points. Tips don't use weather, as it made no difference to them.",
+        link: { href: "/about/fantasy#wet-weather", label: "Wet weather" },
+      },
+      {
+        kind: "model",
+        title: "Past ladder projections allow for team selection",
+        text: "Replays of 2022 to 2026 now use the lineups that could have been expected at the time, as the live ladder does.",
+        link: { href: "/about/ladder#past-seasons", label: "Past seasons" },
+      },
+      {
+        kind: "new",
+        title: "Bookmakers' tips beside ours",
+        text: "The bookmakers' record, and a note under any game where they tip the other club. They are for comparison only: the model never uses odds.",
+      },
+      {
+        kind: "new",
+        title: "Ladder movement",
+        text: "Arrows show how many places each club has moved since the round before.",
+        link: { href: "/ladder", label: "Ladder" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-24",
+    changes: [
+      {
+        kind: "new",
+        title: "Pre-draft list",
+        text: "Put every player in your own order with tiers, then use the list in draft mode.",
+        link: { href: "/fantasy/list", label: "Pre-draft list" },
+      },
+      {
+        kind: "new",
+        title: "Fantasy data",
+        text: "Fantasy points, centre bounces, kick-ins and ruck contests for every player, round by round, from 2021.",
+        link: { href: "/fantasy/data", label: "Fantasy data" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-23",
+    changes: [
+      {
+        kind: "new",
+        title: "Player trends",
+        text: "Who is moving: recent games against the season average, with a model that estimates how much of a change will last.",
+        link: { href: "/about/fantasy#trends", label: "How trends work" },
+      },
+      {
+        kind: "model",
+        title: "Fantasy: players returning from a break",
+        text: "Projections are 2 to 3% lower for the first game of a season and for the first games back after missing some.",
+      },
+      {
+        kind: "model",
+        title: "Fantasy: more accurate score ranges",
+        text: "The 10 to 90% range is now set from how far past projections missed. It held 80% of actual scores from 2022 to 2026, up from 76%; the target is 80%.",
+      },
+      {
+        kind: "new",
+        title: "Ladder, round by round",
+        text: "Replay the projected ladder after any round from 2022, and sort it by any column.",
+        link: { href: "/ladder", label: "Ladder" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-21",
+    changes: [
+      {
+        kind: "new",
+        title: "Fantasy draft mode",
+        text: "Mark players as taken or yours on draft day, and values update for whoever is left. Rankings can be imported and exported as CSV files, and leagues can have FLEX places.",
+        link: { href: "/fantasy?draft=1", label: "Draft mode" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-18",
+    changes: [
+      {
+        kind: "model",
+        title: "Tips allow for who's playing",
+        text: "Each club's rating is adjusted for the players named, and each game lists the ins and outs that matter most. On 2022 to 2026 tipping rose from 70.3% to 70.8%, and the average margin miss fell from 26.0 to 25.8 points.",
+        link: { href: "/about#lineups", label: "Who's playing" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-17",
+    changes: [
+      {
+        kind: "model",
+        title: "Fantasy: injuries and chance of playing",
+        text: "Season projections use the AFL.com.au injury list and a better estimate of how many games each player will play. The range for season totals held 80% of actual totals from 2022 to 2026, up from 54%.",
+        link: { href: "/about/fantasy#season", label: "How the season is projected" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-16",
+    changes: [
+      {
+        kind: "new",
+        title: "Fantasy page",
+        text: "Draft rankings in tiers with likely ranges, league settings, a panel for every player and this round's projected scores.",
+        link: { href: "/fantasy", label: "Fantasy" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-15",
+    changes: [
+      {
+        kind: "model",
+        title: "First fantasy models",
+        text: "One model projects each player's next game and another the rest of his season. On 2022 to 2026 the next-game average miss was 16.5 points, against 17.3 for a weighted average of recent scores.",
+        link: { href: "/about/fantasy#tested", label: "How they were tested" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-13",
+    changes: [
+      {
+        kind: "new",
+        title: "Brownlow page",
+        text: "The count sheet: expected votes for each player in each round, the projected count and every game's likely vote-getters.",
+        link: { href: "/brownlow", label: "Brownlow" },
+      },
+      {
+        kind: "model",
+        title: "Brownlow: expected totals corrected",
+        text: "A player's expected total no longer drops below the votes he is already estimated to have.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-12",
+    changes: [
+      {
+        kind: "model",
+        title: "First Brownlow models",
+        text: "One model estimates each game's 3, 2 and 1 votes, and a simulation plays out the rest of the count.",
+        link: { href: "/about/brownlow", label: "How the count is estimated" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-11",
+    changes: [
+      {
+        kind: "new",
+        title: "Ratings page",
+        text: "Every club's rating after each game of a season, from 2000.",
+        link: { href: "/ratings", label: "Ratings" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-10",
+    changes: [
+      {
+        kind: "new",
+        title: "Projected ladder",
+        text: "Where each club is likely to finish, from playing out the season 10,000 times.",
+        link: { href: "/ladder", label: "Ladder" },
+      },
+      {
+        kind: "model",
+        title: "Ladder: less certain chances",
+        text: "Each simulated season now allows for the model having misjudged each club. Before that, pre-season chances for the top clubs were too high.",
+        link: { href: "/about/ladder#how-the-ladder-is-projected", label: "How the ladder is projected" },
+      },
+    ],
+  },
+  {
+    date: "2026-12-09",
+    changes: [
+      {
+        kind: "new",
+        title: "Tips page",
+        text: "The first version of the site: each round's tips, locked at the first bounce, with the working behind every one and a tested record for 2022 to 2026.",
+        link: { href: "/", label: "Tips" },
+      },
+    ],
+  },
+  {
+    date: "2026-11-18",
+    changes: [
+      {
+        kind: "model",
+        title: "Ratings tuned",
+        text: "The rating settings were fitted to past seasons. On 2022 to 2026, which the fitting never saw, tipping rose from 69.1% to 70.3%.",
+      },
+    ],
+  },
+  {
+    date: "2026-11-14",
+    changes: [
+      {
+        kind: "model",
+        title: "First tipping model",
+        text: "A rating for every club, updated after each game since 2000, with an advantage for each club at each ground.",
+        link: { href: "/about#ratings", label: "How ratings work" },
+      },
+    ],
+  },
+];
+
+/** "30 December 2026" for a changelog day: a calendar date, so the same in every time zone. */
+export function changelogDate(date: string): string {
+  return new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(`${date}T00:00:00Z`));
+}

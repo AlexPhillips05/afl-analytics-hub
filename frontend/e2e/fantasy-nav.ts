@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
-/** The Fantasy sub-navigation with every page in view: on phones it folds into one line, opened here. */
-export async function openFantasyNav(page: Page) {
-  const nav = page.getByRole("navigation", { name: "Fantasy" });
+/** A section's sub-navigation with every page in view: on phones a long one folds into one line, opened here. */
+export async function openSubNav(page: Page, name: "Fantasy" | "About") {
+  const nav = page.getByRole("navigation", { name });
   const button = nav.getByRole("button");
   await expect(nav).toBeVisible();
   if (await button.isVisible()) {
@@ -14,3 +14,5 @@ export async function openFantasyNav(page: Page) {
   }
   return nav;
 }
+
+export const openFantasyNav = (page: Page) => openSubNav(page, "Fantasy");
