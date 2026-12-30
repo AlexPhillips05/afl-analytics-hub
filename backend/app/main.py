@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from app import queries
 from app.brownlow import PlayerGame, sheet_cells
 from app.db import get_conn
-from app.dvp import MIN_TOG, DvpRow, build_dvp, prepare
+from app.dvp import MIN_TOG, DvpRow, build_dvp, match_ups, prepare
 from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
                          STARTER_LIMITS, BASES, ADP_PLATFORMS, points_per_game, points_per_round, vorp)
 from app.queries import FANTASY_ESTIMATE_STATS
@@ -486,7 +486,9 @@ def _estimate(row, with_player: bool) -> dict:
     base["stats"] = dict(zip(FANTASY_ESTIMATE_STATS, row[stats_at:end]))
     extra = row[end:]
     if with_player:
-        base["team"], base["wet_expected_score"] = extra
+        base["team"], base["wet_expected_score"], last, opponent, venue, this_season, last_season = extra
+        base["form"] = {"last": last or [], "opponent": opponent or [], "venue": venue or [],
+                        "this_season": this_season, "last_season": last_season}
     else:
         start, base["opponent"], base["home"], *played = extra
         if played:                                   # a backtest game: its round and what he scored
@@ -528,8 +530,35 @@ def fantasy_round(season: int, round: int, conn=Depends(get_conn)):
                          (r[0], r[1].astimezone(timezone.utc), *r[2:9])),
                      weather=dict(kind=r[9], rain_mm=r[10], wind_kmh=r[11]) if r[9] else None)
                 for r in queries.fantasy_round_fixtures(conn, season, round)]
-    return {"season": season, "round": round, "fixtures": fixtures,
-            "games": [_estimate(r, with_player=True) for r in rows]}
+    games = [_estimate(r, with_player=True) for r in rows]
+    dvp_season, dvp_rounds, dvp = _round_dvp(conn, season, round, fixtures, games)
+    for g in games:
+        g["dvp"] = dvp.get(g["player_id"])
+    return {"season": season, "round": round, "fixtures": fixtures, "games": games, "dvp_season": dvp_season,
+            "dvp_rounds": dvp_rounds}
+
+
+def _round_dvp(conn, season: int, round_: int, fixtures: list[dict],
+               games: list[dict]) -> tuple[int | None, int | None, dict[str, dict]]:
+    """(the season the figures are from, its rounds behind them, {player: {position, diff}}) from games before the round
+    only: this season's from Round 2; last season's (rounds None) up to Round 1, as only some clubs play the Opening
+    Round, and while nothing has been played."""
+    if not games:
+        return None, None, {}
+    start, played = queries.round_start(conn, season, round_)
+    current = round_ > 1 and played > 0
+    source = season if current else season - 1
+    if source < ROLE_FIRST_SEASON:
+        return None, None, {}
+    clubs = {f["fixture_id"]: (f["home"], f["away"]) for f in fixtures}
+    opponents = {}
+    for g in games:
+        home, away = clubs[g["fixture_id"]]
+        if g["team"] in (home, away):
+            opponents[g["player_id"]] = away if g["team"] == home else home
+    rows = [row for r in queries.dvp_games(conn, source) if (row := DvpRow(*r)).date < start]
+    positions = queries.positions_in_force(conn, season, round_)
+    return source, played if current else None, match_ups(*prepare(rows, source), positions, opponents)
 
 
 @app.get("/api/fantasy/trends/seasons", response_model=list[TrendSeason])
