@@ -28,6 +28,19 @@ export const CHANGELOG: ChangeDay[] = [
     changes: [
       {
         kind: "new",
+        title: "Byes in the draft tools",
+        text: "Show each player's bye on the rankings and your pre-draft list. The mock draft counts who you have off each "
+          + "bye round, tells you when the rest can't fill a side, and gives every team's worst bye in the results.",
+        link: { href: "/about/fantasy#bye-planner", label: "How it works" },
+      },
+      {
+        kind: "new",
+        title: "Bye planner",
+        text: "Every club's bye, and which of the top 100 fantasy players miss each round, for every season from 2022.",
+        link: { href: "/fantasy/byes", label: "Bye planner" },
+      },
+      {
+        kind: "new",
         title: "Recent form and match-ups in This round",
         text: "The Players table shows each player's season average, his last 5, 3 and 1 games, his last 3 against this opponent and at this venue, and how his position scores against the opponent. They are there to read: the projections don't use them.",
         link: { href: "/fantasy?view=round", label: "This round" },

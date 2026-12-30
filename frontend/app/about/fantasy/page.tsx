@@ -234,7 +234,7 @@ export default function AboutFantasyPage() {
           A page for ranking players your own way before the draft. It is saved in this browser, one list per
           season, so it needs no account and nothing is sent to the site. Drag a player to a new place (by mouse, or
           press and hold on a phone), or type a rank in his box. Add tier breaks where you see a drop, start from the
-          model&apos;s order or from a platform&apos;s ADP, and export the list as a CSV. Import that file again to
+          model&apos;s order, the mock draft&apos;s market rank or a platform&apos;s ADP, and export the list as a CSV. Import that file again to
           bring the list back, here or in another browser.
         </p>
         <p>
@@ -454,6 +454,33 @@ export default function AboutFantasyPage() {
           This season and last held up better than going back further. This season alone was level with it for points and
           better for centre bounces and kick-ins, but it has far fewer comparisons, so try it later in a season. None of this feeds the projections: the
           next-game model has its own allowance for missing ruckmen and midfielders.
+        </p>
+      </Section>
+
+      <Section id="bye-planner" title="Bye planner">
+        <p>
+          <strong>What is shown.</strong>{" "}
+          The clubs with no game in each home-and-away round, and how many of the 100 players with the highest projected
+          average are at those clubs. Positions are AFL Fantasy&apos;s, and a player with two counts in both. It
+          doesn&apos;t allow for injuries.
+        </p>
+        <p>
+          <strong>Earlier seasons.</strong>{" "}
+          These go back to 2022 and use that year&apos;s pre-season projection and positions, so they show what you would have had
+          to go on at the draft. The latest season uses our latest projection. Missing the Opening Round isn&apos;t
+          counted as a bye.
+        </p>
+        <p>
+          <strong>On the other fantasy pages.</strong>{" "}
+          Byes can be switched on for the season rankings, draft mode, the pre-draft list and the mock draft, and show only
+          the ones still to come. The rankings for a round list the best players off that week. They are for you to weigh up: the
+          order, the tiers and the computer teams&apos; picks take no account of which week a bye falls in.
+        </p>
+        <p>
+          <strong>&ldquo;1 short&rdquo; in the mock draft.</strong>{" "}
+          It means that with everyone on that bye out, the rest of the team would leave one starting spot empty. It counts
+          players who can cover more than one position, and starts once you have enough players for a full side. A ruck
+          with no backup isn&apos;t counted, because most teams carry only one.
         </p>
       </Section>
 
