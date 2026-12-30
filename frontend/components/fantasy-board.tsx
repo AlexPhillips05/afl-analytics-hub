@@ -137,7 +137,7 @@ export const ruled = "border-b border-rule";
 export const num = `${ruled} px-2 py-1 text-right text-sm whitespace-nowrap`;
 export const headBase = "pb-2 align-bottom text-xs font-semibold tracking-wide uppercase whitespace-nowrap";
 // Phones: the range box scrolls in after the pinned name, the positions and the average.
-const RANGE_WIDTH = "w-[6.875rem] min-w-[6.875rem] sm:w-36 sm:min-w-36 lg:w-80 lg:min-w-80";
+const RANGE_WIDTH = "w-[6.875rem] min-w-[6.875rem] sm:w-36 sm:min-w-36 lg:w-64 lg:min-w-64";
 // Draft mode: narrower from 1024px (the row's buttons take the width), wider again beside My team from 1440px.
 const DRAFT_RANGE_WIDTH = "w-[6.875rem] min-w-[6.875rem] sm:w-36 sm:min-w-36 lg:w-44 lg:min-w-44 "
   + "min-[90rem]:w-48 min-[90rem]:min-w-48";
@@ -241,9 +241,9 @@ function LastSeasonCell({ row, season }: { row: FantasyPlayerRow; season: number
   );
 }
 
-function PlayerRow({ row, rank, taken, tags, actions, index, scale, params, marks, bye, open, rangeWidth, season }: {
+function PlayerRow({ row, rank, taken, tags, actions, index, scale, params, marks, bye, open, rangeWidth, season, hundred }: {
   row: FantasyPlayerRow; rank: number | null; taken: boolean; tags: string[]; actions?: ReactNode; index: number; scale: Scale; params: FantasyParams; marks: boolean; bye: string | null;
-  open: boolean; rangeWidth: string; season: number;
+  open: boolean; rangeWidth: string; season: number; hundred: boolean;
 }) {
   const totalRange = row.season_total_p10 === row.season_total_p90
     ? undefined
@@ -269,6 +269,7 @@ function PlayerRow({ row, rank, taken, tags, actions, index, scale, params, mark
         </div>
       </td>
       <LastSeasonCell row={row} season={season} />
+      {hundred ? <td className={num}>{formatChance(row.p_avg_100 ?? null)}</td> : null}
       <td className={num}>{row.expected_games_remaining.toFixed(1)}</td>
       <td className={num} title={totalRange}>
         {whole(row.expected_season_total)}
@@ -295,7 +296,8 @@ function TierRule({ label, columns }: { label: string; columns: number }) {
   );
 }
 
-const COLUMNS = 10;
+/** Without the 100+ % column, which shows once the projection carries chances. */
+const BASE_COLUMNS = 10;
 
 /**
  * A column head that sorts the board by its column, highest first (as the Sort select; the board has no ascending
@@ -359,6 +361,8 @@ export function FantasyBoardTable({ board, params, detail, rows, draft, groups, 
   // The scale fits the rows on show, so the bars use the width the visible spread needs.
   const scale = boardScale(sorted.slice(0, shown).filter(visible));
   const preseason = board.round === -1;
+  const hundred = board.players.some((p) => p.p_avg_100 != null);
+  const columns = BASE_COLUMNS + (hundred ? 1 : 0);
   const asOf = preseason ? "before the season" : `after ${roundLabel(board.round)}`;
   // Remounts on any change of view, so the range bars draw in again.
   const key = [board.season, board.round, params.sort, params.position, params.leagueSize, params.def, params.mid,
@@ -387,7 +391,7 @@ export function FantasyBoardTable({ board, params, detail, rows, draft, groups, 
           <caption className="sr-only">
             {board.season} AFL Fantasy projections {asOf}: {sorted.length} players ranked by{" "}
             {groups ? "your pre-draft list, in your tiers" : `${SORT_NAMES[sort]}${TIERED_SORTS.includes(sort) ? ", in tiers" : ""}`}, with each player&apos;s projected season average and its 10–90% outcome range,
-            his {board.season - 1} average, expected games, total, VORP and chance of playing the next game.
+            his {board.season - 1} average,{hundred ? " chance of averaging 100 or more," : ""} expected games, total, VORP and chance of playing the next game.
           </caption>
           <thead>
             <tr>
@@ -413,6 +417,13 @@ export function FantasyBoardTable({ board, params, detail, rows, draft, groups, 
                   title={`Home-and-away average in ${board.season - 1}, at any club`}>
                 {sortLink("last", `${board.season - 1} avg`)}
               </th>
+              {hundred ? (
+                <th scope="col" aria-sort={ariaSort("hundred")} className={head("hundred")}
+                    aria-label={params.draft || groups ? "Chance of averaging 100+" : undefined}
+                    title="Chance of averaging 100 or more this season, if he plays at least 10 games">
+                  {unsortable("hundred", "100+ %")}
+                </th>
+              ) : null}
               <th scope="col" aria-sort={ariaSort("games")} className={head("games")}
                   title={preseason ? "Expected games this season" : "Expected games left this season"}>
                 {unsortable("games", preseason ? "Games" : "Games left")}
@@ -426,7 +437,7 @@ export function FantasyBoardTable({ board, params, detail, rows, draft, groups, 
           </thead>
           {tiers.filter((g) => g.start < shown && g.rows.some(visible)).map((g) => (
             <tbody key={g.label}>
-              {g.label ? <TierRule label={g.label} columns={COLUMNS} /> : null}
+              {g.label ? <TierRule label={g.label} columns={columns} /> : null}
               {g.rows.slice(0, shown - g.start).map((row, i) => {
                 if (!visible(row)) return null;
                 const open = row.player_id === params.player;
@@ -435,9 +446,10 @@ export function FantasyBoardTable({ board, params, detail, rows, draft, groups, 
                     <PlayerRow row={row} rank={rankOf.get(row.player_id) ?? null}
                                taken={takenIds.has(row.player_id)} tags={draft?.tags.get(row.player_id) ?? []}
                                actions={draft?.actions(row)} index={g.start + i} scale={scale} params={params}
-                               marks={marks} bye={byeLabel(byes[row.team])} open={open} rangeWidth={rangeWidth} season={board.season} />
+                               marks={marks} bye={byeLabel(byes[row.team])} open={open} rangeWidth={rangeWidth} season={board.season}
+                               hundred={hundred} />
                     {/* Renders only while he is open, opening (a placeholder until his details arrive) or closing. */}
-                    <FantasyPanelRow playerId={row.player_id} name={row.name} columns={COLUMNS}
+                    <FantasyPanelRow playerId={row.player_id} name={row.name} columns={columns}
                                      shape={{ season: board.season, round: board.round, backtest: board.source === "backtest",
                                        gamesSoFar: row.games_so_far,
                                        gamesLeft: row.expected_games_remaining, roundsLeft: board.remaining_rounds }}>

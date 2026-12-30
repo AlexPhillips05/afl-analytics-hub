@@ -15,7 +15,8 @@ import {
 } from "@/lib/fantasy";
 
 const SORT_LABELS: Record<FantasySort, string> = {
-  avg: "Season average", total: "Total", vorp: "VORP", last: "Last season", games: "Games", next: "Next game",
+  avg: "Season average", total: "Total", vorp: "VORP", last: "Last season", hundred: "100+ chance",
+  games: "Games", next: "Next game",
 };
 
 function steps(name: keyof typeof FANTASY_LIMITS): number[] {

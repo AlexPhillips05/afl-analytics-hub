@@ -285,6 +285,7 @@ export type FantasyPlayerRow = {
   af_status: string | null;
   last_season_avg?: number | null; // home-and-away average last season (any club); null with no games
   last_season_games?: number;
+  p_avg_100?: number | null; // chance of a 100+ season average if he plays 10+ games
   injury?: InjuryNote | null; // on the AFL.com.au injury list in force for this board
   market_rank?: number; // place in the mock draft's blended market order, 1 = first
   adp?: Partial<Record<"afl" | "keeper" | "slyder", number | null>>; // per platform (lib/adp.ts); null until a source exists
