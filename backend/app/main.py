@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from app import queries
 from app.brownlow import PlayerGame, sheet_cells
+from app.byes import TOP as BYE_TOP, ByeGame, build_byes
 from app.db import get_conn
 from app.dvp import MIN_TOG, DvpRow, build_dvp, match_ups, prepare
 from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
@@ -26,7 +27,7 @@ from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlay
                          RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
                          TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason, TrendBoard, TrendSeason,
                          RoleBoard, RoleSeason, DvpBoard, OutOfPositionBoard, OutOfPositionSeason,
-                         PositionUpdates, WithWithoutBoard, WithWithoutPlayers)
+                         PositionUpdates, WithWithoutBoard, WithWithoutPlayers, ByeBoard)
 from app.role_reasons import Games, explain, swap
 from app.roles import FIRST_SEASON as ROLE_FIRST_SEASON, STATS as ROLE_STATS, RoleGame, build_board
 from app.security import api_key_middleware
@@ -645,6 +646,20 @@ def fantasy_dvp(season: int | None = None, conn=Depends(get_conn)):
         raise HTTPException(status_code=404, detail=f"No fantasy data for {season}")
     games, previous = prepare([DvpRow(*row) for row in queries.dvp_games(conn, season)], season)
     return {"season": season, **build_dvp(games, previous)}
+
+
+@app.get("/api/fantasy/byes", response_model=ByeBoard)
+def fantasy_byes(season: int | None = None, conn=Depends(get_conn)):
+    """Each bye round's clubs and the top players who miss it: the latest season on its latest projection, earlier ones on
+    the pre-season projection (what a drafter had to go on)."""
+    seasons = queries.fantasy_seasons(conn)          # newest first
+    season = season if season is not None else (seasons[0][0] if seasons else None)
+    source, rounds = _fantasy_season(conn, season)
+    after = rounds[-1] if season == seasons[0][0] else rounds[0]
+    players = [{"rank": rank, "player_id": r[0], "name": r[1], "team": r[2], "positions": list(r[3]), "avg": r[9]}
+               for rank, r in enumerate(queries.fantasy_board(conn, season, source, after)[:BYE_TOP], start=1)]
+    games = [ByeGame(*g) for g in queries.season_fixture(conn, season)]
+    return {"season": season, "round": after, "top": BYE_TOP, **build_byes(games, players)}
 
 
 def _with_without_players(conn) -> tuple[int, list[dict], dict[str, str], list[Appearance]]:
