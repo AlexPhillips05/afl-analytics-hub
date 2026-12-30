@@ -20,7 +20,14 @@ const chevron = (y: number, thick: number, drop: number, fill: string) =>
 const hoops = (fills: string[]) => fills.map((f, i) => rect(0, (i * H) / fills.length, W, H / fills.length + 0.1, f)).join("");
 
 /** First, second and third colours: `colour`, `clash` and `third` (the clash colour again when there is no third). */
-type Draw = (a: string, b: string, c: string) => string;
+type Draw = (a: string, b: string, c: string, em: (drawing: string) => string) => string;
+
+// A tip bar's cap is wider for its height (32 x 44px) than a chip's tag: stripes, hoops and sashes stretch to fill it,
+// but an emblem (`em` in a drawing) is narrowed about the middle so that it keeps its shape.
+const CAP_NARROW = (44 * W) / H / 32;
+const asDrawn = (drawing: string) => drawing;
+const narrowed = (drawing: string) =>
+  `<g transform="translate(${(MID * (1 - CAP_NARROW)).toFixed(3)} 0) scale(${CAP_NARROW.toFixed(3)} 1)">${drawing}</g>`;
 
 const stripes: Draw = (a, b) => ground(a) + rect(W / 5, 0, W / 5, H, b) + rect((W * 3) / 5, 0, W / 5, H, b);
 /** A sash from bottom left to top right, over black. */
@@ -37,22 +44,22 @@ const emblem = (d: string, fill: string, x: number, y: number) =>
 
 const DRAWINGS: Record<string, Draw> = {
   ADE: (a, b, c) => hoops([a, b, c, a, b, c]),
-  BRI: (a, b, c) => ground(a) + rect(0, 0, W, 4.5, b) + emblem(LION, c, 0.3, 6.25),
+  BRI: (a, b, c, em) => ground(a) + rect(0, 0, W, 4.5, b) + em(emblem(LION, c, 0.3, 6.25)),
   // The CFC monogram, without its inner C (it blurs at this size).
-  CAR: (a, b) =>
-    ground(a) + `<g transform="translate(0 1.5) scale(1 0.85)">` +
+  CAR: (a, b, _c, em) =>
+    ground(a) + em(`<g transform="translate(0 1.5) scale(1 0.85)">` +
     line("M10.2 6.8C5.4 5.4 2.4 7.8 1.8 10C2.8 13.2 6.4 15.2 10.2 13.2", b, 1.8) + rect(5, 3, 1.6, 14, b) +
-    rect(4, 16, 3.6, 1.2, b) + rect(6, 3, 3.6, 1.3, b) + rect(8.4, 3, 1.2, 4, b) + rect(6, 9.4, 3, 1.3, b) + "</g>",
+    rect(4, 16, 3.6, 1.2, b) + rect(6, 3, 3.6, 1.3, b) + rect(8.4, 3, 1.2, 4, b) + rect(6, 9.4, 3, 1.3, b) + "</g>"),
   COL: stripes,
   ESS: sash,
   FRE: (a, b) => ground(a) + [1, 5, 9].map((y) => chevron(y, 2, 4.5, b)).join(""),
   GEE: (a, b) => ground(a) + [3, 9, 15].map((y) => rect(0, y, W, 3, b)).join(""),
-  // The sun: an oval with a hole, the bar across it, and stripes below.
-  GCS: (a, b) =>
-    ground(a) + `<ellipse cx="6" cy="10.4" rx="5.2" ry="4.6" fill="${b}"/><circle cx="6" cy="10.4" r="2.6" fill="${a}"/>` +
-    rect(0.8, 10, 10.4, 1, b) + rect(6, 9, 5.2, 1, a) + rect(0.8, 11, 5.2, 1, a) + rect(0.8, 12.6, 10.4, 0.6, a) +
-    rect(0.8, 13.8, 10.4, 0.5, a),
-  GWS: (a, b, c) => ground(b) + rect(0, 0, W, 4.5, a) + emblem(GIANTS_G, c, 0.8, 6.15),
+  // The sun: an oval with a hole, the bar across it (its gaps staggered into an S), and stripes below.
+  GCS: (a, b, _c, em) =>
+    ground(a) + em(`<ellipse cx="6" cy="10.4" rx="5.2" ry="4.6" fill="${b}"/><circle cx="6" cy="10.4" r="2.6" fill="${a}"/>` +
+    rect(0.8, 10, 10.4, 1, b) + rect(6, 9, 5.2, 1, a) + rect(0.8, 11, 5.2, 1, a) + rect(6, 11.4, 5.2, 0.6, a) + rect(0.8, 12.6, 10.4, 0.6, a) +
+    rect(0.8, 13.8, 10.4, 0.5, a)),
+  GWS: (a, b, c, em) => ground(b) + rect(0, 0, W, 4.5, a) + em(emblem(GIANTS_G, c, 0.8, 6.15)),
   HAW: stripes,
   MEL: (a, b) => ground(a) + shape(`M0 0H${W}V5L${MID} 10L0 5Z`, b),
   NTH: stripes,
@@ -63,7 +70,7 @@ const DRAWINGS: Record<string, Draw> = {
   SYD: (a, b) =>
     ground(a) + shape("M0 20V9.6Q1.7 9.8 2.3 11.8Q2.7 9.2 1.7 6.9Q3.8 7.2 4.5 9.6Q4.9 6 3.3 3.2Q7.2 4.4 8.2 10.2Q8.9 7.4 11 6.8V20Z", b),
   // Gold shoulders, meeting at the top edge, over the eagle.
-  WCE: (a, b) => ground(a) + shape(`M0 0H${W}V7.5L${MID} 0L0 7.5Z`, b) + emblem(EAGLE, b, 0.3, 6.6),
+  WCE: (a, b, _c, em) => ground(a) + shape(`M0 0H${W}V7.5L${MID} 0L0 7.5Z`, b) + em(emblem(EAGLE, b, 0.3, 6.6)),
   WBD: (a, b, c) => ground(a) + rect(0, 5, W, 4, b) + rect(0, 11, W, 4, c),
 };
 
@@ -73,14 +80,24 @@ export const hasGuernsey = (club: Team): boolean => club.code in DRAWINGS;
 /** Clubs whose emblem fills the tag and looks too big on a tip bar's cap: drawn smaller there, on the club colour. */
 export const SMALLER_ON_CAP: ReadonlySet<string> = new Set(["CAR"]);
 
-/** The tag as an SVG document; it stretches to the size the chip gives it. */
-export function guernseySvg(club: Team): string {
-  const drawing = DRAWINGS[club.code](club.colour, club.clash, club.third ?? club.clash);
+/** The tag as an SVG document; it stretches to the size it is given. `cap`: for a tip bar's wider cap. */
+export function guernseySvg(club: Team, cap = false): string {
+  const drawing = DRAWINGS[club.code](club.colour, club.clash, club.third ?? club.clash, cap ? narrowed : asDrawn);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${drawing}</svg>`;
 }
 
-/** One rule per club, put in the page once by the root layout: a list of 800 chips then adds no drawings of its own. */
+const rule = (selector: string, svg: string) =>
+  `${selector}{background-image:url("data:image/svg+xml,${encodeURIComponent(svg)}")}`;
+
+/**
+ * One rule per club, put in the page once by the root layout: a list of 800 chips then adds no drawings of its own. A
+ * club with an emblem has a second one for tip bars (`data-cap`).
+ */
 export const GUERNSEY_CSS = Object.values(TEAMS)
   .filter(hasGuernsey)
-  .map((t) => `[data-guernsey="${t.code}"]{background-image:url("data:image/svg+xml,${encodeURIComponent(guernseySvg(t))}")}`)
+  .flatMap((t) => {
+    const [tag, cap] = [guernseySvg(t), guernseySvg(t, true)];
+    const own = rule(`[data-guernsey="${t.code}"]`, tag);
+    return cap === tag ? [own] : [own, rule(`[data-guernsey="${t.code}"][data-cap]`, cap)];
+  })
   .join("\n");
