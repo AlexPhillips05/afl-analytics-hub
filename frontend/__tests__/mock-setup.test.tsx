@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { MockSetupForm } from "@/components/mock/setup-form";
+import { writeList } from "@/lib/list/storage";
 import { OWNER_KEY, readMock, readSetup, writeMock } from "@/lib/mock/storage";
 
 import { board, draftOf } from "./mock-fixtures";
@@ -89,4 +90,20 @@ test("a saved draft is deleted only after asking, and an open room lets go of it
   expect(screen.queryByRole("region", { name: "Your saved draft" })).toBeNull();
   click("Start draft");                                    // nothing left to replace
   expect(readMock(2027)!.picks).toEqual([]);
+});
+
+test("the player list's order is chosen here; the pre-draft list only once one is saved", () => {
+  const first = show();
+  const sort = () => screen.getByLabelText("Sort players by");
+  expect(sort()).toHaveValue("market");
+  expect(screen.getByRole("option", { name: "Pre-draft list (none saved)" })).toBeDisabled();
+  fireEvent.change(sort(), { target: { value: "vorp" } });
+  expect(readSetup().sort).toBe("vorp");
+  first.unmount();
+  writeList(2027, { version: 1, season: 2027, source: "avg", updatedAt: "", entries: [{ kind: "player", id: "p9", name: "Nine" }] });
+  show();
+  expect(sort()).toHaveValue("vorp");
+  expect(screen.getByRole("option", { name: "Pre-draft list" })).toBeEnabled();
+  fireEvent.change(sort(), { target: { value: "list" } });
+  expect(readSetup().sort).toBe("list");
 });

@@ -11,8 +11,10 @@ import { useLeaving, withLeaving } from "@/components/mock/use-leaving";
 import { Select } from "@/components/round-picker";
 import { SEGMENT, segmentState } from "@/components/segmented";
 import { formatVorp, matchesSearch, POSITIONS, shortName, type FantasyPosition } from "@/lib/fantasy";
+import { byeLabel, type Byes } from "@/lib/byes";
+import type { ByeLoad } from "@/lib/mock/byes";
 import { adpOf } from "@/lib/adp";
-import type { MockDraft } from "@/lib/mock/types";
+import type { MockDraft, StartSort } from "@/lib/mock/types";
 import { type MockSort, type MockView, shownAdp, sortAvailable } from "@/lib/mock/view";
 import { team as clubFor } from "@/lib/teams";
 
@@ -27,8 +29,12 @@ const idOf = (r: { player_id: string }) => r.player_id;
 const figure = (n: number | null | undefined) => (n == null ? "–" : n.toFixed(1));
 
 /** Who is left, with search, position filter and sort. `canDraft` is off when it isn't the user's pick. */
-export function PlayerList({ draft, view, listOrder, canDraft, readOnly, onDraft, onQueue }: {
+export function PlayerList({ draft, view, listOrder, canDraft, readOnly, byes, loads, showByes, onShowByes, startSort = "market", onDraft, onQueue }: {
   draft: MockDraft; view: MockView; listOrder: string[] | null; canDraft: boolean; readOnly: boolean;
+  /** The order it opens in, chosen in setup. */
+  startSort?: StartSort;
+  /** Each club's byes to come (empty: no switch), and how many of the user's side are off each bye round. */
+  byes: Byes; loads: ByeLoad[]; showByes: boolean; onShowByes: (on: boolean) => void;
   onDraft: (id: string) => void; onQueue: (id: string) => void;
 }) {
   // `order` is what the computer teams draft by: a platform's own ADP is the one shown.
@@ -37,12 +43,19 @@ export function PlayerList({ draft, view, listOrder, canDraft, readOnly, onDraft
   const section = useRef<HTMLElement>(null);
   const [search, setSearch] = useState("");
   const [position, setPosition] = useState<FantasyPosition>("ALL");
-  const [sort, setSort] = useState<MockSort>("market");
+  const [sort, setSort] = useState<MockSort>(startSort === "list" && listOrder === null ? "market" : startSort);
   const [limit, setLimit] = useState(PAGE);
   const adp = useMemo(() => shownAdp(view.available, order), [view, order]);
   const rows = useMemo(() => sortAvailable(withLeaving(view.available, leaving), sort, listOrder, adp?.id)
     .filter((r) => (position === "ALL" || r.positions.includes(position)) && matchesSearch(r.name, search)),
   [view, leaving, sort, listOrder, adp, position, search]);
+  const mine = new Map(loads.map((l) => [l.round, l.off.length]));
+  /** "Bye 14 · have 3": the user already has three players off that round (the worst, if his club has two byes). */
+  const byeText = (club: string) => {
+    const label = showByes ? byeLabel(byes[club]) : null;
+    const have = Math.max(0, ...(byes[club] ?? []).map((r) => mine.get(r) ?? 0));
+    return label === null || have === 0 ? label : <>{label} · <span className="sr-only">you </span>have {have}</>;
+  };
   const gone = new Map(leaving.map((l) => [l.id, l.team]));
   const head = "h-8 border-b-[3px] border-rule-strong bg-ground px-1 text-xs font-semibold whitespace-nowrap text-muted";
   const cell = "border-b border-rule px-1 text-right text-sm whitespace-nowrap tabular-nums";
@@ -81,7 +94,17 @@ export function PlayerList({ draft, view, listOrder, canDraft, readOnly, onDraft
           <thead className="sticky top-0 z-[1]">
             <tr>
               {sortHead("market", "Rank", "pl-0")}
-              <th scope="col" className={`${head} w-full text-left`}>Player</th>
+              <th scope="col" className={`${head} w-full text-left`}>
+                <span className="flex items-center gap-3">
+                  Player
+                  {Object.keys(byes).length > 0 ? (
+                    <button type="button" onClick={() => onShowByes(!showByes)}
+                            className={`h-8 cursor-pointer underline transition-colors duration-150 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${showByes ? "text-ink" : ""}`}>
+                      {showByes ? "Hide byes" : "Show byes"}
+                    </button>
+                  ) : null}
+                </span>
+              </th>
               {sortHead("avg", <>Proj<span className="hidden sm:inline"> avg</span></>, "", "Our projected average for the season")}
               {sortHead("last", `${season - 1} avg`, extra)}
               {adp ? sortHead("adp", "ADP", extra, `Average draft position on ${adp.label}`) : null}
@@ -118,6 +141,7 @@ export function PlayerList({ draft, view, listOrder, canDraft, readOnly, onDraft
                       <span title={clubFor(r.team).name} className="flex"><ClubSwatch club={clubFor(r.team)} small /></span>
                       <span className="sr-only">{clubFor(r.team).name}</span>
                       <FantasyPositionTags positions={r.positions} />
+                      {showByes ? <span data-bye="" className="text-xs leading-4 font-normal whitespace-nowrap text-muted tabular-nums">{byeText(r.team)}</span> : null}
                     </span>
                   </th>
                   <td className={cell}>{figure(r.expected_rest_avg ?? r.expected_season_avg)}</td>

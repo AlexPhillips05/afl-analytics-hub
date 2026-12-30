@@ -7,12 +7,13 @@ import { button, solid } from "@/components/mock/buttons";
 import { Select } from "@/components/round-picker";
 import { SEGMENT, segmentState } from "@/components/segmented";
 import { FANTASY_LIMITS } from "@/lib/fantasy";
+import { readList } from "@/lib/list/storage";
 import { pickLabel, roundOf } from "@/lib/mock/order";
 import { loadSiren, unlock } from "@/lib/mock/sound";
 import { newDraft, orderOptions, type StartRow } from "@/lib/mock/start";
 import { browserStore, claim, deleteMock, readMock, readSetup, writeMock, writeSetup } from "@/lib/mock/storage";
 import {
-  isFinished, type MockDraft, type MockLeague, type MockOrder, type MockSetup, type MockTimer, TIMERS, totalPicks,
+  isFinished, type MockDraft, type MockLeague, type MockOrder, type MockSetup, type MockTimer, type StartSort, TIMERS, totalPicks,
 } from "@/lib/mock/types";
 
 const LEAGUE: { key: keyof typeof FANTASY_LIMITS; label: string }[] = [
@@ -51,13 +52,17 @@ export function MockSetupForm({ season, rows }: { season: number; rows: StartRow
   const router = useRouter();
   const [setup, setSetup] = useState<MockSetup | null>(null);
   const [saved, setSaved] = useState<MockDraft | null>(null);
+  const [hasList, setHasList] = useState(false);
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setSetup(readSetup()); // eslint-disable-line react-hooks/set-state-in-effect -- localStorage exists only after mount
-    const look = () => setSaved(readMock(season));   // the room, in its own tab, moves the draft on
+    const look = () => {
+      setSaved(readMock(season));                      // the room, in its own tab, moves the draft on
+      setHasList(readList(season).list !== null);
+    };
     look();
     setFailed(browserStore() === null);
     window.addEventListener("storage", look);
@@ -145,7 +150,7 @@ export function MockSetupForm({ season, rows }: { season: number; rows: StartRow
 
       <section aria-labelledby="mock-draft" className="flex flex-col gap-3">
         <h2 id="mock-draft" className="cond border-t-[3px] border-rule-strong pt-2 text-xl">Draft</h2>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-4">
           <Select label="Your position" value={setup.position}
                   onChange={(v) => change({ position: v === "random" ? "random" : Number(v) })}>
             <option value="random">Random</option>
@@ -157,6 +162,13 @@ export function MockSetupForm({ season, rows }: { season: number; rows: StartRow
           </Select>
           <Select label="Your clock" value={setup.timer} onChange={(v) => change({ timer: Number(v) as MockTimer })}>
             {TIMERS.map((t) => <option key={t} value={t}>{t === 0 ? "No clock" : `${t} seconds`}</option>)}
+          </Select>
+          <Select label="Sort players by" value={setup.sort === "list" && !hasList ? "market" : setup.sort ?? "market"}
+                  onChange={(v) => change({ sort: v as StartSort })}>
+            <option value="market">Market order</option>
+            <option value="list" disabled={!hasList}>{hasList ? "Pre-draft list" : "Pre-draft list (none saved)"}</option>
+            <option value="avg">Projected average</option>
+            <option value="vorp">VORP</option>
           </Select>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-3">

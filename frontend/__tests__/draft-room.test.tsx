@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DraftRoom } from "@/components/mock/draft-room";
 import { LEAVE_MS } from "@/components/mock/use-leaving";
 import { autoPick, computerPick, engineFor, isUsersPick } from "@/lib/mock/engine";
+import { writeList } from "@/lib/list/storage";
 import { OWNER_KEY, readMock, readSetup, writeMock, writeSetup } from "@/lib/mock/storage";
 import { isFinished, SIREN_MS } from "@/lib/mock/types";
 
@@ -318,4 +319,22 @@ test("the queue shows who took a queued player too, in his place", () => {
   fireEvent.click(button("Pause"));
   wait(LEAVE_MS);
   expect(items()).toHaveLength(2);
+});
+
+test("the player list opens in setup's order, or market order when its pre-draft list is gone", () => {
+  const first = () => document.querySelector("tr[data-player]")!.getAttribute("data-player");
+  const sort = () => screen.getByRole("combobox", { name: "Sort by" });
+  writeMock({ ...draftOf(), picks: ["p1"] });
+  writeSetup(setup({ sort: "list" }));
+  const gone = show();
+  expect(sort()).toHaveValue("market");
+  gone.unmount();
+  writeList(2027, { version: 1, season: 2027, source: "avg", updatedAt: "", entries: [{ kind: "player", id: "p9", name: "Nine" }] });
+  const list = show();
+  expect(sort()).toHaveValue("list");
+  expect(first()).toBe("First Player9");
+  list.unmount();
+  writeSetup(setup({ sort: "avg" }));
+  show();
+  expect(sort()).toHaveValue("avg");
 });

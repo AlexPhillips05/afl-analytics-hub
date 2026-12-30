@@ -33,6 +33,9 @@ export type MockDraft = {
 
 /** Setup's choices, remembered between drafts; the room reads its speed and layout. `position` is 1-based. */
 export type PickNumbers = "round" | "overall";
+/** How the room's player list can open; its own Sort by has more. */
+export const START_SORTS = ["market", "list", "avg", "vorp"] as const;
+export type StartSort = (typeof START_SORTS)[number];
 export type MockSetup = {
   league: MockLeague; position: number | "random"; order: MockOrder; timer: MockTimer;
   speed: "slow" | "normal" | "fast"; layout: "side" | "top";
@@ -40,6 +43,10 @@ export type MockSetup = {
   numbers?: PickNumbers;
   /** The draft room's sounds; on unless switched off. */
   sound?: boolean;
+  /** Byes beside the players left to draft; off unless switched on. */
+  byes?: boolean;
+  /** The player list's order when the room opens; market order if absent, or with no pre-draft list for "list". */
+  sort?: StartSort;
 };
 export const TIMERS: readonly MockTimer[] = [0, 30, 60, 90];
 /** Milliseconds per computer pick. */

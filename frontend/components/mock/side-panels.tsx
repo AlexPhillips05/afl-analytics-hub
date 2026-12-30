@@ -7,10 +7,12 @@ import { FantasyPositionTags } from "@/components/fantasy-position-tags";
 import { ChevronIcon, CrossIcon } from "@/components/icons";
 import { InterchangeRule } from "@/components/interchange-rule";
 import { rowButton } from "@/components/mock/buttons";
+import { ByeStrip } from "@/components/mock/bye-strip";
 import { LeavingRow } from "@/components/mock/leaving-row";
 import { useLeaving, withLeaving } from "@/components/mock/use-leaving";
 import type { DraftTeam } from "@/lib/draft/team";
 import type { SlotGroup } from "@/lib/draft/types";
+import type { ByeLoad } from "@/lib/mock/byes";
 import { moveOptions } from "@/lib/mock/pins";
 import { needsLine } from "@/lib/mock/view";
 import { teamName } from "@/lib/mock/csv";
@@ -161,8 +163,8 @@ const slotName = (g: SlotGroup) => (g === "BENCH" ? "INT" : g);
 
 /** The user's side in its slots, starters then interchange, then anyone beyond the league's slots. Any player can be
  * moved to another slot his positions allow. */
-export function TeamPanel({ team, players, readOnly, onMove }: {
-  team: DraftTeam; players: Players; readOnly: boolean; onMove: (id: string, group: SlotGroup) => void;
+export function TeamPanel({ team, players, loads, readOnly, onMove }: {
+  team: DraftTeam; loads: ByeLoad[]; players: Players; readOnly: boolean; onMove: (id: string, group: SlotGroup) => void;
 }) {
   const [moving, setMoving] = useState<string | null>(null);
   const line = (group: SlotGroup | "Over", id: string | null, key: string) => {
@@ -194,6 +196,7 @@ export function TeamPanel({ team, players, readOnly, onMove }: {
   return (
     <section aria-label="My team" className={PANEL}>
       <h2 className={HEAD}>My team</h2>
+      <ByeStrip loads={loads} />
       <div className={BODY}>
         <ol className="flex flex-col">{slots(false)}</ol>
         {bench.length > 0 ? <><InterchangeRule /><ol aria-label="Interchange" className="flex flex-col">{bench}</ol></> : null}
