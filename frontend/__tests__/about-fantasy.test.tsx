@@ -14,6 +14,7 @@ test("explains the fantasy model in sections, shows the replay table and links b
   expect(headings).toEqual([
     "How a player's next game is projected",
     "How the rest of the season is projected",
+    "The chance of averaging 100",
     "How it was tested",
     "Where it falls short",
     "Tiers, VORP and league settings",

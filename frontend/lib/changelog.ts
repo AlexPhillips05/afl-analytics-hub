@@ -24,6 +24,36 @@ export const SITE_LIVE = "2026-12-26";
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: "2026-12-31",
+    changes: [
+      {
+        kind: "new",
+        title: "Chance of averaging 100",
+        text: "The fantasy rankings show each player's chance of averaging 100 or more this season. Before the 2022 to "
+          + "2026 seasons these chances added up to 121 players, and 127 did it.",
+        link: { href: "/about/fantasy#hundred", label: "How it works" },
+      },
+      {
+        kind: "model",
+        title: "Fantasy: better season averages",
+        text: "Projected season averages now also use a second model, which looks at how similar players went from one season "
+          + "to the next and ignores games cut short by injury. It counts for more before the season and for top players. "
+          + "Before the 2022 to 2026 seasons the average miss for the top 200 players fell from 9.7 to 9.4 points.",
+        link: { href: "/about/fantasy#season", label: "How the season is projected" },
+      },
+      {
+        kind: "model",
+        title: "Fantasy: better chances of playing",
+        text: "The chance of playing now counts how well a player scores and whether he finished last season in the side, "
+          + "and each club's chances add up to 23 players. For players who averaged 95 or more over 20 or more games, the "
+          + "chance of playing the first game was 84% and is now 91%; 90% of them played. Games projected before the 2022 to "
+          + "2026 seasons were off by 5.06 on average, down from 5.15. Tips and the projected ladder use "
+          + "these chances too, so some moved slightly.",
+        link: { href: "/about/fantasy#season", label: "How the season is projected" },
+      },
+    ],
+  },
+  {
     date: "2026-12-30",
     changes: [
       {
