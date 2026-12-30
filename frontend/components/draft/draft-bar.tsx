@@ -2,7 +2,8 @@
 
 import { type Dispatch, type ReactNode, useId, useState } from "react";
 
-import { ChevronIcon } from "@/components/icons";
+import { ChevronIcon, ExportIcon, UndoIcon } from "@/components/icons";
+import { ICON_ACTION } from "@/components/segmented";
 import type { DraftAction } from "@/lib/draft/state";
 import type { DraftNotice } from "@/lib/draft/storage";
 import type { DraftState } from "@/lib/draft/types";
@@ -70,7 +71,8 @@ export function DraftBar({ state, dispatch, notice, takenCount, onExport, extra,
           </button>
         </div>
         <div className="flex items-end gap-1 max-sm:order-2">
-          <button type="button" className={action} disabled={picks === 0} onClick={() => dispatch({ type: "undo" })}>Undo</button>
+          <button type="button" className={ICON_ACTION} aria-label="Undo" title="Undo" disabled={picks === 0}
+                  onClick={() => dispatch({ type: "undo" })}><UndoIcon /></button>
           <span className={`${folded} items-end gap-1 sm:flex`}>
             {confirming ? (
               <span className="flex items-center gap-1 text-sm">
@@ -85,7 +87,7 @@ export function DraftBar({ state, dispatch, notice, takenCount, onExport, extra,
                 Clear draft
               </button>
             )}
-            <button type="button" className={action} onClick={onExport}>Export CSV</button>
+            <button type="button" className={ICON_ACTION} aria-label="Export CSV" title="Export CSV" onClick={onExport}><ExportIcon /></button>
           </span>
           <button type="button" aria-expanded={more} aria-controls={moreId} onClick={() => setMore((m) => !m)}
                   className={`flex h-10 items-center gap-2 pl-2 text-sm font-semibold transition-colors duration-150

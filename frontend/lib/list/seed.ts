@@ -3,19 +3,20 @@ import { ADP_PLATFORMS, adpOf, type AdpPlatform } from "@/lib/adp";
 import type { FantasyPlayerRow } from "@/lib/api";
 import type { ListEntry, ListSource } from "@/lib/list/types";
 
-export const LIST_SOURCES: ListSource[] = ["avg", "vorp", "last", ...ADP_PLATFORMS.map((p) => `adp:${p.id}` as const)];
+export const LIST_SOURCES: ListSource[] = ["avg", "vorp", "last", "market", ...ADP_PLATFORMS.map((p) => `adp:${p.id}` as const)];
 
 const adpLabels = Object.fromEntries(ADP_PLATFORMS.map((p) => [`adp:${p.id}`, () => `ADP: ${p.label}`])) as
   Record<Extract<ListSource, `adp:${string}`>, () => string>;
 export const SOURCE_LABELS: Record<ListSource, (lastSeason: number) => string> = {
-  avg: () => "Model average", vorp: () => "Model VORP", last: (y) => `${y} average`, ...adpLabels,
+  avg: () => "Model average", vorp: () => "Model VORP", last: (y) => `${y} average`, market: () => "Market rank", ...adpLabels,
 };
 
-/** The value a source orders by, higher first (ADP is negated: lower draft position first). */
+/** The value a source orders by, higher first (market rank and ADP are negated: lower comes first). */
 function key(row: FantasyPlayerRow, source: ListSource): number | null {
   if (source === "avg") return row.expected_season_avg;
   if (source === "vorp") return row.vorp;
   if (source === "last") return row.last_season_avg ?? null;
+  if (source === "market") return row.market_rank === undefined ? null : -row.market_rank;   // the mock draft's order
   const adp = adpOf(row, source.slice(4) as AdpPlatform);
   return adp === null ? null : -adp;
 }
@@ -36,5 +37,5 @@ export function seedEntries(rows: FantasyPlayerRow[], source: ListSource): ListE
 }
 
 export function sourceAvailable(rows: FantasyPlayerRow[], source: ListSource): boolean {
-  return !source.startsWith("adp:") || rows.some((r) => key(r, source) !== null);
+  return !(source === "market" || source.startsWith("adp:")) || rows.some((r) => key(r, source) !== null);
 }

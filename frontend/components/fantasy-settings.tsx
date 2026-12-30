@@ -4,10 +4,10 @@ import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { ChevronIcon } from "@/components/icons";
+import { ChevronIcon, ExportIcon } from "@/components/icons";
 import { PlayerSearch } from "@/components/player-search";
 import { Select } from "@/components/round-picker";
-import { SEGMENT, segmentState } from "@/components/segmented";
+import { ICON_ACTION, SEGMENT, segmentState } from "@/components/segmented";
 import type { FantasySeason } from "@/lib/api";
 import {
   FANTASY_LIMITS, POSITIONS, fantasyExportHref, fantasyHref, listHref, roundLabel, type FantasyParams, type FantasySort,
@@ -265,14 +265,23 @@ export function FantasySettings({ params, leagueOnly = false, label = "League se
               ))}
             </Select>
           </div>
+          {/* Each club's bye beside its players' positions, with draft mode on or off. */}
+          <div role="group" aria-labelledby={`${panel}-byes`} className="flex flex-col gap-1">
+            <span id={`${panel}-byes`} className="text-xs font-semibold text-muted">Byes</span>
+            <div className="flex">
+              {([undefined, true] as const).map((on) => (
+                <Link key={String(on)} href={fantasyHref(params, { byes: on })} scroll={false}
+                      aria-current={params.byes === on ? "true" : undefined}
+                      className={`${segment} min-w-11 justify-center ${segmentState(params.byes === on)}`}>
+                  {on ? "On" : "Off"}
+                </Link>
+              ))}
+            </div>
+          </div>
           <PlayerSearch q={params.q} hrefFor={(q) => fantasyHref(params, { q, all: false, player: undefined })}
                         className={RANKINGS_SEARCH_CLASS} />
           {params.draft ? null : (
-            <a href={fantasyExportHref(params)} download
-               className="flex h-10 items-center text-sm font-semibold text-muted underline transition-colors duration-150
-                 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-              Export CSV
-            </a>
+            <a href={fantasyExportHref(params)} download aria-label="Export CSV" title="Export CSV" className={ICON_ACTION}><ExportIcon /></a>
           )}
           {leagueControls}
         </>

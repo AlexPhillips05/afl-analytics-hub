@@ -4,7 +4,8 @@ import Link from "@/components/link";
 import { linkClass } from "@/components/fantasy-board";
 import { PreDraftList } from "@/components/list/pre-draft-list";
 import { Notice } from "@/components/notice";
-import { ApiError, type FantasyBoard, type FantasySeason, getFantasyBoard, getFantasySeasons } from "@/lib/api";
+import { ApiError, type FantasyBoard, type FantasySeason, getByes, getFantasyBoard, getFantasySeasons } from "@/lib/api";
+import { type Byes, byesAfter } from "@/lib/byes";
 import { boardQuery, parseFantasyParams } from "@/lib/fantasy";
 
 export const metadata: Metadata = {
@@ -27,16 +28,22 @@ export default async function PreDraftListPage({ searchParams }: { searchParams:
 
   let seasons: FantasySeason[];
   let board: FantasyBoard | null = null;
+  let byes: Byes = {};
   try {
     seasons = await getFantasySeasons();
     // The list is for the coming draft, so always the latest season (the API lists seasons newest first).
     const info = seasons[0];
     if (info !== undefined) {
       // The list always holds the whole pool; the position filter and search only narrow what is shown.
-      board = await getFantasyBoard({ season: info.season, ...boardQuery({ ...params, position: "ALL" }) }).catch((error) => {
-        if (error instanceof ApiError && error.status === 404) return null;
-        throw error;
-      });
+      const [found, clubs] = await Promise.all([
+        getFantasyBoard({ season: info.season, ...boardQuery({ ...params, position: "ALL" }) }).catch((error) => {
+          if (error instanceof ApiError && error.status === 404) return null;
+          throw error;
+        }),
+        getByes({ season: info.season }).then((b) => b.clubs).catch(() => []),      // only an extra
+      ]);
+      board = found;
+      if (found) byes = byesAfter(clubs, found.round);
     }
   } catch {
     return (
@@ -83,7 +90,7 @@ export default async function PreDraftListPage({ searchParams }: { searchParams:
       {board.players.length === 0 ? (
         <Notice title={`No projections for ${board.season}`}>No players have a season projection for this season yet.</Notice>
       ) : (
-        <PreDraftList key={board.season} board={board} params={params} />
+        <PreDraftList key={board.season} board={board} params={params} byes={byes} />
       )}
     </Page>
   );

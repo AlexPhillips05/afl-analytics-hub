@@ -26,6 +26,11 @@ describe("seedEntries", () => {
     expect(out.map(entryId)).toEqual(["c", "a", "b", "d"]);
     expect(out[0]).toEqual({ kind: "player", id: "c", name: "N c" });
   });
+  test("market rank: first pick first; offered only when the board carries it", () => {
+    const ranked = rows.map((r, i) => ({ ...r, market_rank: [3, 1, 4, 2][i] }));
+    expect(seedEntries(ranked, "market").map(entryId)).toEqual(["b", "d", "a", "c"]);
+    expect([sourceAvailable(ranked, "market"), sourceAvailable(rows, "market")]).toEqual([true, false]);
+  });
   test("sourceAvailable: ADP only once a platform has any value", () => {
     expect(sourceAvailable(rows, "adp:afl")).toBe(true);
     expect(sourceAvailable(rows, "adp:keeper")).toBe(false);

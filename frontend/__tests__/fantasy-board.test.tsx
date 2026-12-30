@@ -371,7 +371,7 @@ describe("sortable column heads", () => {
     expect(screen.getByRole("link", { name: "Sort by chance of playing the next game" }))
       .toHaveAttribute("href", "/fantasy?sort=next&mid=4");
     // The active sort (the default, season average) is marked on its head.
-    expect(screen.getByRole("link", { name: "Sort by season average, highest first" })).toHaveTextContent("Avg▼");
+    expect(screen.getByRole("link", { name: "Sort by season average, highest first" })).toHaveTextContent("Proj avg▼");
   });
 
   test("games and next-game sorts order highest first, with no tier rules", () => {

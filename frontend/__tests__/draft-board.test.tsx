@@ -107,7 +107,7 @@ test("with a saved list and source list: sort heads are plain text and Edit list
   expect(await screen.findByRole("link", { name: "Edit list" })).toBeInTheDocument();
   expect(screen.queryByText("Sorted by My list")).toBeNull();
   expect(names().slice(0, 2)).toEqual(["Player 4", "Player 0"]);
-  expect(screen.queryByRole("link", { name: "Avg" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Proj avg" })).toBeNull();
   expect(screen.queryByRole("link", { name: "VORP" })).toBeNull();
   expect(screen.getByRole("link", { name: "Edit list" })).toHaveAttribute("href", expect.stringContaining("/fantasy/list"));
 });

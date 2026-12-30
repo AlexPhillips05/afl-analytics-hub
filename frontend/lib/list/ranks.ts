@@ -4,25 +4,41 @@ import type { FantasyPlayerRow } from "@/lib/api";
 import type { BoardGroup } from "@/lib/fantasy";
 import type { ListEntry } from "@/lib/list/types";
 
-export type PosRank = { position: string; rank: number };
+/** `tied`: another player there has the same projected average, to the tenth shown. */
+export type PosRank = { position: string; rank: number; tied: boolean };
 export type ListLine =
   | { kind: "player"; entry: Extract<ListEntry, { kind: "player" }>; row: FantasyPlayerRow | null; rank: number | null;
       posRanks: PosRank[]; tier: number }
   | { kind: "tier"; key: string; tier: number };
 
+/**
+ * Each board player's place at each of his positions by projected season average, whatever order the list is in: a
+ * midfielder-forward is ranked against every midfielder and every forward. Equal averages (as printed) share a place.
+ */
+export function positionRanks(rows: Iterable<FantasyPlayerRow>): Map<string, PosRank[]> {
+  const at = new Map<string, number[]>();
+  const all = [...rows].filter((r) => r.expected_season_avg !== null);
+  const tenths = (r: FantasyPlayerRow) => Number(r.expected_season_avg!.toFixed(1));
+  for (const r of all) for (const p of r.positions) at.set(p, [...(at.get(p) ?? []), tenths(r)]);
+  for (const avgs of at.values()) avgs.sort((a, b) => b - a);
+  return new Map(all.map((r) => [r.player_id, r.positions.map((position) => {
+    const avgs = at.get(position)!, first = avgs.indexOf(tenths(r));
+    return { position, rank: first + 1, tied: avgs[first + 1] === avgs[first] };
+  })]));
+}
+
+/** "MID 4", or "MID =8" when he shares the place. */
+export const posRankLabel = (p: PosRank): string => `${p.position} ${p.tied ? "=" : ""}${p.rank}`;
+
 export function listLines(entries: ListEntry[], rowOf: ReadonlyMap<string, FantasyPlayerRow>): ListLine[] {
-  const counts = new Map<string, number>();
+  const ranks = positionRanks(rowOf.values());
   let rank = 0;
   let tier = 1;
   return entries.map((e): ListLine => {
     if (e.kind === "tier") return { kind: "tier", key: e.key, tier: ++tier };
     const row = rowOf.get(e.id) ?? null;
     if (row === null) return { kind: "player", entry: e, row, rank: null, posRanks: [], tier };
-    const posRanks = row.positions.map((position) => {
-      const n = (counts.get(position) ?? 0) + 1;
-      counts.set(position, n);
-      return { position, rank: n };
-    });
+    const posRanks = ranks.get(e.id) ?? [];
     return { kind: "player", entry: e, row, rank: ++rank, posRanks, tier };
   });
 }

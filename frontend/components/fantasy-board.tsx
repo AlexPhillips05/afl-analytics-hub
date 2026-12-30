@@ -1,6 +1,7 @@
 import Link from "@/components/link";
 import { Fragment, type ReactNode } from "react";
 
+import { ByeTag } from "@/components/bye-tag";
 import { ClubChip } from "@/components/club-swatch";
 import { FantasyPanelRow, FantasyPanels } from "@/components/fantasy-panel-slot";
 import { FantasyPlayerPanel, type PanelDetail } from "@/components/fantasy-player-panel";
@@ -16,6 +17,7 @@ import {
   boardGroups, type BoardGroup, boardScale, fantasyHref, formatChance, formatVorp, PHONE_NAME_BUDGET, positionTags, roundLabel,
   matchesSearch, mergeTaken, SORT_NAMES, shortName, sortRows, TIERED_SORTS, type FantasyParams, type FantasySort, type Scale,
 } from "@/lib/fantasy";
+import { byeLabel, type Byes } from "@/lib/byes";
 import { team as clubFor } from "@/lib/teams";
 
 /** Rows shown before "Show all" (a position filter always shows its whole pool). */
@@ -118,12 +120,14 @@ function FallbackMark() {
   );
 }
 
-/** His position chips, then the "Lineup" mark when they came from team line-ups (and the board marks rows). */
-function PositionTags({ row, marks }: { row: FantasyPlayerRow; marks: boolean }) {
+/** His position chips, then the "Lineup" mark when they came from team line-ups (and the board marks rows), and his
+ * club's bye when the board shows byes. */
+function PositionTags({ row, marks, bye }: { row: FantasyPlayerRow; marks: boolean; bye: string | null }) {
   return (
     <span className="flex items-center gap-1.5 whitespace-nowrap">
       <FantasyPositionTags positions={positionTags(row)} />
       {marks && row.position_fallback ? <FallbackMark /> : null}
+      <ByeTag label={bye} />
     </span>
   );
 }
@@ -237,8 +241,8 @@ function LastSeasonCell({ row, season }: { row: FantasyPlayerRow; season: number
   );
 }
 
-function PlayerRow({ row, rank, taken, tags, actions, index, scale, params, marks, open, rangeWidth, season }: {
-  row: FantasyPlayerRow; rank: number | null; taken: boolean; tags: string[]; actions?: ReactNode; index: number; scale: Scale; params: FantasyParams; marks: boolean;
+function PlayerRow({ row, rank, taken, tags, actions, index, scale, params, marks, bye, open, rangeWidth, season }: {
+  row: FantasyPlayerRow; rank: number | null; taken: boolean; tags: string[]; actions?: ReactNode; index: number; scale: Scale; params: FantasyParams; marks: boolean; bye: string | null;
   open: boolean; rangeWidth: string; season: number;
 }) {
   const totalRange = row.season_total_p10 === row.season_total_p90
@@ -253,7 +257,7 @@ function PlayerRow({ row, rank, taken, tags, actions, index, scale, params, mark
           // Two-line draft rows (below 1024px): the figures sit level with the name, not between the lines.
           actions ? "max-lg:[&>td]:pt-2.5 max-lg:[&>td]:align-top" : ""].join(" ").trim() || undefined}>
       <PlayerCell row={row} rank={rank} taken={taken} tags={tags} actions={actions} params={params} open={open} />
-      <td className={`${ruled} px-2 py-1`}><PositionTags row={row} marks={marks} /></td>
+      <td className={`${ruled} px-2 py-1`}><PositionTags row={row} marks={marks} bye={bye} /></td>
       <td className={`${num} pl-2 sm:pl-3`}>
         <span className="cond text-lg leading-none">
           {row.expected_season_avg === null ? DASH : row.expected_season_avg.toFixed(1)}
@@ -319,10 +323,12 @@ function SortLink({ column, active, params, children }: {
  * average drawn on one board-wide scale, heavy rules where the sort metric drops away (tiers). The top 100 first, then
  * "Show all"; a position filter shows its whole pool. Phones pin the player column and scroll the rest sideways.
  */
-export function FantasyBoardTable({ board, params, detail, rows, draft, groups }: {
+export function FantasyBoardTable({ board, params, detail, rows, draft, groups, byes = {} }: {
   board: FantasyBoard; params: FantasyParams;
   /** A fixed order with its own tiers (e.g. My list); the sort heads become plain text. */
   groups?: BoardGroup[];
+  /** Each club's byes to come, to show beside its players; empty when they are off. */
+  byes?: Byes;
   /** Rows to show instead of `board.players` (already filtered by position). */
   rows?: FantasyPlayerRow[];
   /** Draft mode's marks: taken rows in place, tags and row buttons. */
@@ -392,7 +398,7 @@ export function FantasyBoardTable({ board, params, detail, rows, draft, groups }
               </th>
               <th scope="col" className={`${posHead} px-2`}>Pos</th>
               <th scope="col" aria-sort={ariaSort("avg")} className={`${head("avg")} pl-2 sm:pl-3`}>
-                {sortLink("avg", "Avg")}
+                {sortLink("avg", "Proj avg")}
               </th>
               <th scope="col" className={`${ruled} ${headBase} ${RANGE_PAD} text-left text-muted ${rangeWidth}`}>
                 <span className="block whitespace-normal">10–90% Outcome Range</span>
@@ -429,7 +435,7 @@ export function FantasyBoardTable({ board, params, detail, rows, draft, groups }
                     <PlayerRow row={row} rank={rankOf.get(row.player_id) ?? null}
                                taken={takenIds.has(row.player_id)} tags={draft?.tags.get(row.player_id) ?? []}
                                actions={draft?.actions(row)} index={g.start + i} scale={scale} params={params}
-                               marks={marks} open={open} rangeWidth={rangeWidth} season={board.season} />
+                               marks={marks} bye={byeLabel(byes[row.team])} open={open} rangeWidth={rangeWidth} season={board.season} />
                     {/* Renders only while he is open, opening (a placeholder until his details arrive) or closing. */}
                     <FantasyPanelRow playerId={row.player_id} name={row.name} columns={COLUMNS}
                                      shape={{ season: board.season, round: board.round, backtest: board.source === "backtest",

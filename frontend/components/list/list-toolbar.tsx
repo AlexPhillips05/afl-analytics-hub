@@ -4,10 +4,10 @@ import Link from "@/components/link";
 import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { FantasySettings } from "@/components/fantasy-settings";
-import { ChevronIcon } from "@/components/icons";
+import { ChevronIcon, ExportIcon, ImportIcon, UndoIcon } from "@/components/icons";
 import { PlayerSearch } from "@/components/player-search";
 import { Select } from "@/components/round-picker";
-import { SEGMENT, segmentState } from "@/components/segmented";
+import { ICON_ACTION, SEGMENT, segmentState } from "@/components/segmented";
 import { ADP_PLATFORMS, type AdpPlatform, DEFAULT_ADP_PLATFORM, isAdpPlatform } from "@/lib/adp";
 import type { FantasyPlayerRow } from "@/lib/api";
 import { type FantasyParams, listHref, POSITIONS } from "@/lib/fantasy";
@@ -61,6 +61,23 @@ export function useShowLimit(): [ShowLimit, (l: ShowLimit) => void] {
   return [limit, set];
 }
 
+const BYES_KEY = "btp-fantasy-list-byes";
+
+/** Whether the list shows each player's bye, kept in this browser. */
+export function useShowByes(): [boolean, (on: boolean) => void] {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(BYES_KEY) === "1") setShown(true); // eslint-disable-line react-hooks/set-state-in-effect -- localStorage exists only after mount
+    } catch { /* not saving */ }
+  }, []);
+  const set = (on: boolean) => {
+    setShown(on);
+    try { window.localStorage.setItem(BYES_KEY, on ? "1" : "0"); } catch { /* not saving */ }
+  };
+  return [shown, set];
+}
+
 function StartFrom({ rows, lastSeason, onPick }: {
   rows: FantasyPlayerRow[]; lastSeason: number; onPick: (s: ListSource) => void;
 }) {
@@ -110,7 +127,7 @@ function StartFrom({ rows, lastSeason, onPick }: {
             const ok = sourceAvailable(rows, s);
             return (
               <button key={s} type="button" role="menuitem" tabIndex={-1} aria-disabled={ok ? undefined : "true"}
-                      title={ok ? undefined : "No ADP for this season yet"}
+                      title={ok ? undefined : s === "market" ? "No market rank right now" : "No ADP for this season yet"}
                       onClick={() => { if (!ok) return; close(true); onPick(s); }}
                       className={`flex h-10 items-center px-3 text-left text-sm font-semibold transition-colors duration-150
                         focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
@@ -131,15 +148,17 @@ function StartFrom({ rows, lastSeason, onPick }: {
  * settings"), so the first rows reach the first screen; Position and Search stay out.
  */
 export function ListToolbar({ params, rows, lastSeason, canUndo, platform, onPlatform, onUndo, onReseed, onExport, onImport,
-  limit, onLimit, players }: {
+  limit, onLimit, players, byes, onByes }: {
   params: FantasyParams; rows: FantasyPlayerRow[]; lastSeason: number; canUndo: boolean; platform: AdpPlatform;
   onPlatform: (p: AdpPlatform) => void; onUndo: () => void; onReseed: (s: ListSource) => void; onExport: () => void;
   /** A CSV chosen to replace the list (the list's own export, or any file with a player column). */
   onImport: (file: File) => void;
   /** Players drawn (null = all), and how many the view holds. */
   limit: ShowLimit; onLimit: (l: ShowLimit) => void; players: number;
+  /** Whether rows show byes; undefined when there are none to show. */
+  byes?: boolean; onByes: (on: boolean) => void;
 }) {
-  const positionId = useId();
+  const positionId = useId(), byesId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   // Phones: the folded controls follow the disclosure button (flex order), and show only while it is open.
@@ -165,24 +184,36 @@ export function ListToolbar({ params, rows, lastSeason, canUndo, platform, onPla
           <option value="all">All ({players})</option>
         </Select>
       </div>
+      {byes === undefined ? null : (
+        <div role="group" aria-labelledby={byesId} className={`flex flex-col gap-1 ${folded}`}>
+          <span id={byesId} className="text-xs font-semibold text-muted">Byes</span>
+          <div className="flex">
+            {[false, true].map((on) => (
+              <button key={String(on)} type="button" aria-pressed={byes === on} onClick={() => onByes(on)}
+                      className={`${SEGMENT} min-w-11 justify-center ${segmentState(byes === on)}`}>{on ? "On" : "Off"}</button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className={`w-[11.5rem] ${folded}`}>
         <Select label="ADP" value={platform} onChange={(v) => { if (isAdpPlatform(v)) onPlatform(v); }}>
           {ADP_PLATFORMS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </Select>
       </div>
-      {/* One group of text actions from 640px; on phones Start from folds away and Undo, Export CSV stay. */}
+      {/* One group of actions from 640px; on phones Start from folds away and Undo, Export CSV stay. */}
       <div className="contents sm:-ml-2 sm:flex sm:items-end sm:gap-1">
         <div className={folded}><StartFrom rows={rows} lastSeason={lastSeason} onPick={onReseed} /></div>
-        <div className="-ml-2 flex items-end gap-1 sm:ml-0">
-          <button type="button" className={ACTION} disabled={!canUndo} onClick={onUndo}>Undo</button>
-          <button type="button" className={ACTION} onClick={() => fileInput.current?.click()}>Import CSV</button>
+        <div className="flex items-end gap-2 sm:ml-2">
+          <button type="button" className={ICON_ACTION} aria-label="Undo" title="Undo" disabled={!canUndo} onClick={onUndo}><UndoIcon /></button>
+          <button type="button" className={ICON_ACTION} aria-label="Import CSV" title="Import CSV"
+                  onClick={() => fileInput.current?.click()}><ImportIcon /></button>
           <input ref={fileInput} type="file" accept=".csv,text/csv" className="hidden" aria-hidden="true" tabIndex={-1}
                  onChange={(e) => {
                    const file = e.target.files?.[0];
                    e.target.value = ""; // the same file can be chosen again
                    if (file) onImport(file);
                  }} />
-          <button type="button" className={ACTION} onClick={onExport}>Export CSV</button>
+          <button type="button" className={ICON_ACTION} aria-label="Export CSV" title="Export CSV" onClick={onExport}><ExportIcon /></button>
         </div>
       </div>
       <FantasySettings params={params} leagueOnly label="List settings" open={open} onOpenChange={setOpen}

@@ -11,13 +11,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClubChip } from "@/components/club-swatch";
 import { headBase, linkClass, ruled } from "@/components/fantasy-board";
 import { ListRow, NewTag, PLAYER_CELL, RANK_CELL, useCoarsePointer } from "@/components/list/list-row";
-import { ListToolbar, nextLimit, useAdpPlatform, useShowLimit } from "@/components/list/list-toolbar";
+import { ListToolbar, nextLimit, useAdpPlatform, useShowByes, useShowLimit } from "@/components/list/list-toolbar";
 import { FirstTierRule, LIST_COLUMNS, TierRule } from "@/components/list/tier-rule";
 import { usePreDraftList } from "@/components/list/use-pre-draft-list";
 import { Notice } from "@/components/notice";
 import { TopScrollbar } from "@/components/top-scrollbar";
 import { ADP_PLATFORMS, adpOf } from "@/lib/adp";
 import type { FantasyBoard } from "@/lib/api";
+import { byeLabel, type Byes } from "@/lib/byes";
 import { download } from "@/lib/download";
 import { type FantasyParams, listHref, matchesSearch } from "@/lib/fantasy";
 import { listCsv, listFileName } from "@/lib/list/csv";
@@ -45,10 +46,15 @@ const tierKey = () => `t-${Date.now().toString(36)}-${(tierCount++).toString(36)
 /** dnd-kit's edge scrolling, 1.5x its default (acceleration 10) so a long drag up or down the list moves on. */
 const AUTO_SCROLL = { acceleration: 15, threshold: { x: 0.2, y: 0.2 } };
 
-export function PreDraftList({ board, params }: { board: FantasyBoard; params: FantasyParams }) {
+export function PreDraftList({ board, params, byes = {} }: {
+  board: FantasyBoard; params: FantasyParams;
+  /** Each club's byes to come; empty hides the Byes switch. */
+  byes?: Byes;
+}) {
   const { state, dispatch, ready, notice } = usePreDraftList(board.season, board.players);
   const [platform, setPlatform] = useAdpPlatform();
   const [limit, setLimit] = useShowLimit();
+  const [showByes, setShowByes] = useShowByes();
   const coarse = useCoarsePointer();
   const [active, setActive] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
@@ -134,6 +140,7 @@ export function PreDraftList({ board, params }: { board: FantasyBoard; params: F
       ) : null}
       <ListToolbar params={params} limit={limit} onLimit={setLimit} players={visiblePlayers} rows={board.players} lastSeason={lastSeason} canUndo={state.past.length > 0}
                    platform={platform} onPlatform={setPlatform}
+                   byes={Object.keys(byes).length > 0 ? showByes : undefined} onByes={setShowByes}
                    onUndo={() => dispatch({ type: "undo" })}
                    onReseed={(source) => {
                      if (window.confirm("Replace your list? This clears your order and tier breaks.")) {
@@ -181,8 +188,9 @@ export function PreDraftList({ board, params }: { board: FantasyBoard; params: F
                   <th scope="col" className={`${HEAD} ${PLAYER_CELL} pl-7 text-left`}>Player</th>
                   <th scope="col" className={`${HEAD} px-0`}><span className="sr-only">Add a tier break</span></th>
                   <th scope="col" className={`${HEAD} text-left`}>Pos</th>
-                  <th scope="col" className={`${HEAD} text-left`}>Pos rank</th>
-                  <SortHead column="avg" label={"Avg"} sort={sort} onSort={onSort} />
+                  <th scope="col" title="Place at each of his positions by projected average, whatever your order"
+                      className={`${HEAD} text-left`}>Pos rank</th>
+                  <SortHead column="avg" label="Proj avg" sort={sort} onSort={onSort} />
                   <SortHead column="games" label={"Games"} sort={sort} onSort={onSort} />
                   <SortHead column="total" label={"Total"} sort={sort} onSort={onSort} />
                   <SortHead column="vorp" label={"VORP"} sort={sort} onSort={onSort} />
@@ -200,6 +208,7 @@ export function PreDraftList({ board, params }: { board: FantasyBoard; params: F
                 ) : (
                   <ListRow key={l.entry.id} line={l} platform={platform} isNew={state.added.includes(l.entry.id)}
                            flash={flash === l.entry.id} onRank={toRank} lastSeason={lastSeason} coarse={coarse} fixed={sort !== null}
+                           bye={showByes && l.row ? byeLabel(byes[l.row.team]) : null}
                            onAddTier={onAddTier} onRemove={onRemove} />
                 )))}
                 {visible.length === 0 ? (
