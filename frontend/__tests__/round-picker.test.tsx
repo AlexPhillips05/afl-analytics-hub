@@ -1,8 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { RoundPicker } from "@/components/round-picker";
+import { RoundPicker, Select } from "@/components/round-picker";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -43,4 +44,25 @@ test("choosing a season or round updates the URL", async () => {
 
   await user.selectOptions(screen.getByRole("combobox", { name: "Round" }), "2");
   expect(push).toHaveBeenLastCalledWith("/?season=2027&round=2");
+});
+
+test("a choice made before the page's code runs is acted on once it does", () => {
+  const onChange = vi.fn();
+  const select = (
+    <Select label="Round" value={1} onChange={onChange}>
+      <option value={1}>Round 1</option>
+      <option value={2}>Round 2</option>
+    </Select>
+  );
+  const container = document.body.appendChild(document.createElement("div"));
+  container.innerHTML = renderToString(select);
+  container.querySelector("select")!.value = "2";
+  render(select, { container, hydrate: true });
+
+  expect(onChange).toHaveBeenCalledExactlyOnceWith("2");
+});
+
+test("nothing is chosen on its own when the page starts up", () => {
+  renderPicker();
+  expect(push).not.toHaveBeenCalled();
 });

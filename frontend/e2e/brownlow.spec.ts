@@ -80,3 +80,26 @@ test("the sheet opens on 25 players, and Show more draws the rest and keeps them
   await expect(page).toHaveURL(/limit=50/);
   await expect(page.getByRole("link", { name: /more players/ })).toHaveCount(0);
 });
+
+test("the sheet doesn't move once drawn: a click in the first moment lands on what was pressed", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the round buttons are for wide screens");
+  await page.addInitScript(() => {
+    const seen = new Set<number>();
+    (window as unknown as { tops: Set<number> }).tops = seen;
+    const watch = () => {
+      // Its place in the page, so scrolling doesn't count.
+      const top = document.querySelector('a[aria-label="After round 10"]')?.getBoundingClientRect().top;
+      if (top) seen.add(Math.round(top + window.scrollY));
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await page.goto("/brownlow?season=2026");
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => [...(window as unknown as { tops: Set<number> }).tops])).toHaveLength(1);
+});
+
+test("a link to a game opens at that game", async ({ page }) => {
+  await page.goto("/brownlow?season=2026&round=24&games=16#game-CD_M20260141603");
+  await expect(page.locator("#game-CD_M20260141603")).toBeInViewport();
+});

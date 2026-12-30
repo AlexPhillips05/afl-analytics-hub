@@ -68,6 +68,7 @@ test("phones: the grid scrolls sideways with the name pinned", async ({ page, is
   test.skip(!isMobile, "phone layout");
   await page.goto("/fantasy/data?season=2026");
   const name = page.locator("tbody th[scope=row]").first();
+  await expect(name).toBeVisible(); // the page is streamed: a row is in the page, hidden, just before it shows
   const before = (await name.boundingBox())!.x;
   const box = page.locator("div.overflow-x-auto:not([data-top-scrollbar])").first();
   await box.evaluate((el) => el.scrollBy(400, 0));
