@@ -1,4 +1,6 @@
-# Behind the Posts
+<h1>
+  <a href="https://www.behindtheposts.au"><img src="branding/readme-banner.png" alt="Behind the Posts" width="100%"></a>
+</h1>
 
 **AFL tips, ratings, a projected ladder, the Brownlow count and fantasy projections, from models built and tested
 in the open.** Live at **[www.behindtheposts.au](https://www.behindtheposts.au)**.

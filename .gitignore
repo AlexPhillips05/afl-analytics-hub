@@ -56,6 +56,8 @@ Thumbs.db
 .env.*
 !.env.example
 *.png
+# The README shows this one
+!branding/readme-banner.png
 data_pipeline/data/
 
 # ========================
