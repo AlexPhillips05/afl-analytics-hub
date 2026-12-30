@@ -488,6 +488,23 @@ export type DvpBoard = {
   season: number; rounds: RoleRound[]; league: Record<DvpPosition, number | null>; teams: DvpTeam[];
 };
 
+/** Bye planner: the clubs off in each round and the top players who miss it. */
+export type ByePlayer = {
+  rank: number; player_id: string; name: string; team: string; positions: string[]; avg: number | null;
+};
+export type ByeRound = { round: number; first_date: string; last_date: string; clubs: string[]; players: ByePlayer[] };
+export type ByeClub = { team: string; byes: number[] };
+export type ByeBoard = {
+  season: number;
+  round: number; // the projection used: after this round (-1 = pre-season)
+  top: number;
+  rounds: ByeRound[]; // rounds with a bye only
+  clubs: ByeClub[];
+  opening_round: string[]; // clubs that played in it; empty in a season without one
+  doubles: { round: number; clubs: string[] }[]; // clubs with two games in a round
+};
+
+export const getByes = (p: { season?: number }) => get<ByeBoard>("/api/fantasy/byes", p);
 export const getDvp = (p: { season?: number }) => get<DvpBoard>("/api/fantasy/dvp", p);
 export const getRoleSeasons = () => get<RoleSeason[]>("/api/fantasy/roles/seasons");
 export const getRoles = (p: { season?: number; stat?: string; team?: string }) =>
