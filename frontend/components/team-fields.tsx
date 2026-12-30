@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 
 import { isPale, readableTextOn } from "@/lib/color";
 import { percent } from "@/lib/format";
+import { hasGuernsey, SMALLER_ON_CAP } from "@/lib/guernsey";
 import { fieldColours, type Team } from "@/lib/teams";
 
 function fieldStyle(colour: string, extra?: CSSProperties): CSSProperties {
@@ -10,32 +11,42 @@ function fieldStyle(colour: string, extra?: CSSProperties): CSSProperties {
   return { background: colour, color: readableTextOn(colour), boxShadow: `inset 0 0 0 1px ${edge}`, ...extra };
 }
 
+/** The field width a club's name needs beside its cap and code, by its length: "Port", "Bulldogs", "Collingwood". */
+const nameFits = (name: string) =>
+  name.length <= 5 ? "@[8rem]:inline" : name.length <= 8 ? "@[10rem]:inline" : "@[11rem]:inline";
+
 /**
- * One club's field contents. Each field is a size container: the code shows inside from 4rem wide, the name from
- * 8.5rem (`wideNames`: 11.5rem, room for the longest short name, for narrower layouts such as the Brownlow games), and a
- * name is dropped rather than truncated. Narrower than 4rem, the code steps out of the field into the lane beside the
- * bar, in ink, so every club is always named, never identified by colour alone.
+ * One club's field contents: its guernsey (lib/guernsey.ts, as on the chips) as a cap at the outer end, always in the
+ * club's own colours even when the field wears the clash colour, then the code and the name. The rest of the field is
+ * plain, so its length reads as the win chance. Each field is a size container, and what doesn't fit is dropped rather
+ * than truncated: the cap shows from 1.875rem (a narrower field is all colour: a cap would make a tiny chance look
+ * bigger), the code from 5.25rem, and the name where one of its length fits (nameFits). When the code doesn't fit it steps out of the field into the lane
+ * beside the bar, in ink, so every club is always named, never identified by colour alone.
  */
-function Side({ team, align, wideNames }: { team: Team; align: "start" | "end"; wideNames: boolean }) {
+function Side({ team, align }: { team: Team; align: "start" | "end" }) {
   const end = align === "end";
   return (
     <>
-      <span className={`flex h-full min-w-0 items-center gap-2 overflow-hidden px-2.5 sm:px-3.5 ${end ? "flex-row-reverse" : ""}`}>
-        <span className="cond hidden shrink-0 text-[1.625rem] leading-none @[4rem]:inline">{team.code}</span>
+      <span className={`flex h-full min-w-0 items-center gap-2 overflow-hidden ${end ? "flex-row-reverse" : ""}`}>
+        {hasGuernsey(team) ? (
+          <span
+            aria-hidden="true"
+            data-guernsey={team.code}
+            className={`hidden h-full w-6 shrink-0 bg-center bg-no-repeat shadow-[inset_0_0_0_1px_var(--chip-edge)] @[1.875rem]:block ${
+              SMALLER_ON_CAP.has(team.code) ? "bg-[length:80%_80%]" : "bg-[length:100%_100%]"
+            }`}
+            style={{ backgroundColor: team.colour }}
+          />
+        ) : <span aria-hidden="true" className="w-1 shrink-0" />}
+        <span className="cond hidden shrink-0 text-[1.625rem] leading-none @[5.25rem]:inline">{team.code}</span>
         {/* A short name that is just the code again ("GWS") isn't repeated. */}
         {team.short === team.code ? null : (
-          <span
-            className={`hidden whitespace-nowrap text-sm font-semibold ${
-              wideNames ? "@[11.5rem]:inline" : "@[8.5rem]:inline"
-            }`}
-          >
-            {team.short}
-          </span>
+          <span className={`hidden whitespace-nowrap text-sm font-semibold ${nameFits(team.short)}`}>{team.short}</span>
         )}
       </span>
       <span
         aria-hidden="true"
-        className={`cond absolute top-1/2 -translate-y-1/2 text-xl leading-none text-ink @[4rem]:hidden ${
+        className={`cond absolute top-1/2 -translate-y-1/2 text-xl leading-none text-ink @[5.25rem]:hidden ${
           end ? "left-full pl-1.5" : "right-full pr-1.5"
         }`}
       >
@@ -56,13 +67,11 @@ export function TeamFields({
   away,
   homeWinProb,
   row = 0,
-  wideNames = false,
 }: {
   home: Team;
   away: Team;
   homeWinProb: number;
   row?: number;
-  wideNames?: boolean; // show a club's name only from 11.5rem (fields in narrow columns)
 }) {
   const p = Math.min(Math.max(homeWinProb, 0), 1);
   const colours = fieldColours(home, away);
@@ -77,14 +86,14 @@ export function TeamFields({
           className="seam-field @container relative z-[1] flex h-full"
           style={fieldStyle(colours.home, { width: `${p * 100}%`, "--row": row } as CSSProperties)}
         >
-          <Side team={home} align="start" wideNames={wideNames} />
+          <Side team={home} align="start" />
           <span
             aria-hidden="true"
             className="absolute -top-1 -right-[3px] -bottom-1 z-[2] w-[6px] bg-marker ring-[1.5px] ring-marker-ink"
           />
         </span>
         <span className="@container relative flex h-full min-w-0 flex-1 justify-end" style={fieldStyle(colours.away)}>
-          <Side team={away} align="end" wideNames={wideNames} />
+          <Side team={away} align="end" />
         </span>
         <span
           aria-hidden="true"

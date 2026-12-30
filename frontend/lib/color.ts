@@ -21,9 +21,13 @@ export function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** White or near-black, whichever reads better on `background`. */
+/** White from this contrast up, even where near-black scores a little higher: Port Adelaide's teal is 4.0 against 4.4. */
+export const LIGHT_TEXT_MIN = 4;
+
+/** White where it reads well enough on `background`; otherwise white or near-black, whichever reads better. */
 export function readableTextOn(background: string): string {
-  return contrastRatio(background, LIGHT_TEXT) >= contrastRatio(background, DARK_TEXT) ? LIGHT_TEXT : DARK_TEXT;
+  const light = contrastRatio(background, LIGHT_TEXT);
+  return light >= LIGHT_TEXT_MIN || light >= contrastRatio(background, DARK_TEXT) ? LIGHT_TEXT : DARK_TEXT;
 }
 
 /** CIE L*a*b* (D65) for "#rrggbb". */

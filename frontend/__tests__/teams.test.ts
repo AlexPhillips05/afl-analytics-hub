@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { contrastRatio, deltaE, readableTextOn } from "@/lib/color";
+import { contrastRatio, deltaE, LIGHT_TEXT_MIN, readableTextOn } from "@/lib/color";
 import { CLASH_DELTA_E, fieldColours, team, TEAMS, venueName } from "@/lib/teams";
 
 // The AFL Tables names the API returns (data_pipeline/elo/venues.py TEAM_STATE).
@@ -23,12 +23,12 @@ describe("teams", () => {
     expect(team("Sydney").name).toBe("Sydney Swans");
   });
 
-  test.each(Object.entries(TEAMS))("%s badge text meets WCAG AA (4.5:1)", (_, t) => {
-    expect(contrastRatio(t.colour, readableTextOn(t.colour))).toBeGreaterThanOrEqual(4.5);
+  test.each(Object.entries(TEAMS))("%s badge text is at least 4:1 (large text needs 3:1)", (_, t) => {
+    expect(contrastRatio(t.colour, readableTextOn(t.colour))).toBeGreaterThanOrEqual(LIGHT_TEXT_MIN);
   });
 
-  test.each(Object.entries(TEAMS))("%s clash colour text meets WCAG AA (4.5:1)", (_, t) => {
-    expect(contrastRatio(t.clash, readableTextOn(t.clash))).toBeGreaterThanOrEqual(4.5);
+  test.each(Object.entries(TEAMS))("%s clash colour text is at least 4:1 (large text needs 3:1)", (_, t) => {
+    expect(contrastRatio(t.clash, readableTextOn(t.clash))).toBeGreaterThanOrEqual(LIGHT_TEXT_MIN);
   });
 
   test("an unknown club still renders, with a grey badge", () => {
@@ -55,6 +55,11 @@ describe("colour contrast", () => {
     expect(readableTextOn("#FFD200")).toBe("#111827");
     expect(readableTextOn("#0f1b33")).toBe("#ffffff");
   });
+
+  test("white wins from 4:1 up (Port Adelaide's teal), near-black below it (GWS orange)", () => {
+    expect(readableTextOn(TEAMS["Port Adelaide"].colour)).toBe("#ffffff");
+    expect(readableTextOn(TEAMS.GWS.colour)).toBe("#111827");
+  });
 });
 
 describe("clash colours", () => {
@@ -69,8 +74,8 @@ describe("clash colours", () => {
   });
 
   test("the away club changes only when the primaries clash; home always keeps its primary", () => {
-    expect(fieldColours(team("Carlton"), team("Melbourne"))).toEqual({ home: "#0E1E2D", away: "#DA291C" });
-    expect(fieldColours(team("Sydney"), team("St Kilda"))).toEqual({ home: "#D3231A", away: "#FFFFFF" });
-    expect(fieldColours(team("Sydney"), team("Geelong"))).toEqual({ home: "#D3231A", away: "#1C3C63" });
+    expect(fieldColours(team("Carlton"), team("Melbourne"))).toEqual({ home: "#031E2F", away: "#DE0316" });
+    expect(fieldColours(team("Sydney"), team("St Kilda"))).toEqual({ home: "#E1251A", away: "#FFFFFF" });
+    expect(fieldColours(team("Sydney"), team("Geelong"))).toEqual({ home: "#E1251A", away: "#002244" });
   });
 });

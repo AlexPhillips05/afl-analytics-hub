@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import { BrownlowGames } from "@/components/brownlow-games";
 import type { BrownlowGame, BrownlowGames as Games, GamePlayerVotes } from "@/lib/api";
-import { fieldColours, team } from "@/lib/teams";
+import { team } from "@/lib/teams";
 
 const pv = (id: string, name: string, team: string, p3: number, expected: number,
   actual: number | null = null): GamePlayerVotes => ({
@@ -170,16 +170,15 @@ describe("BrownlowGames", () => {
     render(<BrownlowGames data={data([game("G1")])} asOf={16} />);
     expect(screen.queryByText("Also polled")).toBeNull();
   });
-  test("a player's chip wears his club's colour in this game (the clash colour when the band uses it)", () => {
+  test("a player's chip is always his club's own, even in a game where the band uses the clash colour", () => {
     const g = game("G7", { home_team: "St Kilda", away_team: "Gold Coast", players: [
       pv("G7a", "Noah Anderson", "Gold Coast", 0.34, 1.8, 2),
       pv("G7b", "Max Hall", "St Kilda", 0.05, 0.4, 1),
     ] });
     render(<BrownlowGames data={data([g])} asOf={16} />);
-    const colours = fieldColours(team("St Kilda"), team("Gold Coast"));
     const chip = (name: string) =>
       within(screen.getByText(name).closest("li") as HTMLElement).getAllByText(/^(GCS|STK)$/)[0];
-    expect(chip("Noah Anderson")).toHaveStyle({ background: colours.away });
-    expect(chip("Max Hall")).toHaveStyle({ background: colours.home });
+    expect(chip("Noah Anderson")).toHaveStyle({ backgroundColor: team("Gold Coast").colour });
+    expect(chip("Max Hall")).toHaveStyle({ backgroundColor: team("St Kilda").colour });
   });
 });

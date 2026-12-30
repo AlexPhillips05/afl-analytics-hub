@@ -1,7 +1,7 @@
 import Link from "@/components/link";
 
 import { linkClass } from "@/components/fantasy-board";
-import { ClubChip } from "@/components/fantasy-round-games";
+import { ClubChip } from "@/components/club-swatch";
 import { Notice } from "@/components/notice";
 import { PIN_EDGE } from "@/components/pin-edge";
 import { TopScrollbar } from "@/components/top-scrollbar";
@@ -205,7 +205,7 @@ export function RolesGrid({ board, players, params, total = players.length }: {
                 <th scope="row" className={`${ruled} sticky left-0 z-[1] bg-ground py-1 pr-2 text-left font-semibold sm:whitespace-nowrap ${PIN_EDGE}`}>
                   {/* The club chip leads the name, so it stays in view while the rounds scroll on phones. */}
                   <span className="flex items-center gap-2">
-                    <ClubChip club={club} colour={club.colour} />
+                    <ClubChip club={club} />
                     <span><PlayerName name={p.name} /><span className="sr-only">, {club.name}</span></span>
                   </span>
                 </th>

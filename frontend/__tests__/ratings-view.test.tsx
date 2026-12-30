@@ -312,8 +312,8 @@ test("each club line carries its colour for the dark-mode boost (club-line, --cl
   const sydney = chart.querySelector('path[data-club="Sydney"][data-selected="true"]') as SVGPathElement;
 
   expect(sydney).toHaveClass("club-line");
-  expect(sydney.style.getPropertyValue("--club")).toBe("#D3231A");
-  expect(sydney).toHaveAttribute("stroke", "#D3231A");
+  expect(sydney.style.getPropertyValue("--club")).toBe("#E1251A");
+  expect(sydney).toHaveAttribute("stroke", "#E1251A");
 });
 
 test("a pre-season history lists the carried-over ratings and shows a note in place of the chart", () => {

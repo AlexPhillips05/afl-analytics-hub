@@ -8,11 +8,11 @@ describe("isPale", () => {
   });
 
   test("yellows and golds are not: they hold against chalk on their own", () => {
-    for (const colour of ["#FFD200", "#FFD100", "#FBBF15", "#F2A900"]) expect(isPale(colour)).toBe(false);
+    for (const colour of ["#FFD202", "#FFDD5E", "#FFC400", "#F4A901"]) expect(isPale(colour)).toBe(false);
   });
 
   test("dark club colours are not pale", () => {
     expect(isPale("#000000")).toBe(false);
-    expect(isPale("#1C3C63")).toBe(false);
+    expect(isPale("#002244")).toBe(false);
   });
 });

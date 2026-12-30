@@ -4,7 +4,8 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { memo, useEffect, useRef, useState } from "react";
 
-import { ClubChip, ruled, num } from "@/components/fantasy-board";
+import { ClubChip } from "@/components/club-swatch";
+import { ruled, num } from "@/components/fantasy-board";
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";
 import { GripIcon } from "@/components/list/grip-icon";
 import { PIN_EDGE } from "@/components/pin-edge";

@@ -35,7 +35,8 @@ other tipping sites show a pick, this one shows the reasoning and the evidence b
   `/api/ratings`. Live tips from 2027; an honest 2022–2026 backtest (tuned on 2010–2021 only).
 - Frontend: Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4.
 - The model deliberately excludes bookmaker odds, player data and weather.
-- No club logos (AFL trademarks): clubs appear as names, codes and club colours.
+- No club logos (AFL trademarks): clubs appear as names, codes and club colours, with a small guernsey drawing on the chips (Carlton, Gold Coast,
+  Sydney, GWS, Brisbane and West Coast: a simplified emblem, developer's call 2026-12-30).
 - Champion Data and FootyWire are unavailable; nothing may imply data from them.
 - Site name: **Behind the Posts** (decided 2026-12-09): behind the scenes of the model, and the behinds/scoring shots
   it weighs over the scoreboard. Logo: the four posts mark plus a condensed wordmark (`frontend/components/logo.tsx`).

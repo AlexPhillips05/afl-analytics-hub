@@ -1,6 +1,7 @@
 import Link from "@/components/link";
 import { Fragment, type ReactNode } from "react";
 
+import { ClubChip } from "@/components/club-swatch";
 import { FantasyPanelRow, FantasyPanels } from "@/components/fantasy-panel-slot";
 import { FantasyPlayerPanel, type PanelDetail } from "@/components/fantasy-player-panel";
 import { FantasyPlayerToggle } from "@/components/fantasy-player-toggle";
@@ -11,12 +12,11 @@ import { FantasyRangeBar } from "@/components/fantasy-range-bar";
 import { TopScrollbar } from "@/components/top-scrollbar";
 import { FantasyPeriod } from "@/components/fantasy-settings";
 import type { FantasyBoard, FantasyPlayerRow, FantasySeason, Source } from "@/lib/api";
-import { isPale, readableTextOn } from "@/lib/color";
 import {
   boardGroups, type BoardGroup, boardScale, fantasyHref, formatChance, formatVorp, PHONE_NAME_BUDGET, positionTags, roundLabel,
   matchesSearch, mergeTaken, SORT_NAMES, shortName, sortRows, TIERED_SORTS, type FantasyParams, type FantasySort, type Scale,
 } from "@/lib/fantasy";
-import { team as clubFor, type Team } from "@/lib/teams";
+import { team as clubFor } from "@/lib/teams";
 
 /** Rows shown before "Show all" (a position filter always shows its whole pool). */
 export const BOARD_TOP = 100;
@@ -25,24 +25,6 @@ export const linkClass = "font-semibold text-ink underline";
 const whole = (n: number) => Math.round(n).toLocaleString("en-AU");
 
 const DASH = "—";
-
-/** A club's code on the board's 36x20px Club Chip (decorative: the row names the player; the club is in its title). */
-export function ClubChip({ club, dim = false, title }: { club: Team; dim?: boolean; title?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      title={title}
-      className={`cond inline-flex h-5 w-9 shrink-0 items-center justify-center text-xs leading-none ${dim ? "opacity-60" : ""}`}
-      style={{
-        background: club.colour,
-        color: readableTextOn(club.colour),
-        boxShadow: `inset 0 0 0 1px ${isPale(club.colour) ? "var(--field-edge-pale)" : "var(--field-edge)"}`,
-      }}
-    >
-      {club.code}
-    </span>
-  );
-}
 
 /** How positions are marked: per row when the board mixes AFL Fantasy's and ours, once for the season when every
  * position is ours (a season with no AFL Fantasy positions article), not at all when none is. */

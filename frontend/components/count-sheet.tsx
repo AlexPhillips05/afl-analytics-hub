@@ -1,6 +1,7 @@
 import Link from "@/components/link";
 import type { CSSProperties } from "react";
 
+import { ClubChip } from "@/components/club-swatch";
 import { MedalIcon } from "@/components/icons";
 import { PIN_EDGE } from "@/components/pin-edge";
 import { RoundButton } from "@/components/brownlow-round-picker";
@@ -12,7 +13,6 @@ import {
   formatChance, formatMiss, nextSheetSort, rangeScale, roundMark, roundName, SHEET_PAGE, sheetHref, sortPlayers, voteStep,
   type SheetSort, type SheetSortKey,
 } from "@/lib/brownlow";
-import { isPale, readableTextOn } from "@/lib/color";
 import { team as clubFor } from "@/lib/teams";
 
 const one = (v: number) => v.toFixed(1);
@@ -325,18 +325,8 @@ function PlayerCell({ player, rank, medal }: { player: SheetPlayer; rank: number
         className={`${ruled} sticky left-0 z-[2] ${medal ? WINNER_ROW : "bg-ground"} py-0 pr-2 pl-0 text-left font-normal ${PIN_EDGE}`}>
       <span className="flex w-[9.5rem] items-center gap-2 sm:w-[12.5rem]">
         <span className="cond w-5 shrink-0 text-right text-base leading-none text-muted">{rank}</span>
-        {/* The club as in the games list: its code on its colour (the club's name is for screen readers). */}
-        <span
-          aria-hidden="true"
-          className="cond inline-flex h-5 w-9 shrink-0 items-center justify-center text-xs leading-none"
-          style={{
-            background: club.colour,
-            color: readableTextOn(club.colour),
-            boxShadow: `inset 0 0 0 1px ${isPale(club.colour) ? "var(--field-edge-pale)" : "var(--field-edge)"}`,
-          }}
-        >
-          {club.code}
-        </span>
+        {/* The club as in the games list: its chip (the club's name is for screen readers). */}
+        <ClubChip club={club} />
         <span className="min-w-0 text-sm leading-[1.125rem] font-semibold">
           {player.name}
           <span className="sr-only"> ({club.name})</span>
