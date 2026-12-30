@@ -124,7 +124,8 @@ describe("FantasyRoundGames", () => {
     const [first] = screen.getAllByRole("article");
     const names = within(first).getAllByRole("link").map((a) => a.getAttribute("data-player-link"));
     expect(names).toEqual(["errol-gulden", "chad-warner", "max-holmes"]);   // Sydney: Gulden 113 (wet, model 104) > Warner 112
-    expect(within(first).getByTitle("Wet-adjusted from the model's 104")).toHaveTextContent("113");
+    expect(within(first).getByTitle("Wet-adjusted from the model's 104.00")).toHaveTextContent("113.40");
+    expect(within(first).getAllByText("Proj")).toHaveLength(2);
   });
 
   test("no wet key when no game is wet", () => {

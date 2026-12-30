@@ -90,3 +90,39 @@ test("a player in a wet game carries the drop beside his opponent, with the fore
   const serong = rows().find((r) => r.getAttribute("data-player") === "Caleb Serong")!;
   expect(within(serong).queryByTitle(/wet/i)).toBeNull();
 });
+
+test("DvP says it is noisy until five rounds are played, and not when it is last season's", () => {
+  const show = (dvp_rounds: number | null) =>
+    render(<FantasyRoundList {...props()} data={{ ...data, dvp_season: 2026, dvp_rounds }} />);
+  const early = show(2);
+  expect(screen.getByText("DvP is noisy until 5 rounds have been played").parentElement).toHaveTextContent("(2 so far)");
+  early.unmount();
+  for (const rounds of [5, null]) {
+    const view = show(rounds);
+    expect(screen.queryByText(/DvP is noisy/)).toBeNull();
+    view.unmount();
+  }
+});
+
+test("match-up, projection to two decimals, then his averages; a dash where there is nothing", () => {
+  const form = { last: [100, 90, 95, 80, 85], opponent: [[2026, 110], [2024, 91]] as [number, number][], venue: [],
+    this_season: null, last_season: [97.25, 21] as [number, number] };
+  const games = data.games.map((g) => (g.name === "Chad Warner"
+    ? { ...g, expected_score: 112.346, form, dvp: { position: "MID", diff: -5.4 } } : g));
+  const view = render(<FantasyRoundList {...props()} data={{ ...data, games, dvp_season: 2025 }} />);
+  expect(screen.getAllByRole("columnheader").map((h) => h.textContent!.replace(/^10–90% Outcome Range.*/, "Range")))
+    .toEqual(["Player", "Pos", "Proj", "Opp", "DvP", "2025 avg", "L5", "L3", "L1", "L3 v Opp", "L3 Venue", "Range"]);
+  const cells = within(rows()[0]).getAllByRole("cell");
+  expect(cells[1]).toHaveTextContent("Projected score 112.35");
+  expect(cells[2]).toHaveTextContent("Geelong");
+  expect(cells[3]).toHaveTextContent("−5.4");
+  expect(cells[3]).toHaveClass("bg-below-2");
+  expect(cells.slice(4, 10).map((c) => c.textContent)).toEqual(["97.3", "90.0", "95.0", "100", "100.5", "–No games"]);
+  expect(cells[8]).toHaveAttribute("title", "110 (2026), 91 (2024)");
+  view.unmount();
+  // Once anyone has played, the column is this season's for everyone.
+  render(<FantasyRoundList {...props()} data={{ ...data, games: games.map((g) => (g.name === "Max Holmes"
+    ? { ...g, form: { ...form, this_season: [88, 2] as [number, number] } } : g)) }} />);
+  expect(screen.getByRole("columnheader", { name: "2026 avg" })).toBeInTheDocument();
+  expect(within(rows()[0]).getAllByRole("cell")[4]).toHaveTextContent("No games");
+});
