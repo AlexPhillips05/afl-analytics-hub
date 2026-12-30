@@ -47,3 +47,13 @@ def test_availability_offset_widens_games_played_but_keeps_its_mean():
     flat_width = flat["total_p90"][0] - flat["total_p10"][0]
     lumpy_width = lumpy["total_p90"][0] - lumpy["total_p10"][0]
     assert lumpy_width > 1.5 * flat_width
+
+
+def test_chance_of_averaging_100_counts_seasons_of_ten_games():
+    exp = np.vstack([np.full(20, 120.0), np.full(20, 80.0), np.full(20, 100.0), np.full(20, 120.0)])
+    chance = np.ones_like(exp)
+    chance[3, 5:] = 0.0                                                  # never reaches 10 games
+    out = simulate_season(np.zeros(4), np.zeros(4), exp, np.full_like(exp, 5.0), chance, sigma=0.0, n_sims=2000)
+    assert out["p_avg_100"][0] == 1.0 and out["p_avg_100"][1] == 0.0
+    assert out["p_avg_100"][2] == pytest.approx(0.5, abs=0.05)
+    assert np.isnan(out["p_avg_100"][3])

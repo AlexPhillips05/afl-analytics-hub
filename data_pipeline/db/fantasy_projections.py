@@ -10,7 +10,7 @@ from fantasy_projection.season import SEASON_ROW_COLUMNS
 SEASON_TABLE_COLUMNS = ("season", "after_round", "source", "player_id", "team_id", "games_so_far", "avg_so_far",
                         "expected_games_remaining", "expected_rest_avg", "expected_season_avg",
                         "expected_season_total", "season_avg_p10", "season_avg_p90", "season_total_p10",
-                        "season_total_p90", "chance_next", "remaining_rounds", "simulations", "model_version")
+                        "season_total_p90", "chance_next", "remaining_rounds", "p_avg_100", "simulations", "model_version")
 
 
 def _v(v):

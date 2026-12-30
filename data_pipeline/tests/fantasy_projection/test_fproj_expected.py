@@ -34,7 +34,7 @@ def _games():
                 rows.append(dict(game_key=key, player_id=pid, team=team, opponent=opp, season=2026, round_number=rnd,
                                  date=day, is_final=False, played=True,
                                  position="RK" if pid == "a1" else "C" if pid != "traded" else "HBFL"))
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows).assign(fantasy_points=70.0)
 
 
 LISTS = pd.DataFrame({"season": 2027, "team": ["A", "A", "A", "A", "A", "B"],

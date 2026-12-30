@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fantasy_projection.availability import (chances_for, club_games, fit_availability, player_states,
-                                             training_frame)
+from fantasy_projection.availability import (AvailabilityModel, _estimator, chances_for, club_games, design, fill_places,
+                                             fit_availability, gate_terms, player_states, training_frame)
 from tests.fantasy.helpers import synthetic_games
 from tests.fantasy_projection.helpers_injury import injured_out
 
@@ -62,3 +62,67 @@ def test_final_point_is_after_the_last_round_once_every_game_is_played():
     assert after_round == int(s["round_number"].max()) and as_of == s["date"].max()
     # The replay's as-of points stop before the last round; the final point follows it.
     assert max(r for r, _ in as_of_points(cg, season)) < after_round
+
+
+def test_states_carry_scoring_from_last_season_and_this_one():
+    games, lists, dob = _world()
+    pre = games.loc[games["season"] == 2024, "date"].min() - pd.Timedelta(days=1)
+    st = player_states(games, lists, dob, 2024, pre, half_life=4.0).set_index("player_id")
+    last = games[(games["season"] == 2023) & (games["player_id"] == "A1")]
+    assert st.loc["A1", "scoring"] == pytest.approx(last["fantasy_points"].mean())
+    first = player_states(games, lists, dob, 2021, pd.Timestamp("2021-01-01"), half_life=4.0)
+    assert first["scoring"].isna().all()
+
+
+def test_v3_gives_better_scorers_a_higher_chance_and_keeps_older_terms_as_they_were():
+    base = {"missed": 0, "share": 0.5, "career_games": 60, "age": 25.0, "pre": True, "last_games": 11, "h": 1}
+    frame = pd.DataFrame([{**base, "scoring": s} for s in (50.0, 105.0, np.nan)])
+    np.testing.assert_array_equal(design(frame.drop(columns="scoring"), "v2"), design(frame, "v3")[:, :-4])
+    assert np.isfinite(design(frame, "v3")).all()
+    rng = np.random.default_rng(0)
+    many = pd.concat([frame.iloc[:2]] * 400, ignore_index=True)
+    many["played"] = rng.random(len(many)) < np.where(many["scoring"] > 80, 0.92, 0.6)
+    model = AvailabilityModel(8.0, _estimator().fit(design(many, "v3"), many["played"]), "v3")
+    low, high = model.chances(frame.iloc[:2])
+    assert low == pytest.approx(0.6, abs=0.06) and high == pytest.approx(0.92, abs=0.05)
+
+
+def _gate_rows(n=1200):
+    rng = np.random.default_rng(2)
+    rows = pd.DataFrame({"player_id": [f"p{i % 300}" for i in range(n)], "season": 2022 + np.arange(n) % 5,
+                         "as_of_round": -1, "h": 1, "missed": 0, "last_games": np.where(np.arange(n) % 2, 22, 11),
+                         "last_avg": np.where(np.arange(n) % 4 < 2, 100.0, 88.0)})
+    truth = np.where(rows["last_avg"] > 95, 0.92, 0.85)
+    return rows.assign(played=(rng.random(n) < truth).astype(int)), truth
+
+
+def test_gate_passes_a_calibrated_model_and_fails_a_worse_one():
+    rows, truth = _gate_rows()
+    truth = truth * rows["played"].sum() / truth.sum()              # the right total: within 0.7% is a pass mark
+    good = gate_terms(rows, np.full(len(rows), 0.7), truth)
+    assert good["passed"] and good["pre_season"]["diff"] < 0 and len(good["cells"]) == 4
+    bad = gate_terms(rows, truth, np.full(len(rows), 0.7))
+    assert not bad["passed"] and not bad["checks"]["pre_season"]
+
+
+def test_filled_chances_add_up_to_the_places_and_keep_their_order():
+    p = np.array([0.95, 0.8, 0.5, 0.2, 0.9, 0.6])
+    game = np.array(["a|1"] * 4 + ["b|1"] * 2)
+    out = fill_places(p, game, 3)
+    assert out[:4].sum() == pytest.approx(3.0) and (np.diff(out[:4]) < 0).all() and (out < 1).all()
+    np.testing.assert_array_equal(out[4:], p[4:])                   # two listed players can't fill three places
+    lower = fill_places(p[:4], game[:4], np.full(4, 1.5))
+    assert lower.sum() == pytest.approx(1.5) and (lower < p[:4]).all()
+
+
+def test_a_filling_model_fills_each_club_game():
+    st = pd.DataFrame({"player_id": list("abcd"), "team": "A", "missed": 0, "share": [1.0, 0.8, 0.5, 0.2],
+                       "career_games": 50, "age": 25.0, "pre": False, "last_games": 20, "scoring": 70.0})
+    many = pd.concat([st] * 50, ignore_index=True).assign(h=1)
+    many["played"] = (np.random.default_rng(0).random(len(many)) < many["share"] * 0.9).astype(int)
+    est = _estimator().fit(design(many, "v4"), many["played"])
+    ahead = pd.DataFrame({"team": "A", "game_key": ["g1", "g2"], "h": [1, 2]})
+    plain = chances_for(AvailabilityModel(8.0, est, "v4"), st, ahead, places=3)
+    full = chances_for(AvailabilityModel(8.0, est, "v4", True), st, ahead, places=3)
+    np.testing.assert_allclose(full.groupby("game_key")["chance"].sum(), 3.0, atol=1e-5)
+    assert plain.groupby("game_key")["chance"].sum().max() < 2.9

@@ -9,10 +9,15 @@ from sklearn.metrics import log_loss
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from fantasy.load import quarter_factor
+
 HALF_LIVES = (4.0, 8.0, 16.0)       # club games for a game's weight in the selection share to halve
 DEFAULT_AGE = 25.0
-STATE_COLUMNS = ("player_id", "team", "missed", "share", "career_games", "age", "pre", "last_games")
-TERMS = ("v1", "v2")     # v2 adds the pre-season terms (spec 4); a model keeps the terms it was fitted with
+STATE_COLUMNS = ("player_id", "team", "missed", "share", "career_games", "age", "pre", "last_games",
+                 "scoring")
+# v2 adds the pre-season terms (spec 4), v3 scoring and finishing last season on the field, v4 scoring's extra weight
+# pre-season (both 2026-12-30 spec); a model keeps the terms it was fitted with.
+TERMS = ("v1", "v2", "v3", "v4")
 
 
 def club_games(games: pd.DataFrame) -> pd.DataFrame:
@@ -32,7 +37,9 @@ def player_states(games: pd.DataFrame, lists: pd.DataFrame, dob: dict, season: i
                   half_life: float) -> pd.DataFrame:
     """Each listed player's state on `as_of` (games after it ignored): consecutive club games just missed, the
     recency-weighted share of club games played (his last-season club's games, then this season's club's), career
-    games and age; `pre` (his club hasn't played this season yet) and `last_games` (his games last season)."""
+    games and age; `pre` (his club hasn't played this season yet), `last_games` (his games last season) and
+    `scoring` (his average per home-and-away game last season and this season so far, any club, in normal-length points;
+    NaN with none)."""
     as_of = pd.Timestamp(as_of)
     hist = games[games["date"] <= as_of]
     cg = club_games(hist)
@@ -42,6 +49,8 @@ def player_states(games: pd.DataFrame, lists: pd.DataFrame, dob: dict, season: i
     last = hist[hist["season"] == season - 1].groupby(["player_id", "team"]).size().rename("n").reset_index()
     prev_club = last.sort_values("n", kind="stable").drop_duplicates("player_id", keep="last").set_index(
         "player_id")["team"]
+    ha = hist[~hist["is_final"].astype(bool) & hist["season"].isin((season - 1, season))]
+    scoring = (ha["fantasy_points"] / ha["season"].map(quarter_factor)).groupby(ha["player_id"]).mean()
     rows = []
     for r in lists[lists["season"] == season].drop_duplicates("player_id", keep="last").itertuples(index=False):
         keys = seq.get((prev_club.get(r.player_id, r.team), season - 1), []) + seq.get((r.team, season), [])
@@ -55,7 +64,8 @@ def player_states(games: pd.DataFrame, lists: pd.DataFrame, dob: dict, season: i
         this_season = seq.get((r.team, season), [])
         last_games = int(flags[:len(keys) - len(this_season)].sum()) if len(keys) else 0
         rows.append((r.player_id, r.team, missed, share, int(career.get(r.player_id, 0)),
-                     _age(dob.get(r.player_id), as_of), len(this_season) == 0, last_games))
+                     _age(dob.get(r.player_id), as_of), len(this_season) == 0, last_games,
+                     float(scoring.get(r.player_id, np.nan))))
     return pd.DataFrame(rows, columns=list(STATE_COLUMNS))
 
 
@@ -96,7 +106,9 @@ def training_frame(games: pd.DataFrame, lists: pd.DataFrame, dob: dict, seasons,
 def design(frame: pd.DataFrame, terms: str = "v1") -> np.ndarray:
     """v1: missed-streak buckets, share, experience, age, games ahead. v2 adds pre-season terms (a missed streak at the
     end of last season means less across the off-season, and returns don't build over the first games as they do
-    mid-season), no games last season, and share x log h."""
+    mid-season), no games last season, and share x log h. v3 adds how well he scores, alone and while missing games, and
+    (pre-season) finishing last season on the field x his games in it. v4 adds scoring x pre-season, alone and for a
+    player who finished on the field."""
     m = frame["missed"].to_numpy()
     log_h = np.log(frame["h"].to_numpy(float))
     age = frame["age"].to_numpy(float) - DEFAULT_AGE
@@ -110,7 +122,35 @@ def design(frame: pd.DataFrame, terms: str = "v1") -> np.ndarray:
     none_last = frame["last_games"].to_numpy(float) == 0
     v2 = [pre, *(pre & b for b in buckets), pre * share, pre & (games == 0), none_last, pre & none_last,
           share * log_h, pre * log_h, pre * log_h * (m > 0)]
-    return np.column_stack([*v1, *v2]).astype(float)
+    out = np.column_stack([*v1, *v2]).astype(float)
+    if terms == "v2":
+        return out
+    # How good he is (points a game around the league's 65; none: 0 and a flag), and finishing last season in the side.
+    scoring = frame["scoring"].to_numpy(float)
+    level = np.nan_to_num((scoring - 65.0) / 20.0)
+    last = frame["last_games"].to_numpy(float)
+    finished = pre & (m == 0) & (last > 0)
+    v3 = [level, np.isnan(scoring), level * (m > 0), finished * last / 23.0]
+    v4 = [level * pre, level * finished] if terms == "v4" else []
+    return np.column_stack([out, *v3, *v4]).astype(float)
+
+
+def fill_places(chance: np.ndarray, club_game: np.ndarray, places) -> np.ndarray:
+    """The chances with one log-odds amount added per club game, so each club game's add up to the players a club fields
+    (`places`: one number, or one per row). A club game with no more listed players than places is left as it is."""
+    chance = np.asarray(chance, float)
+    game = np.unique(club_game, return_inverse=True)[1]
+    size = np.bincount(game).astype(float)
+    want = np.bincount(game, np.broadcast_to(np.asarray(places, float), chance.shape)) / size
+    p = np.clip(chance, 1e-9, 1 - 1e-9)
+    z, add, short = np.log(p / (1 - p)), np.zeros(len(size)), size > want
+    for _ in range(100):                                    # Newton steps, at most 1 at a time
+        q = 1 / (1 + np.exp(-(z + add[game])))
+        gap = np.where(short, want - np.bincount(game, q), 0.0)
+        if np.abs(gap).max() < 1e-6:
+            break
+        add += np.clip(gap / np.maximum(np.bincount(game, q * (1 - q)), 1e-9), -1, 1)
+    return np.where(short[game], q, chance)
 
 
 @dataclass
@@ -118,10 +158,19 @@ class AvailabilityModel:
     half_life: float
     estimator: object
     terms: str = "v1"
+    fill: bool = False        # fill_places on every club game (older files: no)
 
     def chances(self, frame: pd.DataFrame) -> np.ndarray:
         # Models pickled before `terms` existed are v1.
         return self.estimator.predict_proba(design(frame, getattr(self, "terms", "v1")))[:, 1]
+
+    def club_chances(self, frame: pd.DataFrame, places) -> np.ndarray:
+        """chances(), filled to `places` per club game when the model does that. `frame` must hold every listed player of
+        each club game, from one as-of point."""
+        p = self.chances(frame)
+        if not getattr(self, "fill", False) or not len(p):
+            return p
+        return fill_places(p, (frame["team"].astype(str) + "|" + frame["game_key"].astype(str)).to_numpy(), places)
 
 
 def _estimator():
@@ -156,7 +205,8 @@ def compare_terms(games, lists, dob, fit_seasons, val_seasons, half_life: float)
     fit = training_frame(games, lists, dob, fit_seasons, half_life)
     val = training_frame(games, lists, dob, val_seasons, half_life)
     y = val["played"].to_numpy(float)
-    preds = {t: _estimator().fit(design(fit, t), fit["played"]).predict_proba(design(val, t))[:, 1] for t in TERMS}
+    preds = {t: _estimator().fit(design(fit, t), fit["played"]).predict_proba(design(val, t))[:, 1]
+             for t in ("v1", "v2")}
     loss = {t: _row_loss(y, p) for t, p in preds.items()}
     out = {}
     for name, mask in (("pre_season", (val["as_of_round"] == -1).to_numpy()), ("all", np.ones(len(val), bool))):
@@ -174,13 +224,59 @@ def compare_terms(games, lists, dob, fit_seasons, val_seasons, half_life: float)
     return out
 
 
+GATE_CELLS = ((20, 99, 80, 95), (20, 99, 95, 999), (8, 19, 80, 95), (8, 19, 95, 999))  # games lo-hi, average lo-hi
+MIN_CELL_PLAYERS, CELL_TOLERANCE, GAMES_TOLERANCE = 50, 0.05, 0.007
+
+
+def _clustered(diff: np.ndarray, players) -> dict:
+    sums = pd.Series(diff - diff.mean()).groupby(np.asarray(players)).sum().to_numpy()
+    g = len(sums)
+    return {"rows": len(diff), "diff": float(diff.mean()),
+            "se": float(np.sqrt((sums ** 2).sum() * g / max(g - 1, 1)) / len(diff))}
+
+
+def gate_terms(rows: pd.DataFrame, old: np.ndarray, new: np.ndarray) -> dict:
+    """The 2026-12-30 spec's pass marks (second version): pre-season log loss better by 2 SE (clustered by player), all rows no
+    more than 1 SE worse, pre-season first-game chances of good players who finished last season on the field within 5
+    points (cells with 50+ players), pre-season expected games within 0.7% of the real number, and each player's
+    pre-season expected games missing by no more than 1 SE more than now."""
+    y = rows["played"].to_numpy(float)
+    diff, players = _row_loss(y, new) - _row_loss(y, old), rows["player_id"].to_numpy()
+    pre = (rows["as_of_round"] == -1).to_numpy()
+    first = pre & (rows["h"] == 1).to_numpy() & (rows["missed"] == 0).to_numpy()
+    games, avg = rows["last_games"].to_numpy(float), rows["last_avg"].to_numpy(float)
+    cells = []
+    for g0, g1, a0, a1 in GATE_CELLS:
+        c = first & (games >= g0) & (games <= g1) & (avg >= a0) & (avg < a1)
+        n = int(pd.Series(players[c]).nunique())
+        cells.append({"games": [g0, g1], "average": [a0, a1], "players": n,
+                      "actual": float(y[c].mean()) if n else None, "old": float(old[c].mean()) if n else None,
+                      "new": float(new[c].mean()) if n else None, "scored": n >= MIN_CELL_PLAYERS})
+    out = {"pre_season": _clustered(diff[pre], players[pre]), "all": _clustered(diff, players), "cells": cells,
+           "games": {"expected": float(new[pre].sum()), "actual": float(y[pre].sum())}}
+    each = (rows.loc[pre, ["season", "player_id", "played"]].assign(old=old[pre], new=new[pre])
+            .groupby(["season", "player_id"]).sum().reset_index())
+    miss = {c: (each[c] - each["played"]).abs() for c in ("old", "new")}
+    out["per_player"] = {**_clustered((miss["new"] - miss["old"]).to_numpy(), each["player_id"]),
+                         "old_miss": float(miss["old"].mean()), "new_miss": float(miss["new"].mean())}
+    out["checks"] = {
+        "per_player": bool(out["per_player"]["diff"] <= out["per_player"]["se"]),
+        "pre_season": bool(out["pre_season"]["diff"] < -2 * out["pre_season"]["se"]),
+        "all": bool(out["all"]["diff"] <= out["all"]["se"]),
+        "cells": all(abs(c["new"] - c["actual"]) <= CELL_TOLERANCE for c in cells if c["scored"]),
+        "games": abs(out["games"]["expected"] / out["games"]["actual"] - 1) <= GAMES_TOLERANCE}
+    out["passed"] = all(out["checks"].values())
+    return out
+
+
 def chances_for(model: AvailabilityModel, states: pd.DataFrame, team_games: pd.DataFrame,
-                injuries=None) -> pd.DataFrame:
-    """Chance of playing each of his club's remaining games (team_games: team, game_key, h). `injuries`
+                injuries=None, places: int = 23) -> pd.DataFrame:
+    """Chance of playing each of his club's remaining games (team_games: team, game_key, h). `states`: every listed
+    player of those clubs; `places`: players a club fields. `injuries`
     (injury_effect.InjuryInput): a player on the injury list has the games his estimate covers set from the table."""
     from fantasy_projection.injury_effect import apply_table
     fr = states.merge(team_games, on="team")
-    chance = model.chances(fr) if len(fr) else np.array([])
+    chance = model.club_chances(fr, places) if len(fr) else np.array([])
     out = fr[["player_id", "game_key", "h"]].assign(chance=chance)
     if injuries is None:
         return out.assign(injury_bucket=None)

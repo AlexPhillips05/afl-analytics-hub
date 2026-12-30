@@ -8,7 +8,7 @@ from elo.engine import EloEngine
 from fantasy_projection.availability import club_games
 from fantasy_projection.between import PLAYER_COLUMNS
 from fantasy_projection.development import BAND_LABELS, age_band
-from fantasy_projection.season import rest_average
+from fantasy_projection.season import adjusted_expected, rest_average
 from fantasy_projection.simulate import simulate_season
 
 AVAILABILITY_FIT = tuple(range(2013, 2019))
@@ -58,6 +58,27 @@ def naive(games: pd.DataFrame, season: int, as_of, states: pd.DataFrame, debut_m
     out["naive_rest_avg"] = avg.fillna(debut_mean)
     out["naive_games"] = out["share"] * out["team"].map(remaining).fillna(0)
     return out[["player_id", "naive_rest_avg", "naive_games"]]
+
+
+CHANCE_BANDS = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0001)
+MIN_BAND, BAND_TOLERANCE, COUNT_TOLERANCE = 30, 0.10, 0.20
+
+
+def chance_100_check(rows: pd.DataFrame) -> dict:
+    """Pre-season chances of averaging 100+ against what happened, for players with 10+ games: the expected number
+    within 20% of the real one, and every 20-point band with 30+ players within 10 points."""
+    pre = rows[(rows["after_round"] < 0) & (rows["season_games"] >= MIN_SEASON_GAMES) & rows["p_avg_100"].notna()]
+    p = pre["p_avg_100"].to_numpy(float)
+    hit = (pre["season_points"] / pre["season_games"] >= 100).to_numpy()
+    bands = []
+    for lo, hi in zip(CHANCE_BANDS[:-1], CHANCE_BANDS[1:]):
+        b = (p >= lo) & (p < hi)
+        if b.any():
+            bands.append({"from": lo, "players": int(b.sum()), "predicted": float(p[b].mean()),
+                          "actual": float(hit[b].mean())})
+    ok = all(abs(b["predicted"] - b["actual"]) <= BAND_TOLERANCE for b in bands if b["players"] >= MIN_BAND)
+    count_ok = bool(hit.sum()) and abs(p.sum() / hit.sum() - 1) <= COUNT_TOLERANCE
+    return {"expected": float(p.sum()), "actual": int(hit.sum()), "bands": bands, "passed": bool(ok and count_ok)}
 
 
 def bucket(after_round: int) -> str:
@@ -114,7 +135,8 @@ def choose_sigma(records: list[tuple], adjust, grid=SIGMA_GRID, seed: int = 0, t
             p = inputs.players
             mult = adjust.for_players(p)[:, None]
             sim = simulate_season(p["points_so_far"].to_numpy(), p["games_so_far"].to_numpy(),
-                                  inputs.expected * mult, inputs.sd * mult, inputs.chance, sigma, 500, seed, tau)
+                                  adjusted_expected(inputs, adjust)[0], inputs.sd * mult, inputs.chance, sigma,
+                                  500, seed, tau)
             a = p[["player_id"]].merge(act, on="player_id", how="left")
             ok = (a["season_games"] >= MIN_SEASON_GAMES).to_numpy()
             avg = (a["season_points"] / a["season_games"]).to_numpy()
@@ -135,7 +157,8 @@ def choose_tau(records: list[tuple], adjust, sigma: float, grid=TAU_GRID, seed: 
             p = inputs.players
             mult = adjust.for_players(p)[:, None]
             sim = simulate_season(p["points_so_far"].to_numpy(), p["games_so_far"].to_numpy(),
-                                  inputs.expected * mult, inputs.sd * mult, inputs.chance, sigma, 500, seed, tau)
+                                  adjusted_expected(inputs, adjust)[0], inputs.sd * mult, inputs.chance, sigma,
+                                  500, seed, tau)
             a = p[["player_id"]].merge(act, on="player_id", how="left")
             ok = (a["season_games"] >= 1).to_numpy()
             total = a["season_points"].to_numpy()

@@ -9,6 +9,8 @@ import warnings
 import numpy as np
 
 CHUNK = 200
+MIN_AVERAGE_GAMES = 10     # a season average counts towards the chance of 100+ from this many games
+HUNDRED = 100.0
 _NODES, _WEIGHTS = np.polynomial.hermite.hermgauss(16)
 
 
@@ -42,7 +44,8 @@ def simulate_season(points_so_far, games_so_far, expected, sd, chance, sigma: fl
                     seed: int = 0, tau: float = 0.0) -> dict[str, np.ndarray]:
     """expected / sd / chance: (players, slots), NaN expected (chance 0) where a player has no game in a slot.
     Returns per player: exp_games (remaining), rest_avg (if he plays; NaN with no chance), season_avg (mean over
-    simulations of season points / season games), total (expected season points), and 10th/90th percentiles."""
+    simulations of season points / season games), total (expected season points), 10th/90th percentiles, and p_avg_100 (the share of
+    simulated seasons averaging 100+, among those with 10+ games; NaN with none)."""
     pts0, g0 = np.asarray(points_so_far, float), np.asarray(games_so_far, float)
     exp = np.nan_to_num(np.asarray(expected, float))
     sd = np.nan_to_num(np.asarray(sd, float))
@@ -51,7 +54,7 @@ def simulate_season(points_so_far, games_so_far, expected, sd, chance, sigma: fl
     rest_pts = (chance * exp).sum(axis=1)
     out = {"exp_games": exp_games, "total": pts0 + rest_pts,
            "rest_avg": np.divide(rest_pts, exp_games, out=np.full(len(exp), np.nan), where=exp_games > 0)}
-    for key in ("season_avg", "avg_p10", "avg_p90", "total_p10", "total_p90"):
+    for key in ("season_avg", "avg_p10", "avg_p90", "total_p10", "total_p90", "p_avg_100"):
         out[key] = np.full(len(exp), np.nan)
     rng = np.random.default_rng(seed)
     shift = mean_preserving_shift(chance, tau) if tau > 0 else None
@@ -72,6 +75,9 @@ def simulate_season(points_so_far, games_so_far, expected, sd, chance, sigma: fl
         pts = np.where(plays, scores, 0.0).sum(axis=2) + pts0[sl][None]
         games = plays.sum(axis=2) + g0[sl][None]
         avg = np.where(games > 0, pts / np.maximum(games, 1), np.nan)
+        enough = games >= MIN_AVERAGE_GAMES
+        out["p_avg_100"][sl] = np.divide((enough & (avg >= HUNDRED)).sum(axis=0), enough.sum(axis=0),
+                                         out=np.full(m, np.nan), where=enough.sum(axis=0) > 0)
         with warnings.catch_warnings():     # a player with no games at all has an all-NaN column
             warnings.simplefilter("ignore", RuntimeWarning)
             out["season_avg"][sl] = np.nanmean(avg, axis=0)

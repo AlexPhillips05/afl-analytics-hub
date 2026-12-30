@@ -22,7 +22,9 @@ from fantasy.load import games_frame
 from fantasy.ramp import RAMP_PATH, load_ramp
 from fantasy_projection.calibration import LIVE_PATH, adjustment, load
 from fantasy_projection.injury_effect import injury_input
-from fantasy_projection.season import projection_inputs, round_rows, summarise
+from fantasy_projection.level import check, target_average
+from fantasy_projection.season import league_average, projection_inputs, round_rows, summarise
+from fantasy_projection.season_model import season_averages
 from train_fantasy import MODEL_PATH
 
 SIMULATIONS = 2000
@@ -49,9 +51,21 @@ def main() -> int:
         if not RAMP_PATH.exists():
             print("No ramp-up fit (data/fantasy_ramp.joblib): run fit_fantasy_ramp.py; projecting without it.",
                   file=sys.stderr)
-        inputs = projection_inputs(model, cal.availability, games, lists, read_dates_of_birth(conn), season,
+        dob = read_dates_of_birth(conn)
+        averages = season_averages(games, lists, dob, season) if getattr(cal, "season_model", False) else None
+        inputs = projection_inputs(model, cal.availability, games, lists, dob, season,
                                    after_round, today, schedule, read_latest_position_map(conn, season), injuries,
-                                   ramp=ramp)
+                                   ramp=ramp, level=getattr(cal, "level", False),
+                                   low_minutes=getattr(cal, "low_minutes", False), season_model=averages)
+        target = target_average(games[games["date"] <= today], season)
+        if target is not None and inputs.remaining_rounds:
+            average = league_average(inputs, adjustment(cal))
+            state = check(average, target)
+            print(f"League average {average:.1f} a player a game, last season's {target:.1f}: "
+                  f"{target - average:+.1f} points {'added' if inputs.level_target is not None else '(level step off)'}")
+            if state == "stop":
+                print("Stopped: the league average is more than 5 points out. Nothing was written.", file=sys.stderr)
+                return 1
         rows = summarise(inputs, cal.sigma, adjustment(cal), SIMULATIONS, tau=getattr(cal, "tau", 0.0))
         team_ids = read_team_ids(conn)
         version = f"{model.version}|{cal.fitted_on}"
