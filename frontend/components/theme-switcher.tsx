@@ -2,23 +2,27 @@
 
 import { useId, useSyncExternalStore } from "react";
 
-import { DeviceIcon, MoonIcon, SunIcon } from "@/components/icons";
-import { applyTheme, isThemeChoice, THEME_STORAGE_KEY, type ThemeChoice } from "@/lib/theme";
+import { MoonIcon, SunIcon } from "@/components/icons";
+import { applyTheme, DARK_QUERY, isThemeChoice, THEME_STORAGE_KEY, type ThemeChoice } from "@/lib/theme";
 
-const OPTIONS: { value: ThemeChoice; label: string; Icon: typeof SunIcon }[] = [
-  { value: "system", label: "Match device", Icon: DeviceIcon },
+type Mode = Exclude<ThemeChoice, "system">;
+
+const OPTIONS: { value: Mode; label: string; Icon: typeof SunIcon }[] = [
   { value: "light", label: "Light", Icon: SunIcon },
   { value: "dark", label: "Dark", Icon: MoonIcon },
 ];
 
-// localStorage as an external store, so every switcher (and other tabs) stays in step.
+// localStorage and the device's own mode as an external store, so every switcher (and other tabs) stays in step.
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
   listeners.add(listener);
   window.addEventListener("storage", listener);
+  const device = window.matchMedia?.(DARK_QUERY);
+  device?.addEventListener("change", listener);
   return () => {
     listeners.delete(listener);
     window.removeEventListener("storage", listener);
+    device?.removeEventListener("change", listener);
   };
 }
 function readChoice(): ThemeChoice {
@@ -30,7 +34,15 @@ function readChoice(): ThemeChoice {
   }
 }
 
-function choose(choice: ThemeChoice) {
+const deviceMode = (): Mode => (window.matchMedia?.(DARK_QUERY).matches ? "dark" : "light");
+const readMode = (): Mode => {
+  const choice = readChoice();
+  return choice === "system" ? deviceMode() : choice;
+};
+
+/** Choosing the mode the device is already in goes back to following the device; the other one is remembered. */
+function choose(mode: Mode) {
+  const choice: ThemeChoice = mode === deviceMode() ? "system" : mode;
   try {
     if (choice === "system") localStorage.removeItem(THEME_STORAGE_KEY);
     else localStorage.setItem(THEME_STORAGE_KEY, choice);
@@ -42,12 +54,12 @@ function choose(choice: ThemeChoice) {
 }
 
 /**
- * Colour mode as a three-way radio group on the ink band: match the device (default), light or dark. The server
- * renders "Match device"; a saved choice was already applied before paint by THEME_SCRIPT, and the control catches
- * up on hydration.
+ * Colour mode as a pair of radios on the ink band, light or dark, showing the mode in use: the device's until the other
+ * is chosen. The server can't know the device's, so neither is marked until hydration; the page itself is right from
+ * the first paint (THEME_SCRIPT and the tokens' own media query).
  */
 export function ThemeSwitcher() {
-  const current = useSyncExternalStore(subscribe, readChoice, () => "system" as const);
+  const current = useSyncExternalStore<Mode | null>(subscribe, readMode, () => null);
   const name = useId(); // its own radio group: the header and the narrow-screen menu each render one
   return (
     <fieldset className="flex">
