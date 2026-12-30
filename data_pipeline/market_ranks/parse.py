@@ -9,8 +9,8 @@ COLUMNS = ["rank", "player_name", "club"]
 _DETAIL = re.compile(r"^([A-Z]{2,3}) · [A-Z/]+")   # "GE · MID · 25yo"
 
 
-def read_keeppod(text: str) -> pd.DataFrame:
-    """KeepPod's page copied as text: a rank line, the name, then "club · positions · age". "NR" (not ranked) players
+def read_source1(text: str) -> pd.DataFrame:
+    """A rankings page copied as text: a rank line, the name, then "club · positions · age". "NR" (not ranked) players
     are left out."""
     lines = [line.strip() for line in text.splitlines()]
     rows = []
@@ -21,8 +21,8 @@ def read_keeppod(text: str) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=COLUMNS).sort_values("rank", ignore_index=True)
 
 
-def read_keeper(text: str) -> pd.DataFrame:
-    """Keeper Fantasy's player export (CSV), ranked by its projected average. Players on Tasmania's list, who don't
+def read_source2(text: str) -> pd.DataFrame:
+    """A player export (CSV), ranked by its projected average. Players on Tasmania's list, who don't
     play this season, are left out."""
     players = pd.read_csv(io.StringIO(text))
     players = players[players["team"] != "TAS"].sort_values("projAvg", ascending=False, kind="stable")
@@ -30,4 +30,4 @@ def read_keeper(text: str) -> pd.DataFrame:
                          "club": players["team"].to_numpy()}, columns=COLUMNS)
 
 
-READERS = {"keeppod": read_keeppod, "keeper": read_keeper}
+READERS = {"source1": read_source1, "source2": read_source2}

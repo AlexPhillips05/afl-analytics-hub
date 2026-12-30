@@ -1,9 +1,9 @@
 import pandas as pd
 
 from market_ranks.match import enough_matched, match_ranks
-from market_ranks.parse import read_keeper, read_keeppod
+from market_ranks.parse import read_source2, read_source1
 
-KEEPPOD = """KeepPod 300
+SOURCE1 = """Rankings 300
 2
 Max King
 SK · FWD · 26yo
@@ -17,7 +17,7 @@ CA · DEF · 18yo
 Paddy Dow
 SK · MID/FWD · 27yo
 """
-KEEPER = """name,team,projAvg
+SOURCE2 = """name,team,projAvg
 Low Man,CAR,50.5
 Tassie Kid,TAS,99
 Top Man,GEE,110.2
@@ -32,13 +32,13 @@ def ranked(*rows):
     return pd.DataFrame(rows, columns=["rank", "player_name", "club"])
 
 
-def test_keeppod_text_in_rank_order_without_the_unranked():
-    assert read_keeppod(KEEPPOD).values.tolist() == [[1, "Bailey Smith", "GE"], [2, "Max King", "SK"], [3, "Paddy Dow", "SK"]]
-    assert read_keeppod("something else\nentirely").empty
+def test_source1_text_in_rank_order_without_the_unranked():
+    assert read_source1(SOURCE1).values.tolist() == [[1, "Bailey Smith", "GE"], [2, "Max King", "SK"], [3, "Paddy Dow", "SK"]]
+    assert read_source1("something else\nentirely").empty
 
 
-def test_keeper_ranked_by_projected_average_without_tasmania():
-    assert read_keeper(KEEPER).values.tolist() == [[1, "Top Man", "GEE"], [2, "Low Man", "CAR"]]
+def test_source2_ranked_by_projected_average_without_tasmania():
+    assert read_source2(SOURCE2).values.tolist() == [[1, "Top Man", "GEE"], [2, "Low Man", "CAR"]]
 
 
 def test_names_shared_shortened_and_unknown():

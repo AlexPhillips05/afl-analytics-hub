@@ -3,8 +3,8 @@ projected average by the API; a source's own ranks are never shown). By hand, wh
 player not matched to the season's club lists, and stops without writing if too few of the top players match.
 
 Usage (from the repo root, data_pipeline venv active):
-    python data_pipeline/load_market_ranks.py --season 2027 --source keeppod --as-of 2026-12-29 data_pipeline/data/market/keeppod.txt
-    python data_pipeline/load_market_ranks.py --season 2027 --source keeper --as-of 2026-12-22 data_pipeline/data/market/keeper.csv
+    python data_pipeline/load_market_ranks.py --season 2027 --source source1 --as-of 2026-12-29 data_pipeline/data/market/source1.txt
+    python data_pipeline/load_market_ranks.py --season 2027 --source source2 --as-of 2026-12-22 data_pipeline/data/market/source2.csv
 """
 import argparse
 import sys
