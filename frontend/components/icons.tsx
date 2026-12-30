@@ -90,6 +90,14 @@ export const UndoIcon = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 );
 
+/** A loudspeaker, with sound coming out of it or crossed off. */
+export const SoundIcon = ({ on, ...p }: SVGProps<SVGSVGElement> & { on: boolean }) => (
+  <Icon {...p}>
+    <path d="M1 5.5h3L8 2v12l-4-3.5H1z" fill="currentColor" stroke="none" />
+    <path d={on ? "M10.5 6v4M13.5 4v8" : "M11 6l3.5 4M14.5 6 11 10"} strokeWidth="1.75" />
+  </Icon>
+);
+
 /** A doorway and an arrow out of it. */
 export const LeaveIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>

@@ -2,7 +2,7 @@
 
 import type { MouseEvent } from "react";
 
-import { FastForwardIcon, LeaveIcon, PauseIcon, PlayIcon, UndoIcon } from "@/components/icons";
+import { FastForwardIcon, LeaveIcon, PauseIcon, PlayIcon, SoundIcon, UndoIcon } from "@/components/icons";
 import Link from "@/components/link";
 import { bandButton, bandIcon } from "@/components/mock/buttons";
 import { ThemeSwitcher } from "@/components/theme-switcher";
@@ -25,11 +25,14 @@ function leave(e: MouseEvent) {
 }
 
 /** The strip across the top of the room: where the draft is, whose pick, the clock and the controls. */
-export function RoomBand({ draft, setup, paused, readOnly, secondsLeft, onPause, onSkip, onUndo, onSetup }: {
+export function RoomBand({ draft, setup, paused, readOnly, secondsLeft, starting, onPause, onSkip, onUndo, onSetup, onSound }: {
   draft: MockDraft; setup: MockSetup; paused: boolean; readOnly: boolean; secondsLeft: number | null;
-  onPause: () => void; onSkip: () => void; onUndo: () => void; onSetup: (next: MockSetup) => void;
+  /** A new draft, its siren still going: nobody can pick yet. */
+  starting: boolean;
+  onPause: () => void; onSkip: () => void; onUndo: () => void; onSetup: (next: MockSetup) => void; onSound: () => void;
 }) {
-  const over = isFinished(draft), yours = isUsersPick(draft);
+  const over = isFinished(draft), first = isUsersPick(draft), yours = first && !starting;
+  const sound = setup.sound !== false;
   const teams = draft.league.leagueSize;
   const number = pickLabel(draft.picks.length, teams, setup.numbers);
   const select = "h-9 bg-band px-1.5 text-[0.8125rem] font-semibold sm:px-2 sm:text-sm text-band-ink ring-[1.5px] ring-band-muted ring-inset";
@@ -38,7 +41,7 @@ export function RoomBand({ draft, setup, paused, readOnly, secondsLeft, onPause,
       <h1 className="cond hidden text-lg sm:block">Mock draft · {draft.season}</h1>
       {/* The user's turn is the one block on the band: chalk, as nothing else here is. */}
       <p className={`cond flex h-9 items-center text-xl leading-none ${yours ? "bg-band-ink px-3 text-band" : ""}`}>
-        {over ? "Draft complete" : yours ? "Your pick" : `${teamName(onClock(draft), draft)} is picking`}
+        {over ? "Draft complete" : starting ? "Starting" : yours ? "Your pick" : `${teamName(onClock(draft), draft)} is picking`}
       </p>
       {secondsLeft !== null ? (
         <span role="timer" aria-label="Seconds left" className="cond text-2xl leading-none tabular-nums">{secondsLeft}</span>
@@ -54,20 +57,22 @@ export function RoomBand({ draft, setup, paused, readOnly, secondsLeft, onPause,
         {over ? null : <>
           <button type="button" className={bandIcon} disabled={readOnly} aria-label={paused ? "Resume" : "Pause"}
                   title={paused ? "Resume" : "Pause"} onClick={onPause}>{paused ? <PlayIcon /> : <PauseIcon />}</button>
-          <button type="button" className={bandIcon} disabled={readOnly || yours} aria-label="Skip to my pick"
+          <button type="button" className={bandIcon} disabled={readOnly || first} aria-label="Skip to my pick"
                   title="Skip to my pick" onClick={onSkip}><FastForwardIcon /></button>
         </>}
         <button type="button" className={bandIcon} disabled={readOnly || !canUndo(draft)} aria-label="Undo my pick"
                 title="Undo my pick" onClick={onUndo}><UndoIcon /></button>
-        {over ? <Link href="/fantasy/mock-draft" className={bandButton}>New setup</Link> : <>
-          <Link href="/fantasy/mock-draft" className={bandIcon} aria-label="Leave draft" title="Leave draft"
-                onClick={leave}><LeaveIcon /></Link>
-          {/* On phones the colour switch joins the icons and this takes the line below. */}
+        <Link href="/fantasy/mock-draft" className={bandIcon} aria-label="Leave draft" title="Leave draft"
+              onClick={leave}><LeaveIcon /></Link>
+        {over ? <Link href="/fantasy/mock-draft" className={bandButton}>New setup</Link> : (
+          /* On phones the colour switch joins the icons and this takes the line below. */
           <select aria-label="How fast the computer teams pick" className={`${select} max-sm:order-1 max-sm:grow`} value={setup.speed}
                   onChange={(e) => onSetup({ ...setup, speed: e.target.value as MockSetup["speed"] })}>
             {Object.entries(SPEED_LABELS).map(([id, label]) => <option key={id} value={id}>Computer picks: {label}</option>)}
           </select>
-        </>}
+        )}
+        <button type="button" className={bandIcon} aria-label={sound ? "Turn sound off" : "Turn sound on"}
+                title={sound ? "Turn sound off" : "Turn sound on"} onClick={onSound}><SoundIcon on={sound} /></button>
         <div role="group" aria-label="Pick numbers" className="flex max-sm:order-1">
           {NUMBERS.map(({ id, face, label }) => (
             <button key={id} type="button" aria-pressed={(setup.numbers ?? "round") === id} aria-label={label} title={label}

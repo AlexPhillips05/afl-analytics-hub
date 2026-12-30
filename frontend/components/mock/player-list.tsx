@@ -6,11 +6,13 @@ import { ClubSwatch } from "@/components/club-swatch";
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";
 import { StarIcon } from "@/components/icons";
 import { button, rowButton } from "@/components/mock/buttons";
+import { LeavingRow } from "@/components/mock/leaving-row";
+import { useLeaving, withLeaving } from "@/components/mock/use-leaving";
 import { Select } from "@/components/round-picker";
 import { SEGMENT, segmentState } from "@/components/segmented";
 import { formatVorp, matchesSearch, POSITIONS, shortName, type FantasyPosition } from "@/lib/fantasy";
 import { adpOf } from "@/lib/adp";
-import type { MockOrder } from "@/lib/mock/types";
+import type { MockDraft } from "@/lib/mock/types";
 import { type MockSort, type MockView, shownAdp, sortAvailable } from "@/lib/mock/view";
 import { team as clubFor } from "@/lib/teams";
 
@@ -21,24 +23,27 @@ const sorts = (season: number, adp: boolean): { id: MockSort; label: string }[] 
   { id: "vorp", label: "VORP" },
   ...(adp ? [{ id: "adp" as const, label: "ADP" }] : []), { id: "list", label: "My list" },
 ];
+const idOf = (r: { player_id: string }) => r.player_id;
 const figure = (n: number | null | undefined) => (n == null ? "–" : n.toFixed(1));
 
 /** Who is left, with search, position filter and sort. `canDraft` is off when it isn't the user's pick. */
-export function PlayerList({ view, listOrder, queue, canDraft, readOnly, season, order, onDraft, onQueue }: {
-  view: MockView; listOrder: string[] | null; queue: string[]; canDraft: boolean; readOnly: boolean;
-  season: number;
-  /** What the computer teams draft by: a platform's own ADP is the one shown. */
-  order: MockOrder; onDraft: (id: string) => void; onQueue: (id: string) => void;
+export function PlayerList({ draft, view, listOrder, canDraft, readOnly, onDraft, onQueue }: {
+  draft: MockDraft; view: MockView; listOrder: string[] | null; canDraft: boolean; readOnly: boolean;
+  onDraft: (id: string) => void; onQueue: (id: string) => void;
 }) {
+  // `order` is what the computer teams draft by: a platform's own ADP is the one shown.
+  const { season, order, queue } = draft;
+  const leaving = useLeaving(draft, view.available, idOf);
   const section = useRef<HTMLElement>(null);
   const [search, setSearch] = useState("");
   const [position, setPosition] = useState<FantasyPosition>("ALL");
   const [sort, setSort] = useState<MockSort>("market");
   const [limit, setLimit] = useState(PAGE);
   const adp = useMemo(() => shownAdp(view.available, order), [view, order]);
-  const rows = useMemo(() => sortAvailable(view.available, sort, listOrder, adp?.id)
+  const rows = useMemo(() => sortAvailable(withLeaving(view.available, leaving), sort, listOrder, adp?.id)
     .filter((r) => (position === "ALL" || r.positions.includes(position)) && matchesSearch(r.name, search)),
-  [view, sort, listOrder, adp, position, search]);
+  [view, leaving, sort, listOrder, adp, position, search]);
+  const gone = new Map(leaving.map((l) => [l.id, l.team]));
   const head = "h-8 border-b-[3px] border-rule-strong bg-ground px-1 text-xs font-semibold whitespace-nowrap text-muted";
   const cell = "border-b border-rule px-1 text-right text-sm whitespace-nowrap tabular-nums";
   const extra = "hidden sm:table-cell";   // no room on a phone
@@ -86,6 +91,16 @@ export function PlayerList({ view, listOrder, queue, canDraft, readOnly, season,
           </thead>
           <tbody>
             {rows.slice(0, limit).map((r) => {
+              const taker = gone.get(r.player_id);
+              if (taker !== undefined) {                     // just drafted: who by, then the row folds shut
+                return (
+                  <tr key={r.player_id} data-leaving={r.name} aria-hidden="true">
+                    <td colSpan={adp ? 7 : 6} className="p-0">
+                      <LeavingRow draft={draft} name={r.name} club={r.team} position={view.positions.get(r.player_id)?.[0]} taker={taker} />
+                    </td>
+                  </tr>
+                );
+              }
               const queued = queue.includes(r.player_id);
               return (
                 <tr key={r.player_id} data-player={r.name} className="h-14">
@@ -114,7 +129,7 @@ export function PlayerList({ view, listOrder, queue, canDraft, readOnly, season,
                       <button type="button" className={`${rowButton} w-9`} disabled={readOnly} aria-pressed={queued}
                               aria-label={`${queued ? "Remove from queue" : "Queue"}: ${r.name}`}
                               onClick={() => onQueue(r.player_id)}><StarIcon filled={queued} /></button>
-                      <button type="button" className={`${rowButton} px-2.5`} disabled={readOnly || !canDraft}
+                      <button type="button" className={`${rowButton} px-2.5`} disabled={readOnly || !canDraft || leaving.length > 0}   // not while rows are moving under the pointer
                               aria-label={`Draft: ${r.name}`}
                               onClick={() => {
                                 onDraft(r.player_id);

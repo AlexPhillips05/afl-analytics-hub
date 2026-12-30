@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { MockSetupForm } from "@/components/mock/setup-form";
-import { readMock, readSetup, writeMock } from "@/lib/mock/storage";
+import { OWNER_KEY, readMock, readSetup, writeMock } from "@/lib/mock/storage";
 
 import { board, draftOf } from "./mock-fixtures";
 
@@ -74,4 +74,19 @@ test("on phones, or when the browser blocks the tab, the room opens in this one"
   show();
   click("Resume draft");
   expect(push).toHaveBeenCalledTimes(2);
+});
+
+test("a saved draft is deleted only after asking, and an open room lets go of it", () => {
+  writeMock({ ...draftOf(), picks: ["p1"] });
+  show();
+  click("Delete draft");
+  click("Cancel");
+  expect(readMock(2027)).not.toBeNull();
+  click("Delete draft");
+  click("Delete it");
+  expect(readMock(2027)).toBeNull();
+  expect(localStorage.getItem(OWNER_KEY)).toBe('"setup"');
+  expect(screen.queryByRole("region", { name: "Your saved draft" })).toBeNull();
+  click("Start draft");                                    // nothing left to replace
+  expect(readMock(2027)!.picks).toEqual([]);
 });
