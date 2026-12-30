@@ -5,7 +5,7 @@ import type { KeyValueStore } from "@/lib/draft/storage";
 import type { SlotGroup } from "@/lib/draft/types";
 import { FANTASY_LIMITS } from "@/lib/fantasy";
 import {
-  DEFAULT_SETUP, type MockDraft, type MockLeague, type MockSetup, roundsOf, SPEEDS, TIMERS, totalPicks,
+  DEFAULT_SETUP, type MockDraft, type MockLeague, type MockSetup, roundsOf, SPEEDS, START_SORTS, TIMERS, totalPicks,
 } from "@/lib/mock/types";
 
 export const mockKey = (season: number) => `btp-mock-draft-${season}`;
@@ -57,6 +57,8 @@ export function parseSetup(v: unknown): MockSetup | null {
     || typeof v.speed !== "string" || !(v.speed in SPEEDS) || (v.layout !== "side" && v.layout !== "top")
     || (v.numbers !== undefined && v.numbers !== "round" && v.numbers !== "overall")
     || (v.sound !== undefined && typeof v.sound !== "boolean")
+    || (v.byes !== undefined && typeof v.byes !== "boolean")
+    || (v.sort !== undefined && !START_SORTS.includes(v.sort as never))
     || !(v.position === "random" || (Number.isInteger(v.position) && (v.position as number) >= 1
       && (v.position as number) <= v.league.leagueSize))) return null;
   return v as MockSetup;

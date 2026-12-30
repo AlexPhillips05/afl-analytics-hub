@@ -8,7 +8,7 @@ import { ChevronIcon } from "@/components/icons";
 
 export type SubNavPage = { href: string; label: string };
 
-/** Sections with more pages than this fold into one line on phones: a row would hide some of them off-screen. */
+/** Sections with more pages than this fold into one line on phones and tablets (below lg, as the header does): a row would hide some of them off-screen. */
 const ROW_MAX = 4;
 
 // Fades a side of the row to the ground where more links lie past it, so a clipped link reads as "scroll", not a cut.
@@ -25,7 +25,7 @@ function maskFor(start: boolean, end: boolean) {
  * ink on hover; the current page is ink with a 3px ink underline flush with the hairline under the row. Scrolls
  * sideways if it runs out of room on a phone: the current page is scrolled into view, and a side with more links past
  * it fades out. `root` (the section's first page) is current only on its own path.
- * More than ROW_MAX pages fold on phones into one line, the current page's name, which opens the rest in place, two
+ * More than ROW_MAX pages fold below lg into one line, the current page's name, which opens the rest in place, two
  * across; choosing a page or Escape closes it.
  */
 export function SubNav({ label, pages, root }: { label: string; pages: SubNavPage[]; root: string }) {
@@ -81,7 +81,7 @@ export function SubNav({ label, pages, root }: { label: string; pages: SubNavPag
           <button ref={button} type="button" aria-expanded={open} aria-controls={listId}
                   onClick={() => setOpenOn(open ? null : pathname)}
                   className={`flex h-11 w-full items-center justify-between text-sm font-semibold focus-visible:outline-2
-                    focus-visible:-outline-offset-2 focus-visible:outline-focus md:hidden ${
+                    focus-visible:-outline-offset-2 focus-visible:outline-focus lg:hidden ${
                     open ? "shadow-[inset_0_-1px_0_var(--rule)]" : ""}`}>
             <span className="flex h-full items-center border-b-[3px] text-base border-ink pt-[3px]">
               {pages.find((p) => isCurrent(p.href))?.label ?? label}
@@ -93,7 +93,7 @@ export function SubNav({ label, pages, root }: { label: string; pages: SubNavPag
           </button>
         ) : null}
         <ul id={listId} className={`flex text-sm font-semibold whitespace-nowrap ${
-          folds ? `md:gap-4 lg:gap-6 ${open ? "max-md:grid max-md:grid-cols-2 max-md:py-1" : "max-md:hidden"}` : "gap-4 sm:gap-6"}`}>
+          folds ? `lg:gap-6 ${open ? "max-lg:grid max-lg:grid-cols-2 max-lg:py-1" : "max-lg:hidden"}` : "gap-4 sm:gap-6"}`}>
           {pages.map(({ href, label: text }) => {
             const active = isCurrent(href);
             return (
@@ -103,10 +103,10 @@ export function SubNav({ label, pages, root }: { label: string; pages: SubNavPag
                   aria-current={active ? "page" : undefined}
                   onClick={() => setOpenOn(null)}
                   className={`flex focus-visible:-outline-offset-2 transition-colors duration-150 ${
-                    folds ? "max-md:h-11 max-md:items-center" : ""} ${active ? "text-ink" : "text-muted hover:text-ink"}`}
+                    folds ? "max-lg:h-11 max-lg:items-center" : ""} ${active ? "text-ink" : "text-muted hover:text-ink"}`}
                 >
                   {/* The underline is the label's width; the link fills its grid cell, so the tap target is the cell. */}
-                  <span className={`border-b-[3px] pt-2 pb-2 ${folds ? "max-md:pt-[3px] max-md:pb-0" : ""} ${
+                  <span className={`border-b-[3px] pt-2 pb-2 ${folds ? "max-lg:pt-[3px] max-lg:pb-0" : ""} ${
                     active ? "border-ink" : "border-transparent"}`}>
                     {text}
                   </span>

@@ -497,6 +497,15 @@ def fantasy_board(conn, season: int, source: str, after_round: int) -> list[tupl
     """, {"s": season, "src": source, "r": after_round, "next": after_round + 1})
 
 
+def season_fixture(conn, season: int) -> list[tuple]:
+    """(round, local date, home club, away club) for every home-and-away game of the season, played or not."""
+    return _all(conn, """
+        SELECT f.round_number, f.local_date, h.name, a.name
+        FROM fixtures f JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id
+        WHERE f.season = %s AND NOT f.is_final ORDER BY f.round_number, f.local_date
+    """, (season,))
+
+
 def fantasy_adp(conn, season: int) -> dict[str, dict[str, float]]:
     """Each player's ADP per platform from that platform's latest snapshot this season: player_id -> {platform: adp}."""
     rows = _all(conn, """

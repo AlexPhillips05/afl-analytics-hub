@@ -9,8 +9,8 @@ test("each club's guernsey caps its own field, the clash colour included, and st
   const caps = [...container.querySelectorAll<HTMLElement>("[data-guernsey]")];
   expect(caps.map((c) => c.dataset.guernsey)).toEqual(["SYD", "STK"]);
   expect(caps[1].closest(".\\@container")).toHaveStyle({ backgroundColor: team("St Kilda").clash });
-  // Hidden until the field is 30px wide.
-  for (const cap of caps) expect(cap).toHaveClass("hidden", "@[1.875rem]:block");
+  // Hidden until the field is 38px wide.
+  for (const cap of caps) expect(cap).toHaveClass("hidden", "@[2.375rem]:block");
 });
 
 test("a club without a drawing has no cap, and is still named", () => {

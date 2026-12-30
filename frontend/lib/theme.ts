@@ -1,9 +1,9 @@
-// Colour mode: follow the device (the default), or force light or dark. The choice is kept in localStorage and
+// Colour mode: follow the device (the default, "system"), or force light or dark. The choice is kept in localStorage and
 // applied as a .light / .dark class on <html>, which the tokens in app/globals.css already honour.
 
 export type ThemeChoice = "system" | "light" | "dark";
 
-export const THEME_CHOICES: ThemeChoice[] = ["system", "light", "dark"];
+export const DARK_QUERY = "(prefers-color-scheme: dark)";
 export const THEME_STORAGE_KEY = "theme";
 
 export function isThemeChoice(value: unknown): value is ThemeChoice {

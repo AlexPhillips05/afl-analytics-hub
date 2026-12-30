@@ -46,6 +46,8 @@ export type FantasyParams = {
   basis: VorpBasis;
   /** Draft mode (Season view): the whole pool in the browser. */
   draft: boolean;
+  /** Season view: each club's byes to come beside its players. */
+  byes?: boolean;
 };
 
 /** The longest search kept from the URL. */
@@ -126,6 +128,7 @@ export function parseFantasyParams(params: RawParams): FantasyParams {
     all: raw(params, "all") === "1",
     q: raw(params, "q")?.trim().slice(0, SEARCH_MAX) || undefined,
     draft: raw(params, "draft") === "1",
+    byes: raw(params, "byes") === "1" || undefined,
     basis: BASES.find((b) => b === raw(params, "basis")) ?? FANTASY_DEFAULTS.basis,
   };
 }
@@ -151,6 +154,7 @@ export function fantasyHref(settings: FantasyParams, overrides: Partial<FantasyP
   if (s.all) query.set("all", "1");
   if (s.q) query.set("q", s.q);
   if (s.draft) query.set("draft", "1");
+  if (s.byes) query.set("byes", "1");
   if (s.basis !== FANTASY_DEFAULTS.basis) query.set("basis", s.basis);
   const text = query.toString();
   return text ? `/fantasy?${text}` : "/fantasy";
@@ -325,7 +329,7 @@ export function mergeTaken(groups: BoardGroup[], taken: FantasyPlayerRow[], sort
 
 /** The Export CSV link for the board's settings (no open player, no Show all: export has every row). */
 export function fantasyExportHref(params: FantasyParams): string {
-  return fantasyHref(params, { player: undefined, all: false }).replace(/^\/fantasy/, "/fantasy/export");
+  return fantasyHref(params, { player: undefined, all: false, byes: undefined }).replace(/^\/fantasy/, "/fantasy/export");
 }
 
 /** "drop 1.8" (whole points for totals). */

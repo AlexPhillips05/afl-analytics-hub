@@ -19,8 +19,12 @@ describe("guernsey tags", () => {
     expect(new Set(drawings).size).toBe(18);
   });
 
-  test("the page's styles carry one rule per club", () => {
-    for (const t of Object.values(TEAMS)) expect(GUERNSEY_CSS.split(`[data-guernsey="${t.code}"]`)).toHaveLength(2);
+  test("the page's styles carry one rule per club, and one for the tip bars' wider cap where there is an emblem", () => {
+    const emblems = ["BRI", "CAR", "GCS", "GWS", "WCE"];
+    for (const { code } of Object.values(TEAMS)) {
+      expect(GUERNSEY_CSS.split(`[data-guernsey="${code}"]{`)).toHaveLength(2);
+      expect(GUERNSEY_CSS.split(`[data-guernsey="${code}"][data-cap]{`)).toHaveLength(emblems.includes(code) ? 2 : 1);
+    }
     expect(GUERNSEY_CSS).not.toContain("<");
   });
 });

@@ -22,25 +22,25 @@ describe("sub-navs", () => {
     expect(screen.getByRole("link", { name: "Rankings" })).not.toHaveAttribute("aria-current");
   });
 
-  test("the Fantasy pages run Rankings, Fantasy data, Player trends, DPP watch, With / without, Pre-draft list, Mock draft", () => {
+  test("the Fantasy pages run Rankings, Fantasy data, Player trends, DPP watch, With / without, Pre-draft list, Mock draft, Bye planner", () => {
     path = "/fantasy/list";
     render(<FantasyNav />);
     expect(screen.getAllByRole("link").map((a) => a.textContent))
-      .toEqual(["Rankings", "Fantasy data", "Player trends", "DPP watch", "With / without", "Pre-draft list", "Mock draft"]);
+      .toEqual(["Rankings", "Fantasy data", "Player trends", "DPP watch", "With / without", "Pre-draft list", "Mock draft", "Bye planner"]);
     expect(screen.getByRole("link", { name: "Pre-draft list" })).toHaveAttribute("aria-current", "page");
   });
 
-  test("phones: the seven Fantasy pages fold under the current one, which opens them; four pages stay one row", () => {
+  test("phones: the eight Fantasy pages fold under the current one, which opens them; four pages stay one row", () => {
     path = "/fantasy/dpp-watch";
     const { unmount } = render(<FantasyNav />);
     const button = screen.getByRole("button", { name: "DPP watch Fantasy pages" });
     expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("list").className).toContain("max-md:hidden");
+    expect(screen.getByRole("list").className).toContain("max-lg:hidden");
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("list").className).toContain("max-md:grid-cols-2");
+    expect(screen.getByRole("list").className).toContain("max-lg:grid-cols-2");
     fireEvent.keyDown(screen.getByRole("link", { name: "Rankings" }), { key: "Escape" });
-    expect(screen.getByRole("list").className).toContain("max-md:hidden");
+    expect(screen.getByRole("list").className).toContain("max-lg:hidden");
     expect(button).toHaveFocus();
     unmount();
     path = "/about";

@@ -7,11 +7,14 @@ import { InterchangeRule } from "@/components/interchange-rule";
 import { button, solid } from "@/components/mock/buttons";
 import { SideRow } from "@/components/mock/side-panels";
 import { Select } from "@/components/round-picker";
+import type { Byes } from "@/lib/byes";
+import { leagueFrom } from "@/lib/draft/pool";
 import { download } from "@/lib/download";
 import { mockCsv, mockFileName, teamName } from "@/lib/mock/csv";
 import type { SlotGroup } from "@/lib/draft/types";
+import { byeLoads, worstBye } from "@/lib/mock/byes";
 import { extremes, type PickResult, review } from "@/lib/mock/results";
-import { pickLabel } from "@/lib/mock/order";
+import { pickLabel, teamPicks } from "@/lib/mock/order";
 import type { MockDraft, PickNumbers } from "@/lib/mock/types";
 import type { MockView } from "@/lib/mock/view";
 
@@ -37,12 +40,20 @@ function Picks({ title, none, picks, label }: {
 }
 
 /** The end of a draft: every team's best side, the user's side by position, and their best value and reaches. */
-export function MockResults({ draft, view, averages, numbers, readOnly, onAgain }: {
-  draft: MockDraft; numbers?: PickNumbers; view: MockView; averages: Map<string, number | null>; readOnly: boolean; onAgain: () => void;
+export function MockResults({ draft, view, averages, byes, numbers, readOnly, onAgain }: {
+  draft: MockDraft; numbers?: PickNumbers; view: MockView; averages: Map<string, number | null>; byes: Byes; readOnly: boolean; onAgain: () => void;
 }) {
   const result = useMemo(() => review(draft, view.points, view.positions), [draft, view.points, view.positions]);
   const [shown, setShown] = useState(draft.userTeam);
   const players = new Map(draft.market.map((p) => [p.id, p]));
+  /** Each team's hardest bye round, in words. */
+  const worst = useMemo(() => {
+    const of = new Map(draft.market.map((p) => [p.id, p])), teams = draft.league.leagueSize;
+    return Array.from({ length: teams }, (_, t) => {
+      const w = worstBye(byeLoads(teamPicks(draft.picks, t, teams).map((id) => of.get(id)!), leagueFrom(draft.league), byes));
+      return w && `Worst bye R${w.round}: ${w.off.length} off${w.short > 0 ? `, ${w.short} short` : ""}`;
+    });
+  }, [draft, byes]);
   const label = (pick: number) => pickLabel(pick, draft.league.leagueSize, numbers);
   const best = extremes(result.positions);
   const side = result.table.find((t) => t.team === shown)!.side;
@@ -79,7 +90,12 @@ export function MockResults({ draft, view, averages, numbers, readOnly, onAgain 
               {result.table.map((t) => (
                 <tr key={t.team} className={`border-b border-rule ${t.team === draft.userTeam ? "bg-ink text-ground" : ""}`}>
                   <td className={cell}>{t.place}</td>
-                  <th scope="row" className="px-2 text-left text-sm">{teamName(t.team, draft)}</th>
+                  <th scope="row" className="px-2 py-1 text-left text-sm">
+                    {teamName(t.team, draft)}
+                    {worst[t.team] ? (
+                      <span className={`block text-xs font-normal ${t.team === draft.userTeam ? "" : "text-muted"}`}>{worst[t.team]}</span>
+                    ) : null}
+                  </th>
                   <td className={cell}>{Math.round(t.side.total)}</td>
                   <td className={cell}>{t.side.benchAverage === null ? "–" : t.side.benchAverage.toFixed(1)}</td>
                 </tr>
@@ -89,6 +105,7 @@ export function MockResults({ draft, view, averages, numbers, readOnly, onAgain 
           <p className="pt-2 text-sm text-muted">
             Projected points a week from each team&apos;s best starting side
             {draft.league.basis === "round" ? ", allowing for games they may miss." : ", if everyone plays."}
+            {worst.some(Boolean) ? " Short: starting spots a team can't fill in its worst bye round, leaving out a ruck with no backup." : null}
           </p>
         </section>
         <section aria-label="Your team by position" className="flex flex-col gap-4">

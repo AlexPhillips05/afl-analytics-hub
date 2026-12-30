@@ -8,8 +8,11 @@ import { DraftImport } from "@/components/draft/draft-import";
 import { DraftMyTeam } from "@/components/draft/draft-my-team";
 import { DraftSourceChooser } from "@/components/draft/draft-source-chooser";
 import { DraftBar, DRAFT_ACTION } from "@/components/draft/draft-bar";
+import { ImportIcon } from "@/components/icons";
+import { ICON_ACTION } from "@/components/segmented";
 import { useDraft } from "@/components/draft/use-draft";
 import type { FantasyBoard, FantasyPlayerRow } from "@/lib/api";
+import type { Byes } from "@/lib/byes";
 import { download } from "@/lib/download";
 import { boardLines, exportCsv, exportFileName } from "@/lib/draft/csv-export";
 import { buildPool, type DraftPool, leagueFrom } from "@/lib/draft/pool";
@@ -88,8 +91,8 @@ export function draftExport(view: DraftView, params: FantasyParams, board: Fanta
  * Draft mode's board: the whole season pool in the browser. Taken and Draft buttons on every row; VORP, tiers and the
  * best player for each open slot recompute on every change; marks saved per season in this browser.
  */
-export function DraftBoard({ board, params, detail }: {
-  board: FantasyBoard; params: FantasyParams; detail?: PanelDetail;
+export function DraftBoard({ board, params, detail, byes }: {
+  board: FantasyBoard; params: FantasyParams; detail?: PanelDetail; byes?: Byes;
 }) {
   const { state, dispatch, ready, notice } = useDraft(board.season);
   const [importing, setImporting] = useState(false);
@@ -164,7 +167,8 @@ export function DraftBoard({ board, params, detail }: {
                                 onClick={() => dispatch({ type: "rankings", rankings: null })}>Remove</button>
                       </>
                     ) : (
-                      <button type="button" className={DRAFT_ACTION} onClick={() => setImporting(true)}>Import CSV</button>
+                      <button type="button" className={ICON_ACTION} aria-label="Import CSV" title="Import CSV"
+                              onClick={() => setImporting(true)}><ImportIcon /></button>
                     )}
                   </div>
                 )}
@@ -181,7 +185,7 @@ export function DraftBoard({ board, params, detail }: {
             </p>
           ) : null}
           <FantasyBoardTable board={board} rows={view.shown} params={{ ...params, sort: view.sort }}
-                             detail={detail} draft={boardDraft} groups={view.groups} />
+                             detail={detail} draft={boardDraft} groups={view.groups} byes={byes} />
         </div>
         <div className="order-1 min-[90rem]:order-2">
           <DraftMyTeam team={view.team} best={view.best} offBoard={offBoard} dispatch={dispatch}

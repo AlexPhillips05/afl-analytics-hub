@@ -729,3 +729,40 @@ class WithWithoutBoard(BaseModel):
     player: WithWithoutPlayer
     missed: int | None           # of his club's games since his first, in the look-back (None: he played none)
     rows: list[WithWithoutRow]
+
+
+class ByePlayer(BaseModel):
+    rank: int                    # by projected season average
+    player_id: str
+    name: str
+    team: str
+    positions: list[str]
+    avg: float | None
+
+
+class ByeRound(BaseModel):
+    round: int
+    first_date: date
+    last_date: date
+    clubs: list[str]             # with no game that round (AFL Tables names)
+    players: list[ByePlayer]     # the top players at those clubs, best first
+
+
+class ByeClub(BaseModel):
+    team: str
+    byes: list[int]
+
+
+class ByeDouble(BaseModel):
+    round: int
+    clubs: list[str]             # with two games that round
+
+
+class ByeBoard(BaseModel):
+    season: int
+    round: int                   # the projection used: after this round (-1 = pre-season)
+    top: int                     # how many players are counted
+    rounds: list[ByeRound]       # rounds with a bye only
+    clubs: list[ByeClub]
+    opening_round: list[str]     # clubs that played in it; empty in a season without one
+    doubles: list[ByeDouble]

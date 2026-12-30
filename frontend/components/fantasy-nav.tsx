@@ -8,6 +8,7 @@ export const FANTASY_PAGES = [
   { href: "/fantasy/with-without", label: "With / without" },
   { href: "/fantasy/list", label: "Pre-draft list" },
   { href: "/fantasy/mock-draft", label: "Mock draft" },
+  { href: "/fantasy/byes", label: "Bye planner" },
 ];
 
 export function FantasyNav() {

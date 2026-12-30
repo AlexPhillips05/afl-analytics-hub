@@ -7,13 +7,15 @@ import {
 import { DraftBoard } from "@/components/draft/draft-board";
 import { FantasyRoundGames } from "@/components/fantasy-round-games";
 import { FantasyRoundList } from "@/components/fantasy-round-list";
+import { OnABye } from "@/components/on-a-bye";
 import { FantasyRoundPeriod, FantasySettings } from "@/components/fantasy-settings";
 import { Notice } from "@/components/notice";
 import { type PanelDetail } from "@/components/fantasy-player-panel";
 import {
-  ApiError, type FantasyBoard, type FantasyRound, type FantasySeason, getFantasyBoard, getFantasyPlayer,
+  ApiError, type ByeBoard, type FantasyBoard, type FantasyRound, type FantasySeason, getByes, getFantasyBoard, getFantasyPlayer,
   getFantasyRound, getFantasySeasons, getRounds, type RoundInfo,
 } from "@/lib/api";
+import { byesAfter } from "@/lib/byes";
 import {
   boardQuery, type FantasyParams, fantasyHref, gameRoundCandidates, parseFantasyParams, projectionBefore, roundLabel,
 } from "@/lib/fantasy";
@@ -86,6 +88,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Sear
   let detail: PanelDetail | undefined;
   let round: RoundView | null = null;
   let info: FantasySeason | undefined;
+  let byes: ByeBoard | null = null;
   try {
     seasons = await getFantasySeasons();
     // The API lists seasons newest first.
@@ -96,13 +99,15 @@ export default async function FantasyPage({ searchParams }: { searchParams: Sear
       // the one in the URL, else the latest stored.
       const player = params.player;
       const boardRound = params.round ?? Math.max(...info.rounds);
-      [board, detail, round] = await Promise.all([
+      [board, detail, round, byes] = await Promise.all([
         getFantasyBoard({ season, round: params.round, ...boardQuery(drafting ? { ...params, position: "ALL" } : params) }).catch((error) => {
           if (error instanceof ApiError && error.status === 404) return null;
           throw error;
         }),
         player === undefined ? undefined : playerDetail(season, player, boardRound),
         params.view === "round" ? roundView(info, boardRound, params.game) : null,
+        // Only an extra: the page stands without it.
+        params.view === "round" || params.byes ? getByes({ season }).catch(() => null) : null,
       ]);
     }
   } catch {
@@ -166,6 +171,8 @@ export default async function FantasyPage({ searchParams }: { searchParams: Sear
                        period={<FantasyRoundPeriod params={viewParams} seasons={seasons} season={board.season}
                                                    game={round.game} rounds={round.rounds} />} />
         <FantasySettings params={viewParams} />
+        <OnABye round={round.game} clubs={byes?.rounds.find((r) => r.round === round.game)?.clubs ?? []}
+                players={board.players} position={params.position} />
         {params.layout === "games" ? (
           <FantasyRoundGames data={round.data} roundName={name} {...roundProps} />
         ) : (
@@ -175,6 +182,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Sear
     );
   }
 
+  const clubByes = params.byes && byes ? byesAfter(byes.clubs, board.round) : undefined;
   return (
     <Page>
       {header}
@@ -199,13 +207,18 @@ export default async function FantasyPage({ searchParams }: { searchParams: Sear
               </Link>
             </p>
           ) : null}
+          {params.byes && Object.keys(clubByes ?? {}).length === 0 ? (
+            <p className="text-sm text-muted">
+              {byes ? "No byes left this season." : "Byes aren't available right now. Try again in a few minutes."}
+            </p>
+          ) : null}
           {/* The key sits above the board, so its marks are explained before the rows are read. */}
           {drafting ? (
-            <DraftBoard key={board.season} board={board} params={params} detail={detail} />
+            <DraftBoard key={board.season} board={board} params={params} detail={detail} byes={clubByes} />
           ) : (
             <>
               <FantasyKey board={board} />
-              <FantasyBoardTable board={board} params={params} detail={detail} />
+              <FantasyBoardTable board={board} params={params} detail={detail} byes={clubByes} />
             </>
           )}
         </>

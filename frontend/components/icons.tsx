@@ -111,14 +111,6 @@ export const ArrowIcon = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 );
 
-/** Colour mode: follow the device. */
-export const DeviceIcon = (p: SVGProps<SVGSVGElement>) => (
-  <Icon {...p}>
-    <path d="M2 3h12v8H2z" />
-    <path d="M5.5 14h5M8 11v3" />
-  </Icon>
-);
-
 export const SunIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M5.5 5.5h5v5h-5z" />
@@ -173,5 +165,18 @@ export const RainCloudIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M4.5 9.5h7.25a2.75 2.75 0 0 0 0-5.5h-.4A3.75 3.75 0 0 0 4.2 5.1 2.25 2.25 0 0 0 4.5 9.5Z" />
     <path d="M4.9 12.3 4.1 14.2M8.4 12.3 7.6 14.2M11.9 12.3 11.1 14.2" strokeLinecap="round" />
+  </Icon>
+);
+
+/** Import and export a file: an arrow down into a tray, and up out of it. */
+export const ImportIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M8 1.5v7.5M5 6.5l3 3 3-3M2 10.5V14h12v-3.5" />
+  </Icon>
+);
+
+export const ExportIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M8 10V2M5 4.5l3-3 3 3M2 10.5V14h12v-3.5" />
   </Icon>
 );

@@ -4,6 +4,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { memo, useEffect, useRef, useState } from "react";
 
+import { ByeTag } from "@/components/bye-tag";
 import { ClubChip } from "@/components/club-swatch";
 import { ruled, num } from "@/components/fantasy-board";
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";
@@ -11,7 +12,7 @@ import { GripIcon } from "@/components/list/grip-icon";
 import { PIN_EDGE } from "@/components/pin-edge";
 import { adpOf, type AdpPlatform } from "@/lib/adp";
 import { formatVorp, PHONE_NAME_BUDGET, positionTags, shortName } from "@/lib/fantasy";
-import type { ListLine } from "@/lib/list/ranks";
+import { type ListLine, posRankLabel } from "@/lib/list/ranks";
 import { team } from "@/lib/teams";
 
 const DASH = "–";
@@ -94,6 +95,8 @@ type RowProps = {
   onRemove: (id: string) => void;
   /** The list is shown sorted by a column: no drag handle and no "+ Tier" (the order shown isn't the list's). */
   fixed: boolean;
+  /** His club's bye ("Bye 14"), when the list shows byes. */
+  bye: string | null;
 };
 
 /**
@@ -116,7 +119,7 @@ export const ListRow = memo(function ListRow(props: RowProps) {
     </tr>
   );
 }, (a, b) => a.platform === b.platform && a.isNew === b.isNew && a.flash === b.flash && a.lastSeason === b.lastSeason
-  && a.coarse === b.coarse && a.fixed === b.fixed && a.onRank === b.onRank && a.onAddTier === b.onAddTier
+  && a.coarse === b.coarse && a.fixed === b.fixed && a.bye === b.bye && a.onRank === b.onRank && a.onAddTier === b.onAddTier
   && a.onRemove === b.onRemove && sameLine(a.line, b.line));
 
 type CellProps = RowProps & {
@@ -126,7 +129,7 @@ type CellProps = RowProps & {
 
 /** A row's cells. dnd-kit keeps the handle's ref, attributes and listeners stable for rows not being dragged. */
 const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onRank, onAddTier, onRemove, handleRef,
-  handle, listeners, fixed }: CellProps) {
+  handle, listeners, fixed, bye }: CellProps) {
   const { id, name } = line.entry;
   const row = line.row;
   const off = row === null;
@@ -170,7 +173,9 @@ const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onR
         )}
       </td>
       <td className={`${ruled} px-2 py-1`}>
-        {row ? <FantasyPositionTags positions={positionTags(row)} /> : (
+        {row ? (
+          <span className="flex items-center gap-1.5"><FantasyPositionTags positions={positionTags(row)} /><ByeTag label={bye} /></span>
+        ) : (
           <button type="button" aria-label={`Remove ${name}`} onClick={() => onRemove(id)}
                   className="inline-flex h-6 items-center pointer-coarse:h-10 text-xs font-semibold text-muted underline
                     underline-offset-[0.2em] transition-colors duration-150 hover:text-ink
@@ -180,7 +185,7 @@ const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onR
         )}
       </td>
       <td className={`${ruled} px-2 py-1 text-sm whitespace-nowrap`}>
-        {line.posRanks.length > 0 ? <span>{line.posRanks.map((p) => `${p.position} ${p.rank}`).join(" · ")}</span> : null}
+        {line.posRanks.length > 0 ? <span>{line.posRanks.map(posRankLabel).join(" · ")}</span> : null}
       </td>
       <td className={num}>{row ? <span className="cond text-lg leading-none">{one(row.expected_season_avg)}</span> : ""}</td>
       <td className={num}>{row ? row.expected_games_remaining.toFixed(1) : ""}</td>
@@ -190,7 +195,7 @@ const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onR
       <td className={num}>{row ? one(adpOf(row, platform)) : ""}</td>
     </>
   );
-}, (a, b) => a.platform === b.platform && a.isNew === b.isNew && a.lastSeason === b.lastSeason && a.fixed === b.fixed
+}, (a, b) => a.platform === b.platform && a.isNew === b.isNew && a.lastSeason === b.lastSeason && a.fixed === b.fixed && a.bye === b.bye
   && a.onRank === b.onRank
   && a.onAddTier === b.onAddTier && a.onRemove === b.onRemove && a.handleRef === b.handleRef && a.handle === b.handle
   && a.listeners === b.listeners && sameLine(a.line, b.line));
@@ -200,5 +205,5 @@ type PlayerLine = Extract<ListLine, { kind: "player" }>;
 function sameLine(a: PlayerLine, b: PlayerLine): boolean {
   return a.entry === b.entry && a.row === b.row && a.rank === b.rank && a.tier === b.tier
     && a.posRanks.length === b.posRanks.length
-    && a.posRanks.every((p, i) => p.position === b.posRanks[i].position && p.rank === b.posRanks[i].rank);
+    && a.posRanks.every((p, i) => p.position === b.posRanks[i].position && p.rank === b.posRanks[i].rank && p.tied === b.posRanks[i].tied);
 }

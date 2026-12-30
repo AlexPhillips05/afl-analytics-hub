@@ -14,10 +14,14 @@ import { useDraftSounds } from "@/components/mock/use-draft-sounds";
 import { useMockDraft } from "@/components/mock/use-mock-draft";
 import { SEGMENT, segmentState } from "@/components/segmented";
 import type { FantasyBoard } from "@/lib/api";
+import type { Byes } from "@/lib/byes";
+import { leagueFrom } from "@/lib/draft/pool";
 import { readList } from "@/lib/list/storage";
+import { byeLoads } from "@/lib/mock/byes";
 import { isUsersPick, pick, skipToUser, undo } from "@/lib/mock/engine";
 import { moveTo } from "@/lib/mock/pins";
 import { hush, play } from "@/lib/mock/sound";
+import { teamPicks } from "@/lib/mock/order";
 import { newDraft } from "@/lib/mock/start";
 import { isFinished } from "@/lib/mock/types";
 import { mockView, positionValue } from "@/lib/mock/view";
@@ -40,8 +44,14 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "history", label: "History" }, { id: "team", label: "My team" },
 ];
 
+const NO_BYES: Byes = {};
+
 /** The draft room: the saved draft for the board's season, run and shown in this tab. */
-export function DraftRoom({ board }: { board: FantasyBoard }) {
+export function DraftRoom({ board, byes = NO_BYES }: {
+  board: FantasyBoard;
+  /** Each club's byes to come. */
+  byes?: Byes;
+}) {
   const room = useMockDraft(board.season);
   const { draft, engine, setup, change } = room;
   const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => true);
@@ -54,6 +64,11 @@ export function DraftRoom({ board }: { board: FantasyBoard }) {
     const list = room.loaded ? readList(board.season).list : null;
     return list ? list.entries.flatMap((e) => (e.kind === "player" ? [e.id] : [])) : null;
   }, [room.loaded, board.season]);
+  const loads = useMemo(() => {
+    if (draft === null) return [];
+    const of = new Map(draft.market.map((p) => [p.id, p]));
+    return byeLoads(teamPicks(draft.picks, draft.userTeam, draft.league.leagueSize).map((id) => of.get(id)!), leagueFrom(draft.league), byes);
+  }, [draft, byes]);
   const averages = useMemo(() => new Map(board.players.map((p) => [p.player_id, p.expected_season_avg])), [board]);
 
   useDraftSounds(draft === null || !room.owned ? null : {
@@ -95,6 +110,7 @@ export function DraftRoom({ board }: { board: FantasyBoard }) {
 
   const players = (
     <PlayerList draft={draft} view={view} listOrder={listOrder} canDraft={canDraft} readOnly={readOnly}
+                startSort={setup.sort} byes={byes} loads={loads} showByes={setup.byes === true} onShowByes={(on) => room.setSetup({ ...setup, byes: on })}
                 onDraft={onDraft} onQueue={onQueue} />
   );
   const boardPanel = <PickBoard draft={draft} positions={view.positions} numbers={setup.numbers} />;
@@ -113,7 +129,7 @@ export function DraftRoom({ board }: { board: FantasyBoard }) {
   const history = <HistoryPanel draft={draft} players={engine.players} numbers={setup.numbers} head={head} />;
   const queue = <QueuePanel head={head} draft={draft} players={engine.players} positions={view.positions} canDraft={canDraft} readOnly={readOnly}
                             onDraft={onDraft} onChange={(q) => act({ ...draft, queue: q })} />;
-  const team = <TeamPanel team={view.team} players={engine.players} readOnly={readOnly}
+  const team = <TeamPanel team={view.team} loads={loads} players={engine.players} readOnly={readOnly}
                           onMove={(id, group) => act(moveTo(draft, id, group, view.team))} />;
   const tabs = (shown: Tab[], now: Tab) => (
     <div role="group" aria-label="Show" className="flex flex-wrap">
@@ -176,7 +192,7 @@ export function DraftRoom({ board }: { board: FantasyBoard }) {
       ) : null}
       {over ? (
         <div className="relative min-h-0 overflow-auto">
-          <MockResults key={draft.id} draft={draft} view={view} averages={averages} numbers={setup.numbers} readOnly={readOnly} onAgain={again} />
+          <MockResults key={draft.id} draft={draft} view={view} averages={averages} byes={byes} numbers={setup.numbers} readOnly={readOnly} onAgain={again} />
           <div className="p-4">{boardPanel}</div>
           {/* The room has no site footer. A new tab, so the results stay open. */}
           <p className="px-4 pt-2 pb-6 text-xs leading-5 text-muted">

@@ -9,7 +9,7 @@ export type ListSortKey = "avg" | "games" | "total" | "vorp" | "last" | "adp";
 export type ListSort = { key: ListSortKey; dir: "desc" | "asc" } | null;
 
 export const SORT_LABELS: Record<ListSortKey, string> = {
-  avg: "Avg", games: "Games", total: "Total", vorp: "VORP", last: "last season's average", adp: "ADP",
+  avg: "Proj avg", games: "Games", total: "Total", vorp: "VORP", last: "last season's average", adp: "ADP",
 };
 
 function value(row: FantasyPlayerRow, key: ListSortKey, platform: AdpPlatform): number | null {

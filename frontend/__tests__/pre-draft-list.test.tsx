@@ -31,6 +31,20 @@ describe("PreDraftList", () => {
     expect(within(screen.getByRole("row", { name: /Bravo Two/ })).getByText("DEF 1 · MID 2")).toBeInTheDocument();
     expect(localStorage.getItem(listKey(2027))).toBeNull();
   });
+  test("byes: a switch when there are byes to come, remembered, shown on every player", async () => {
+    const { unmount } = render(<PreDraftList board={board} params={parseFantasyParams({})} byes={{ Sydney: [12] }} />);
+    const byes = within(await screen.findByRole("group", { name: "Byes" }));
+    expect(screen.queryByText("Bye 12")).toBeNull();
+    await userEvent.click(byes.getByRole("button", { name: "On" }));
+    expect(screen.getAllByText("Bye 12")).toHaveLength(3);
+    unmount();
+    const again = render(<PreDraftList board={board} params={parseFantasyParams({})} byes={{ Sydney: [12] }} />);
+    expect(await screen.findAllByText("Bye 12")).toHaveLength(3);
+    again.unmount();
+    render(<PreDraftList board={board} params={parseFantasyParams({})} />);
+    await screen.findByRole("row", { name: /Alpha One/ });
+    expect(screen.queryByRole("group", { name: "Byes" })).toBeNull();
+  });
   test("typing a rank moves the player and saves", async () => {
     render(<PreDraftList board={board} params={parseFantasyParams({})} />);
     const input = await screen.findByRole("spinbutton", { name: "Rank of Charlie Three" });
@@ -232,12 +246,12 @@ describe("PreDraftList column sort", () => {
   test("a head sorts the view only: ranks and the saved list stay, dragging and tiers are off; a third click goes back", async () => {
     render(<PreDraftList board={board} params={parseFantasyParams({})} />);
     await userEvent.click(await screen.findByRole("button", { name: "Add tier break after Alpha One" }));
-    const avg = screen.getByRole("button", { name: "Avg" });
+    const avg = screen.getByRole("button", { name: "Proj avg" });
     await userEvent.click(avg);                               // highest first: a 110, b 100, c 90 (= list order)
     await userEvent.click(avg);                               // lowest first
     expect(names()).toEqual(["c", "b", "a"]);
-    expect(screen.getByRole("columnheader", { name: /Avg/ })).toHaveAttribute("aria-sort", "ascending");
-    expect(screen.getByText(/Sorted by Avg, lowest first/)).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Proj avg/ })).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getByText(/Sorted by Proj avg, lowest first/)).toBeInTheDocument();
     expect(screen.queryByText("Tier 2")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Add tier break/ })).toBeNull();
     expect(screen.getByRole("spinbutton", { name: "Rank of Charlie Three" })).toHaveValue(3);

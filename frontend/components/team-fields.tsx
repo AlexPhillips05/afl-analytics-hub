@@ -13,14 +13,14 @@ function fieldStyle(colour: string, extra?: CSSProperties): CSSProperties {
 
 /** The field width a club's name needs beside its cap and code, by its length: "Port", "Bulldogs", "Collingwood". */
 const nameFits = (name: string) =>
-  name.length <= 5 ? "@[8rem]:inline" : name.length <= 8 ? "@[10rem]:inline" : "@[11rem]:inline";
+  name.length <= 5 ? "@[8.5rem]:inline" : name.length <= 8 ? "@[10.5rem]:inline" : "@[11.5rem]:inline";
 
 /**
  * One club's field contents: its guernsey (lib/guernsey.ts, as on the chips) as a cap at the outer end, always in the
  * club's own colours even when the field wears the clash colour, then the code and the name. The rest of the field is
  * plain, so its length reads as the win chance. Each field is a size container, and what doesn't fit is dropped rather
- * than truncated: the cap shows from 1.875rem (a narrower field is all colour: a cap would make a tiny chance look
- * bigger), the code from 5.25rem, and the name where one of its length fits (nameFits). When the code doesn't fit it steps out of the field into the lane
+ * than truncated: the cap shows from 2.375rem (a narrower field is all colour: a cap would make a tiny chance look
+ * bigger), the code from 5.75rem, and the name where one of its length fits (nameFits). When the code doesn't fit it steps out of the field into the lane
  * beside the bar, in ink, so every club is always named, never identified by colour alone.
  */
 function Side({ team, align }: { team: Team; align: "start" | "end" }) {
@@ -32,13 +32,14 @@ function Side({ team, align }: { team: Team; align: "start" | "end" }) {
           <span
             aria-hidden="true"
             data-guernsey={team.code}
-            className={`hidden h-full w-6 shrink-0 bg-center bg-no-repeat shadow-[inset_0_0_0_1px_var(--chip-edge)] @[1.875rem]:block ${
+            data-cap=""
+            className={`hidden h-full w-8 shrink-0 bg-center bg-no-repeat shadow-[inset_0_0_0_1px_var(--chip-edge)] @[2.375rem]:block ${
               SMALLER_ON_CAP.has(team.code) ? "bg-[length:80%_80%]" : "bg-[length:100%_100%]"
             }`}
             style={{ backgroundColor: team.colour }}
           />
         ) : <span aria-hidden="true" className="w-1 shrink-0" />}
-        <span className="cond hidden shrink-0 text-[1.625rem] leading-none @[5.25rem]:inline">{team.code}</span>
+        <span className="cond hidden shrink-0 text-[1.625rem] leading-none @[5.75rem]:inline">{team.code}</span>
         {/* A short name that is just the code again ("GWS") isn't repeated. */}
         {team.short === team.code ? null : (
           <span className={`hidden whitespace-nowrap text-sm font-semibold ${nameFits(team.short)}`}>{team.short}</span>
@@ -46,7 +47,7 @@ function Side({ team, align }: { team: Team; align: "start" | "end" }) {
       </span>
       <span
         aria-hidden="true"
-        className={`cond absolute top-1/2 -translate-y-1/2 text-xl leading-none text-ink @[5.25rem]:hidden ${
+        className={`cond absolute top-1/2 -translate-y-1/2 text-xl leading-none text-ink @[5.75rem]:hidden ${
           end ? "left-full pl-1.5" : "right-full pr-1.5"
         }`}
       >

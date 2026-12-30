@@ -47,7 +47,7 @@ This file provides full project context for Claude Code. Read this before making
   carry `home_elo`/`away_elo`/`home_vai`/`away_vai` and per-game `bits`/`margin_error`, so each game's "Working" panel
   reproduces its win chance; `/api/rounds` lists a season's rounds
 - Frontend improvements (`frontend-improvements`): site named **Behind the Posts** (posts logo); colour mode switch
-  (device/light/dark, saved in localStorage, applied before paint); clash colours when two clubs' primaries are close;
+  (light/dark; follows the device until the other is chosen, saved in localStorage, applied before paint; the device icon was dropped 2026-12-30); clash colours when two clubs' primaries are close;
   a club's code steps outside a too-narrow field; per-round "x/y correct" score
 - Projected ladder (`frontend-ladder`): `ladder/` (rules + seeded 10,000-run fixed-strength simulation from stored live
   predictions) -> `ladder_projections`, run by `predict_round.py` (or `project_ladder.py`); `/api/ladder`,
@@ -244,7 +244,7 @@ This file provides full project context for Claude Code. Read this before making
 - Fantasy pre-draft list (`fantasy-pre-draft-list`; spec `docs/superpowers/specs/2026-12-24-fantasy-pre-draft-list-design.md`, plan
   `docs/superpowers/plans/2026-12-24-fantasy-pre-draft-list.md`): `/fantasy/list`, the user's own order of every board player. Runs in the
   browser: always the latest season (no season select); localStorage `btp-fantasy-list-<season>` (one list per season), `btp-fantasy-adp-platform` and `btp-fantasy-list-show`; no backend writes. Import CSV (`lib/list/csv-import.ts`, `importList`): the list's own export or any CSV with a player column, row order, a tier break where `tier` goes up, names matched as draft import (club splits shared names), unplaceable rows skipped with a reason, board players missing from the file appended as New; confirm, undoable. Column sort (`lib/list/sort.ts`): Avg/Games/Total/VORP/last avg/ADP heads sort the view only (desc first, ADP asc; third click back to the list), drag and tiers off while sorted; "Use this order" copies it into the list (confirm, undoable). Draws the top 200 players by default (Show: Top 200 to Top 700 in steps of 100, or All; a search shows every match; typing a rank past the limit draws enough to show him): every drawn row is a drag target, and the first grab with all ~790 took ~1.2 s on the dev server (200: ~0.25 s, all: ~0.8 s after splitting each row into a thin sortable wrapper and memoised cells). Edge auto-scroll acceleration 15 (1.5x dnd-kit's default 10; 30 and 20 felt too fast). Rows tint on hover (5% ink over the ground) and show "+ Tier" only when hovered or focused (always on touch). Drag (dnd-kit,
-  exact pins: mouse, 200 ms touch hold, keyboard), type a rank, tier breaks, Start from (model / ADP), Undo, Export CSV; pure logic in
+  exact pins: mouse, 200 ms touch hold, keyboard), type a rank, tier breaks, Start from (model / last season / market rank, the mock draft's `market_rank` / ADP), Undo, Export CSV; pure logic in
   `frontend/lib/list/`
   - Draft mode gains source `list`: Rankings reads Model | My list | Imported (the old "yours" CSV; the bar's action link is "Import CSV"); no
     "Sorted by My list" chip, an "Edit list" link sits beside the switch (folds into Draft settings on phones); order, tiers and best available
@@ -269,7 +269,7 @@ This file provides full project context for Claude Code. Read this before making
     left out, or the positions tie; fixed for a draft): FWD before DEF before MID in all 28 leagues tried. Sets the board's colours, My team and every team's results
   - No RUC slot: computer teams use FLEX on a ruck, and a team's first ruck isn't a spare (rucks in the market's top 60 went 15.4 places late in a 16-team FLEX-only league, now 1.2; `mock:check` "no ruck slot", limit 10).
     With a RUC slot they still never use FLEX on one
-  - Room: `pins` in the saved draft = slots the user chose for his own players (`lib/mock/pins.ts`, Move in My team; the results keep them when it costs no points); picks numbered round.pick (2.8) or overall (#18), switched in the band (`numbers` in the saved setup), at the lower right of every square (name, positions, club code from the top); the band's controls are icons; a History tab lists the picks, latest first; an arrow slides the player list shut; column heads sort; colour switch; an ADP column appears once `fantasy_adp` has figures. One draft is kept per season: starting another replaces it; setup can delete it ("Delete draft", asks first)
+  - Room: `pins` in the saved draft = slots the user chose for his own players (`lib/mock/pins.ts`, Move in My team; the results keep them when it costs no points); picks numbered round.pick (2.8) or overall (#18), switched in the band (`numbers` in the saved setup), at the lower right of every square (name, positions, club code from the top); the band's controls are icons; a History tab lists the picks, latest first; an arrow slides the player list shut; column heads sort; colour switch; an ADP column appears once `fantasy_adp` has figures. One draft is kept per season: starting another replaces it; setup can delete it ("Delete draft", asks first) and picks the player list's opening order (`sort`: market, pre-draft list, projected average, VORP)
   - A new draft opens with the siren and holds the first pick until it is over (`SIREN_MS` 3600, sound on or off; Pause stops it and Resume starts it again, Skip to my pick ends it). Sounds (`lib/mock/sound.ts`: Web Audio, plus the recorded siren `public/sounds/siren.mp3`; `sound` in the saved setup, on by default, switched in the band)
   - Market lists are data, not code: a deploy never carries them. Load each new copy locally **and** on live (`./prod.sh run python data_pipeline/load_market_ranks.py ...`); an empty table silently falls back to our own order
   - Results: league table by best starting side on our own projections, by position, best value and reaches, any team, CSV; no letter grades (developer's call)
@@ -345,7 +345,7 @@ This file provides full project context for Claude Code. Read this before making
   `dvp_rounds` = rounds behind it, with a "noisy" note under 5, `DVP_SETTLED`: 2021–2026 correlation with the rest of the season 0.14 / 0.22 / 0.30 / 0.34 / 0.34 / 0.37 after 1–6 rounds, last season's about 0.35–0.4; of his AFL Fantasy positions, the line he played most in his last 5 games). Descriptive only: no projection uses them
 - Club chips and colours (`general-refinements`, 2026-12-30): every club chip has a guernsey tag beside its code (`frontend/lib/guernsey.ts`, drawn by `components/club-swatch.tsx`: `ClubSwatch`, `ClubChip`; one CSS rule per club from the
   root layout, so long lists gain no elements), in the club's own colours, never the clash colour. Club colours in `lib/teams.ts` are the developer's list (`colour`, `clash`, `third`). `readableTextOn` picks white from 4:1 up (Port Adelaide 4.0, St Kilda 4.4). A new
-  club needs a drawing there, or its chip is plain. The tips' bars (`TeamFields`: home, Brownlow games, fantasy By game) wear the same guernsey as a 24px cap at each outer end, left off a field under 30px wide
+  club needs a drawing there, or its chip is plain. The tips' bars (`TeamFields`: home, Brownlow games, fantasy By game) wear the same guernsey as a 32px cap at each outer end (24px until `general-refinements-2`; emblems drawn narrower there so they keep their shape), left off a field under 38px wide
 - Lost clicks fixed (2026-12-30): `TopScrollbar` (seven tables) made room for its bar only once the page's code ran, so /brownlow's sheet dropped 25px just after it was drawn, on load and on every round change; a click under way then was lost
   (not a hydration delay, as first thought). Its 18px strip is now always there. Don't let anything appear above a table after load; `e2e/brownlow.spec.ts` checks the sheet never moves. Links to a game (`#game-…`) opened, refreshed or shared
   never scrolled to it, as the page is streamed and the game arrives after the browser looks: `components/scroll-to-hash.tsx` does it. Any streamed page with `#` links into its content needs it
@@ -362,7 +362,21 @@ This file provides full project context for Claude Code. Read this before making
     the missing player did play (a teammate who simply improved shows a gap too). Share of a gap that is really the absence after 2–3 / 4–6 / 7–12 / 13+ games: points 9 / 16 / 20 / 28%,
     centre bounces 39 / 51 / 61 / 74%, kick-ins 36 / 46 / 58 / 61%; ruck share not measured. An earlier n / (n + 6) without that comparison was about 3x too generous
   - Computed per request (~0.15 s; no table or pipeline step). `backend/app/with_without.py`, `/api/fantasy/with-without`, `/api/fantasy/with-without/players`; `frontend/lib/with-without.ts`,
-    `components/with-without-{controls,table}.tsx`; `/about/fantasy#with-without`. The Fantasy sub-nav has seven pages
+    `components/with-without-{controls,table}.tsx`; `/about/fantasy#with-without`
+- Bye planner (`general-refinements-2`, 2026-12-30; spec `docs/superpowers/specs/2026-12-30-fantasy-bye-planner-design.md`): `/fantasy/byes`, seasons 2022 on. By round (clubs off, how many of the
+  top 100 players by projected season average go with them, by position; a row opens the names) and by club. Latest season = latest projection, earlier ones = the pre-season projection. Missing the
+  Opening Round isn't a bye; a club playing twice in a round (2025 R24) is noted. Computed per request, no table or pipeline step: `backend/app/byes.py`, `/api/fantasy/byes?season=`,
+  `frontend/lib/byes.ts`, `components/byes-table.tsx`, `/about/fantasy#bye-planner`
+  - Byes in the draft tools (2026-12-30; spec `docs/superpowers/specs/2026-12-30-fantasy-draft-byes-design.md`): off by default, only byes still to come. Rankings Season and draft mode `?byes=1`
+    (not in the export); pre-draft list localStorage `btp-fantasy-list-byes`; mock draft `byes` in the saved setup ("Show byes" in the Player head, "Bye 14 · have 3" on a row). This round has a closed
+    "On a bye" section (`components/on-a-bye.tsx`, top 20 off by projected season average, follows the position filter). Mock draft: bye strip over My team, each team's worst bye in the results.
+    Pages fetch `/api/fantasy/byes` beside the board and work without it. `lib/byes.ts` (`byesAfter`, `byeLabel`, `playersOff`), `components/bye-tag.tsx`
+  - "N short" (`lib/mock/byes.ts` `byeLoads`): starting spots the players not off can't fill (`bestSide`, so dual positions count), less those already open; 0 until the side has as many players as starting spots; a
+    ruck with no backup is left out (nearly every side carries one, so it would always be on). Not built by agreement: byes on the pick board, computer teams drafting around byes
+  - Pre-draft list "Pos rank" (and the CSV's `pos_rank`) = place at each of his positions by projected season average, not list order (2026-12-30, developer: Max Hall 4th on the list isn't the 4th best MID);
+    equal printed averages share it, "MID =8" (`positionRanks` in `lib/list/ranks.ts`)
+  - Undo, Import CSV and Export CSV are 40px icon squares on the pre-draft list, draft bar and Rankings (`ICON_ACTION` in `components/segmented.ts`; `aria-label` + `title`). The average column is headed "Proj avg"; CSVs keep `avg` (the import reads it)
+  - The Fantasy sub-nav has eight pages, which don't fit a tablet: a section with more than 4 pages now folds below 1024px (was 768px), About included
 - Player trends (`fantasy-improvements-2`; spec `docs/superpowers/specs/2026-12-23-fantasy-player-trends-design.md`, plan
   `docs/superpowers/plans/2026-12-23-fantasy-player-trends.md`): `/fantasy/trends` shows who is moving: last N games vs
   season average for points, TOG, CBA share, kick-in share, hitout share (CBAs and kick-ins exist only from 2021). Default
@@ -411,7 +425,7 @@ This file provides full project context for Claude Code. Read this before making
   share = his ÷ club total; a share is missing, not 0, when the club total is 0 or not recorded). New `player_matches` (and
   `raw_afl_player_stats`) columns `kick_ins_play_on` (real from 2021) and `ruck_contests` (real from 2012; the page shows
   2021+ only, as CBAs and kick-ins start in 2021); not Brownlow features. No new table or pipeline step. The Fantasy sub-nav (Rankings, Fantasy data, Player trends, DPP watch,
-  With / without, Pre-draft list, Mock draft) folds on phones into one line that opens every page (`components/sub-nav.tsx`, sections with more than 4 pages; no short labels or sideways scroll,
+  With / without, Pre-draft list, Mock draft, Bye planner) folds below 1024px into one line that opens every page (`components/sub-nav.tsx`, sections with more than 4 pages; no short labels or sideways scroll,
   developer's call 2026-12-28; e2e tests open it with `e2e/fantasy-nav.ts`); `/about/fantasy#fantasy-data`
   - Checks: data_pipeline 692 tests; backend 131; Vitest 625; lint/typecheck clean; Playwright fantasy-roles + trends +
     about-text 24 passed, 2 skipped (desktop + phone; fantasy + fantasy-list also pass after the sub-nav change). Impeccable design pass + finish review (fix, 3 material: "CBAS" title, a key above the grid, phone initials wrapping) -> fixed; `DESIGN.md` gained a Role Data section
@@ -661,7 +675,7 @@ afl-analytics-hub/
 │   ├── pyproject.toml          # pytest config
 │   ├── app/                    # main.py (routes), db.py, queries.py (SQL), schemas.py (Pydantic), metrics.py,
 │   │                           # ratings.py (rating history slots), brownlow.py (count sheet shaping), fantasy.py (rankings, VORP), trends.py (player trends shaping), roles.py (role data grids),
-│   │                           # dvp.py (defence vs position), out_of_position.py (DPP watch), role_reasons.py (its possible reasons), with_without.py (with / without), market.py (mock draft's market order)
+│   │                           # dvp.py (defence vs position), out_of_position.py (DPP watch), role_reasons.py (its possible reasons), with_without.py (with / without), byes.py (bye planner; also the draft tools' byes), market.py (mock draft's market order)
 │   └── tests/                  # API tests (FastAPI TestClient on the test database); fixtures/vorp_cases.json (VORP parity, shared with Vitest)
 │
 ├── database/                   # Prisma: schema owner (Node package)
@@ -790,7 +804,7 @@ afl-analytics-hub/
 └── frontend/                   # Next.js application (no club logos: codes on club colours, chips with a guernsey tag)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
     ├── app/                    # page.tsx (home), api/squiggle/tips/route.ts (public tips feed, JSON), about/ (model; ladder/, brownlow/, fantasy/, changelog/, support/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
-    │                           # fantasy/ (layout.tsx sub-nav; list/ pre-draft list page + loading; trends/ page + loading; data/ fantasy data page + loading (/fantasy/roles redirects); dpp-watch/ DPP watch page + loading; with-without/ with / without page + loading; mock-draft/ mock draft setup; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), draft-room/ (the mock draft itself, no site header), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
+    │                           # fantasy/ (layout.tsx sub-nav; list/ pre-draft list page + loading; trends/ page + loading; data/ fantasy data page + loading (/fantasy/roles redirects); dpp-watch/ DPP watch page + loading; with-without/ with / without page + loading; byes/ bye planner page + loading; mock-draft/ mock draft setup; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), draft-room/ (the mock draft itself, no site header), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch,
     │                           # fantasy-{board,settings,round-games,round-strip,player-panel,panel-shell,working,history-chart,range-bar} ...,
     │                           # roles-grid, roles-controls, list/ (pre-draft list table, rows, toolbar, tier rules), draft/ (draft-board, draft-bar, draft-my-team, draft-import, draft-source-chooser, use-draft), mock/ (mock draft setup and room), site-chrome (header and footer, off in the draft room)
@@ -1172,7 +1186,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── backlog-implementation           ✅ merged (backlog ideas: defence vs position, DPP watch; phone Fantasy menu; Player trends leaves out injured players)
 ├── backlog-implementation-2         ✅ merged (fantasy teammates in and out; between-season correction not adopted; with / without)
 ├── fantasy-mock-draft               ✅ merged (mock draft against computer teams)
-├── general-refinements              ← CURRENT (club guernseys and colours, This round table, mock draft sounds, changelog, support page)
+├── general-refinements              ✅ merged (club guernseys and colours, This round table, mock draft sounds, changelog, support page)
+├── general-refinements-2            ← CURRENT (bye planner, byes in the draft tools, colour switch without the device icon, wider jerseys on the tip bars)
 └── ...
 ```
 
