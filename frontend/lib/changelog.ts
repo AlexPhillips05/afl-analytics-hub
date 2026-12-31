@@ -43,6 +43,14 @@ export const CHANGELOG: ChangeDay[] = [
       },
       {
         kind: "model",
+        title: "Fantasy: next-game projections closer to season averages",
+        text: "A player's next-game projection now takes half of what the second model adds to or takes off his season "
+          + "average, so the two sit closer early in a season. The gain is small: about 0.015 points a game over the first six "
+          + "rounds of 2022 to 2026.",
+        link: { href: "/about/fantasy#season", label: "How the season is projected" },
+      },
+      {
+        kind: "model",
         title: "Fantasy: better chances of playing",
         text: "The chance of playing now counts how well a player scores and whether he finished last season in the side, "
           + "and each club's chances add up to 23 players. For players who averaged 95 or more over 20 or more games, the "

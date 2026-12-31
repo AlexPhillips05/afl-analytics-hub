@@ -94,7 +94,10 @@ export default function AboutFantasyPage() {
           whole seasons: how players with a similar scoring record, age and role went the next year, compared with the
           league average. Games cut short by injury are left out of his past averages. Before the season it makes up 40%
           of the projected average, rising to 70% for players projected at 100 or more, and that share halves once he has
-          played two games. It isn&apos;t used for his next-game projection, so the two can differ early in a season.
+          played two games. His next-game projection takes
+          half of the same correction: on 2022 to 2026 that helped slightly in the first six rounds. The two can still
+          differ early in a season, as a single game also depends on the opponent and on it being his first game back.
+          Next-game projections for past seasons were made without it.
         </p>
         <p>
           Players coming back score a little less than usual: in their first game of the season, after a long absence
@@ -109,9 +112,11 @@ export default function AboutFantasyPage() {
           simulated seasons, counting only the runs where he plays at least 10 games.
         </p>
         <p>
-          More players will average 100 than are projected to. From 2021 to 2026, 21 to 30 players did it each season.
+          A projected average is the middle of what could happen, not a promise: a player projected at 98 might average
+          90 or 106. So more players usually average 100 than are projected to. From 2021 to 2026, 21 to 30 players did it each season.
           Many players are projected just under 100, and some of them will have a better year than expected, but
           nobody can say in advance which ones. The chances allow for that; the projected averages can&apos;t.
+          Add up everyone&apos;s chances and you get how many players we expect to reach 100.
         </p>
         <p>
           Before the 2022 to 2026 seasons, in backtest, the chances added up to 121 seasons of 100 or more, and 127

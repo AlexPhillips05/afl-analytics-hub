@@ -105,6 +105,13 @@ export function FantasyKey({ board }: { board: FantasyBoard }) {
       ) : null}
       {fallback === "season" ? <li>{`${board.season} positions from team line-ups`}</li> : null}
       {board.players.some((p) => p.injury) ? <li><InjuryKeyItem /></li> : null}
+      {board.players.some((p) => p.p_avg_100 != null) ? (
+        <li>
+          A projected average is the middle of a player&apos;s range, so more players usually average 100 than are projected
+          to: 100+ % is each player&apos;s chance.{" "}
+          <Link href="/about/fantasy#hundred" className={`${linkClass} whitespace-nowrap`}>How to read it</Link>
+        </li>
+      ) : null}
     </ul>
   );
 }

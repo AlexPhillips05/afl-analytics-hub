@@ -283,6 +283,14 @@ test("the sort select has no AF projection; an old ?sort=af link sorts by season
   expect(sort).toHaveValue("avg");
 });
 
+test("the key says how to read the projected average only when the board carries chances of 100+", () => {
+  const { unmount } = render(<FantasyKey board={board([row(0, { p_avg_100: 0.45 })])} />);
+  expect(screen.getByRole("link", { name: "How to read it" })).toHaveAttribute("href", "/about/fantasy#hundred");
+  unmount();
+  render(<FantasyKey board={board([row(0, { p_avg_100: null })])} />);
+  expect(screen.queryByRole("link", { name: "How to read it" })).toBeNull();
+});
+
 test("the key says nothing about AF projections or VORP", () => {
   render(<FantasyKey board={board([row(0)])} />);
   expect(screen.queryByText(/AF projection|projections yet|weren.t kept|replacement player/)).toBeNull();
