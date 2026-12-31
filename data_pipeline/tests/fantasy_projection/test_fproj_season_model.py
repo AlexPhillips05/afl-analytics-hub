@@ -5,7 +5,8 @@ import pytest
 
 from fantasy_projection.aging import AgeCurve
 from fantasy_projection.calibration import Calibration, adjustment
-from fantasy_projection.season_model import SeasonBlend, blend, season_averages
+from fantasy_projection.season_model import (SeasonBlend, blend, next_game_multipliers, next_game_shift,
+                                             season_averages)
 from fit_fantasy_season_model import gate
 
 
@@ -83,3 +84,27 @@ def test_gate_needs_a_real_gain():
     rows["base"] = rows["actual"] + rng.normal(0, 10, 1200)
     assert gate(rows.assign(blend=rows["actual"] + 0.8 * (rows["base"] - rows["actual"])))["passed"]
     assert not gate(rows.assign(blend=rows["base"]))["passed"]
+
+
+class _Flat:
+    def for_players(self, players):
+        return np.full(len(players), 0.98)
+
+
+def _next_players():
+    return pd.DataFrame({"player_id": ["a", "b", "c"], "proj_avg": [80.0, 80.0, np.nan], "games_so_far": [0, 0, 0],
+                         "season_model": [100.0, np.nan, 90.0]})
+
+
+def test_next_game_shift_is_a_share_of_the_blends_move():
+    adjust, players = SeasonBlend(_Flat()), _next_players()
+    move = blend([78.4], [100.0], [0])[0] - 78.4
+    shift = next_game_shift(players, adjust, 2027, share=0.5)
+    assert shift["a"] == pytest.approx(0.5 * move) and shift["b"] == pytest.approx(0.0) and "c" not in shift
+    assert next_game_shift(players, adjust, 2020, share=0.5)["a"] == pytest.approx(0.5 * 0.8 * move)
+    assert next_game_shift(players, _Flat(), 2027).empty
+
+
+def test_next_game_multipliers_move_the_score_by_the_shift_within_limits():
+    m = next_game_multipliers([80.0, 80.0, 10.0, 0.0], ["a", "x", "a", "a"], pd.Series({"a": 8.0}))
+    assert m.tolist() == pytest.approx([1.1, 1.0, 1.25, 1.0])

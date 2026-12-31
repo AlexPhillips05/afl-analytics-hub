@@ -22,6 +22,9 @@ RIDGE = 5.0
 SEASON_WEIGHTS = (1.0, 0.5, 0.25)   # a game last season, the season before, and the one before that
 PRIOR_GAMES, PRIOR = 4.0, -12.0     # shrink: this many games at this many points under the league average
 END_GAMES = 8
+NEXT_SHARE = 0.5                    # how much of the blend's move the next-game projection takes (spec
+                                    # 2026-12-31-fantasy-role-changes, part 3; developer's choice)
+NEXT_LIMITS = (0.8, 1.25)
 
 
 def _pre_season_age(dob, season: int) -> float:
@@ -131,3 +134,21 @@ class SeasonBlend:
         now = players["proj_avg"].to_numpy(float) * multiplier
         new = np.maximum(blend(now, players["season_model"], players["games_so_far"]), 0)
         return multiplier * np.divide(new, now, out=np.ones_like(now), where=np.isfinite(now) & (now > 0))
+
+
+def next_game_shift(players: pd.DataFrame, adjust, season: int, share: float = NEXT_SHARE) -> pd.Series:
+    """player_id -> points to add to his next-game projection: `share` of what the season model's blend adds to his
+    season average. `players`: SeasonInputs.players; `adjust`: calibration.adjustment(). Empty without the blend."""
+    if not isinstance(adjust, SeasonBlend) or "season_model" not in players:
+        return pd.Series(dtype=float)
+    move = np.asarray(adjust.for_players(players), float) - np.asarray(adjust.inner.for_players(players), float)
+    points = share * move * players["proj_avg"].to_numpy(float) * quarter_factor(season)
+    return pd.Series(points, index=players["player_id"].to_numpy()).dropna()
+
+
+def next_game_multipliers(expected_score, player_ids, shift: pd.Series) -> np.ndarray:
+    """What to scale each projected stat line by so its score moves by the player's shift, within NEXT_LIMITS (1 for a
+    player without one)."""
+    e = np.asarray(expected_score, float)
+    points = pd.Series(np.asarray(player_ids)).map(shift).fillna(0.0).to_numpy(float)
+    return np.clip(1 + np.divide(points, e, out=np.zeros_like(e), where=e > 0), *NEXT_LIMITS)

@@ -11,20 +11,17 @@ from datetime import datetime, timezone
 import pandas as pd
 
 from db.connection import connect
-from db.fantasy_lists import (latest_fixtured_season, read_benchmark_averages, read_club_lists, read_dates_of_birth,
-                              read_latest_position_map, read_player_names, read_team_ids)
-from db.injuries import read_injury_reports
-from db.fantasy_projections import (last_completed_round, read_remaining_schedule, replace_round_projections,
-                                    replace_season_projections)
+from db.fantasy_lists import (latest_fixtured_season, read_benchmark_averages, read_club_lists, read_player_names,
+                              read_team_ids)
+from db.fantasy_projections import replace_round_projections, replace_season_projections
 from db.player_matches import read_player_matches
 from fantasy.artifact import load as load_model
 from fantasy.load import games_frame
 from fantasy.ramp import RAMP_PATH, load_ramp
 from fantasy_projection.calibration import LIVE_PATH, adjustment, load
-from fantasy_projection.injury_effect import injury_input
 from fantasy_projection.level import check, target_average
-from fantasy_projection.season import league_average, projection_inputs, round_rows, summarise
-from fantasy_projection.season_model import season_averages
+from fantasy_projection.live import live_inputs
+from fantasy_projection.season import league_average, round_rows, summarise
 from train_fantasy import MODEL_PATH
 
 SIMULATIONS = 2000
@@ -38,26 +35,18 @@ def main() -> int:
         return 1
     with closing(connect()) as conn:
         season = latest_fixtured_season(conn)
-        lists = read_club_lists(conn)
-        if lists[lists["season"] == season].empty:
+        if not (read_club_lists(conn)["season"] == season).any():
             print(f"No {season} club lists: run fetch_squads.R and load_fantasy_lists.py.", file=sys.stderr)
             return 1
         games = games_frame(read_player_matches(conn), {})
-        after_round = last_completed_round(conn, season)
-        schedule = read_remaining_schedule(conn, season)
-        today = pd.Timestamp(datetime.now(timezone.utc).date())
-        injuries = injury_input(read_injury_reports(conn, season), today, season, getattr(cal, "injury_table", None))
+        today = datetime.now(timezone.utc).date()
         ramp = load_ramp()
         if not RAMP_PATH.exists():
             print("No ramp-up fit (data/fantasy_ramp.joblib): run fit_fantasy_ramp.py; projecting without it.",
                   file=sys.stderr)
-        dob = read_dates_of_birth(conn)
-        averages = season_averages(games, lists, dob, season) if getattr(cal, "season_model", False) else None
-        inputs = projection_inputs(model, cal.availability, games, lists, dob, season,
-                                   after_round, today, schedule, read_latest_position_map(conn, season), injuries,
-                                   ramp=ramp, level=getattr(cal, "level", False),
-                                   low_minutes=getattr(cal, "low_minutes", False), season_model=averages)
-        target = target_average(games[games["date"] <= today], season)
+        inputs = live_inputs(conn, model, cal, games, season, today, ramp)
+        after_round = inputs.after_round
+        target = target_average(games[games["date"] <= pd.Timestamp(today)], season)
         if target is not None and inputs.remaining_rounds:
             average = league_average(inputs, adjustment(cal))
             state = check(average, target)
