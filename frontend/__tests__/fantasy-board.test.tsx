@@ -279,8 +279,16 @@ test("the sort select has no AF projection; an old ?sort=af link sorts by season
   render(<FantasySettings params={parseFantasyParams({ sort: "af" })} />);
   const sort = screen.getByRole("combobox", { name: "Sort" });
   expect(within(sort).getAllByRole("option").map((o) => o.textContent))
-    .toEqual(["Season average", "Total", "VORP", "Last season", "Games", "Next game"]);
+    .toEqual(["Season average", "Total", "VORP", "Last season", "100+ chance", "Games", "Next game"]);
   expect(sort).toHaveValue("avg");
+});
+
+test("the key says how to read the projected average only when the board carries chances of 100+", () => {
+  const { unmount } = render(<FantasyKey board={board([row(0, { p_avg_100: 0.45 })])} />);
+  expect(screen.getByRole("link", { name: "How to read it" })).toHaveAttribute("href", "/about/fantasy#hundred");
+  unmount();
+  render(<FantasyKey board={board([row(0, { p_avg_100: null })])} />);
+  expect(screen.queryByRole("link", { name: "How to read it" })).toBeNull();
 });
 
 test("the key says nothing about AF projections or VORP", () => {
@@ -539,4 +547,13 @@ test("the interchange select is labelled INT and the basis option reads Per game
   expect(screen.getByRole("combobox", { name: "INT" })).toBeInTheDocument();
   expect(screen.queryByRole("combobox", { name: "Bench" })).toBeNull();
   expect(screen.getByRole("option", { name: "Per game played" })).toBeInTheDocument();
+});
+
+test("the 100+ column shows when the board has chances, and not before", () => {
+  const params = parseFantasyParams(new URLSearchParams());
+  const { rerender } = render(<FantasyBoardTable params={params} board={board([row(0, { p_avg_100: 0.64 }), row(1, { p_avg_100: null })])} />);
+  expect(screen.getByRole("columnheader", { name: /averaging 100/ })).toBeInTheDocument();
+  expect(within(bodyRows()[0]).getByText("64%")).toBeInTheDocument();
+  rerender(<FantasyBoardTable params={params} board={board([row(0), row(1)])} />);
+  expect(screen.queryByRole("columnheader", { name: /averaging 100/ })).toBeNull();
 });

@@ -323,6 +323,40 @@ This file provides full project context for Claude Code. Read this before making
     - Under-24s: −0.048 (0.026, z −1.87, needed 2) / −0.013 (0.017) / −1.07 (0.23): the near miss. It raises under-24s and lowers everyone else a little; re-check after 2027
     - Players 30+ who averaged 90+ (110 player-seasons) are over-projected by 2.0 pre-season, not under-projected: the model isn't too harsh on them as a group
     - The replay's caveat above didn't hide a useful correction. 2018–2026 are now all used: any further test needs 2027
+- Fantasy projection level, chance of playing, chance of 100+ (`fantasy-projection-level`, 2026-12-31; spec `docs/superpowers/specs/2026-12-30-fantasy-projection-level-design.md`, plan
+  `docs/superpowers/plans/2026-12-30-fantasy-projection-level.md`): why so few players are projected at 100+ (8 for 2027 against 21-30 a year), and what could be done
+  - Most of the cut is right: after a 100+ season (242 cases, 2018-2026) players averaged 107.4, were projected 101.2 and scored 101.1. Players with several 100+ seasons don't hold up better, so no star rule
+  - 2027 looked 1-2 points low for regulars (league average 64.3 projected, 65.5-67.1 actual; 65.2 since the season model below). Cause: the age curve (-1.4) and ramp-up (-0.6) only ever cut; in 2021-2026 too much
+    projected game time (80.5% against 1,800 / 23 = 78.3%) hid it, and in 2027 the game time is right. Not the five-interchange term
+  - Tried, **not adopted** (walk-forward 2018-2026): lifting everyone to last season's league average (`level.py`; pre-season MAE +0.160, SE 0.020); game time that adds up and cuts that average
+    zero (+0.047, SE 0.015; `data/fantasy_level_balanced.json`); games under half a player's usual TOG at half weight (`low_minutes.py`; +0.128, SE 0.053). `Calibration.level` / `low_minutes` False.
+    Only a 5-point stop in `project_fantasy_season.py` is in use. Past top-200 players, picked by what was known before each season, were
+    already projected ~2 too high, so never lift everyone. Check the level after 2027 Round 6
+  - Chance of playing "v4" **ADOPTED** (`fit_fantasy_availability.py`, run once; terms chosen on 2013-2021): scoring level, finishing last season on the field, and `fill_places` (one log-odds shift
+    per club game so chances add up to 22 / 23 players). 2022-2026: pre-season log loss -0.0063 (SE 0.0011), all rows -0.0050 (SE 0.0007), total games 47,196 vs 47,201 actual. `club_chances` needs every
+    listed player of a club game in the frame. "v3" (no shift) had failed: 3.8% too few games
+  - Replay look 5 (`REPLAY_LOOKS` 5; seasons now run 4 at a time): games MAE 2.418 -> 2.385 (naive 2.428), averages unchanged (9.575), total coverage 83.3%. Backtest ladder re-seeded (finals chances move 0.4 pp
+    on average, max 4.6); backtest tips don't use these chances and are unchanged. Live 2027: 6 of 207 tips flipped, win chances move 1.1 pp on average
+  - `p_avg_100` (runs averaging 100+ among runs with 10+ games): "100+ %" on the Season rankings (sort `hundred`, hidden when a board has none), `chance_100` in the CSV. Replay check: 132 expected,
+    127 actual, bands within 10 points. `/about/fantasy#hundred`
+- Fantasy season model (`fantasy-projection-level`, 2026-12-31; spec `docs/superpowers/specs/2026-12-31-fantasy-season-model-design.md`): **ADOPTED**, the first change to season averages that clearly
+  worked. `fantasy_projection/season_model.py`: a ridge from a player's last 3 seasons (measured against the league average, low-minutes games left out, age, role) to his next season's average, fitted at
+  run time on earlier seasons only (no model file), blended with the per-game model's average by `SeasonBlend` (`calibration.adjustment`, `Calibration.season_model`)
+  - Share 0.4 x 2 / (2 + his games this season), rising to 0.7 between projections of 80 and 100 (`STAR_WEIGHT`). Tips and the ladder don't use it; next-game projections take half (`NEXT_SHARE`, below)
+  - Designed on 2018-2021, scored once on 2022-2026 (`fit_fantasy_season_model.py`, run once): pre-season MAE -0.169 (SE 0.027), top 200 -0.316 (SE 0.056), better in all five seasons; in-season -0.012 (SE 0.011)
+  - Star share (developer's request, a second look): top 50 -0.048 (SE 0.068), 3 of 5 seasons, top-20 over-projection 1.83 -> 1.36. Weak evidence: re-check after 2027
+  - Replay look 6 (`REPLAY_LOOKS` 6, ~6 min): pre-season average MAE 10.40 -> 10.21, all points 9.554, rank corr 0.78, top-50 overlap 32.8 -> 31.6; chance of 100+ 121 expected, 127 actual (PASS)
+  - 2027 (approved 2026-12-30): Sheezel 113.5, Smith 110.7, Daicos 107.9, Wanganeen-Milera 90.0 -> 102.5; 10 players at 100+, chances add up to 22. Last year's 100+ players cut by 7.0 (was 9.0; the usual real drop is ~6).
+    The developer finds it much closer but not perfect: revisit
+- Fantasy role changes and next-game share (`fantasy-projection-level`, 2026-12-31; spec `docs/superpowers/specs/2026-12-31-fantasy-role-changes-design.md`)
+  - Only 10 players at 100+ for 2027 (12-17 on past boards) is not a fault: 2026 had 21 real 100+ averages (10+ games) against 24-30 in 2021-2025, and a board has about 0.54 as many as the season before
+  - Players leaving and joining (work vacated less work arrived, by club): tried for season averages, **not adopted**. Midfielders showed it on 2015-2021 (vacated +20 points per full clearance share, SE 5.6; arrivals only hurt
+    those under 75) but it made 2022-2026 worse (players moved 1+: MAE +0.36, SE 0.16), and centre bounce shares showed nothing. Kick-ins nothing. Rucks a near miss, leave one season out 2015-2026: slope 1.17 (SE 0.62), MAE of the
+    103 moved -0.25 (SE 0.15): re-check after 2027. It would have taken 2.3 off Marshall at Geelong (Blicavs, S. De Koning, Neale, Edwards there) and added 2.4 to T. De Koning. The next-game model already allows for who is named
+  - Next-game projections take `NEXT_SHARE` 0.5 of the season model's move (`season_model.next_game_shift`, live rows only, stats scaled so the working adds up; `project_fantasy.py` now also builds the season inputs, ~10 s,
+    `fantasy_projection/live.py`). The test chose 0.25 (2018, 2019, 2021) and it passed; the developer chose 0.5 on 2026-12-31 after seeing both. At 0.5, 2022-2026 rounds 0-6 MAE -0.0149 (SE 0.0057; better in 4 of 5 seasons), later +0.0008 (0.0018), 90+ -0.038 (0.022); the older seasons +0.003 (0.009). Re-check after 2027
+  - Leaving last season's low-minutes games out of a player's first 1-3 next-game projections (Wanganeen-Milera): **not adopted**, stopped on 2018, 2019, 2021 (409 games, MAE +0.003 to +0.038; these players were already
+    projected 1.1 too high); 2022-2026 not scored. A higher `NEXT_SHARE` isn't better either: over the eight seasons rounds 0-6 give -0.008 at 0.5, -0.006 at 0.75, 0.000 at 1.0
 - Fantasy teammates in and out (`backlog-implementation-2`, 2026-12-28; specs `2026-12-28-fantasy-teammate-absences-design.md`, `2026-12-28-fantasy-ruck-changes-design.md`, plans of
   the same names): the next-game model knows who inherits work. `fantasy/absences.py`: a player's recent share (hitouts, clearances) rescaled by who is named (`named_weight` from
   `roster.py`: 1 a player, an extended squad's INT names share 5 places, 0 an emergency; missing = neutral). Parts in use are stored with the model (`FeatureSettings.parts`)
@@ -730,6 +764,9 @@ afl-analytics-hub/
 │   ├── train_fantasy.py        # Fantasy model: CV + single holdout + final refit -> data/fantasy_*.joblib, fantasy_report.json
 │   ├── fit_fantasy_absences.py # Teammate-absence parts: gate + holdout, run once -> data/fantasy_absences.json, both fantasy models (adopted)
 │   ├── fit_fantasy_ruck.py     # Ruckmen's own model set: one holdout test, run once -> data/fantasy_ruck.json, both fantasy models (adopted)
+│   ├── fit_fantasy_availability.py # Chance of playing v4: choice, one test, run once -> data/fantasy_availability_v4.json (adopted)
+│   ├── fit_fantasy_season_model.py # Season model test, run once -> data/fantasy_season_model.json (adopted)
+│   ├── fit_fantasy_level.py    # League level and half-weight low-minutes games, run once -> data/fantasy_level.json (not adopted)
 │   ├── fit_fantasy_between.py  # Between-season correction re-test, run once -> data/fantasy_between_retest.json (not adopted)
 │   ├── fit_fantasy_ramp.py     # Fantasy return ramp-up factors on out-of-fold scores -> data/fantasy_ramp.joblib
 │   ├── fit_fantasy_ranges.py   # Fantasy per-game 10/50/90% ranges from out-of-fold errors by band -> data/fantasy_ranges.joblib
@@ -783,7 +820,7 @@ afl-analytics-hub/
 │   ├── fantasy/                # Fantasy projection (pure): scoring, load, features, tog, rates, direct, simulate,
 │   │                           # evaluate, artifact, training, roster, estimates, ramp, ranges, absences (teammates in and out), absence_gate
 │   ├── fantasy_projection/     # season projection (pure): lists, upcoming, availability, simulate, aging, season, replay,
-│   │                           # between (season-to-season correction, not adopted), calibration, position_lists, expected, injuries, injury_effect, development, ramp_season
+│   │                           # between (season-to-season correction, not adopted), calibration, position_lists, expected, injuries, injury_effect, development, ramp_season, season_model (second model for season averages), level + low_minutes + level_gate (not adopted)
 │   ├── trends/                 # player trends (pure): measures.py (windows, gaps), model.py (movers ranking, gate), rows.py
 │   ├── brownlow_projection/    # count projection: form.py, simulate.py, season.py, eligibility.py (INELIGIBLE),
 │   │                           # calibration.py (SETTINGS), debias.py, replay.py, run.py
@@ -921,6 +958,9 @@ python data_pipeline/train_offdef.py          # by hand: attack/defence ratings 
 python data_pipeline/train_fantasy.py          # by hand, once a season: fantasy CV + holdout + final model (keeps the adopted absence parts and ruckmen's set; was ~45 min, now fits 6 at a time: not re-timed)
 python data_pipeline/fit_fantasy_absences.py    # done once 2026-12-28 (refuses to re-run): teammate-absence parts, retrained models
 python data_pipeline/fit_fantasy_ruck.py        # done once 2026-12-28 (refuses to re-run): ruckmen's model set
+python data_pipeline/fit_fantasy_availability.py # done once 2026-12-30 (refuses to re-run): chance of playing v4, adopted
+python data_pipeline/fit_fantasy_season_model.py # done once 2026-12-30 (refuses to re-run; needs data/fantasy_level_rows.pkl): season model, adopted
+python data_pipeline/fit_fantasy_level.py       # done once 2026-12-30 (refuses to re-run): league level, low-minutes games, nothing kept
 python data_pipeline/fit_fantasy_between.py     # done once 2026-12-29 (refuses to re-run): between-season correction re-test, nothing kept
 python data_pipeline/fit_fantasy_ramp.py         # by hand, after train_fantasy.py, before replay_fantasy_season.py --fit: return ramp-up on out-of-fold scores (fit 2015-2018, gate 2019/2021) -> data/fantasy_ramp.joblib (~25 s)
 python data_pipeline/fit_fantasy_ranges.py       # by hand, after fit_fantasy_ramp.py, before seed_fantasy_backtest.py: per-game ranges from out-of-fold errors (fit 2015-2018, check 2019/2021) -> data/fantasy_ranges.joblib (~25 s)
@@ -931,7 +971,7 @@ Rscript data_pipeline/fetch_fantasy_position_lists.R # by hand, each December: p
 python data_pipeline/load_fantasy_lists.py     # club lists, Fantasy positions, benchmarks, player columns (seconds)
 python data_pipeline/project_fantasy_season.py # live fantasy season projection (~1 min)
 python data_pipeline/replay_fantasy_season.py --fit # by hand: availability half-life, age curve, sigma (~20 min)
-python data_pipeline/replay_fantasy_season.py  # by hand: 2022–2026 season replay + report (~30 min)
+python data_pipeline/replay_fantasy_season.py  # by hand: 2022–2026 season replay + report (~6 min)
 python data_pipeline/replay_fantasy_season.py --final # by hand: only each replay season's after-final-round rows (seconds)
 Rscript data_pipeline/fetch_injury_list.R      # AFL.com.au injury list -> raw_afl_injury_list (--backfill 2020: Wayback, ~3.5 h)
 python data_pipeline/load_injury_list.py       # injury list snapshots -> injury_reports (seconds)
@@ -1082,7 +1122,7 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `raw_afl_injury_list` | `fetch_injury_list.R` | The AFL.com.au injury list as printed, per snapshot ("Updated:" date) and source (live / wayback capture); replaced per date and source; no FKs |
 | `injury_reports` | `load_injury_list.py` | Injury list rows matched to players, estimated return parsed (kind test/tbc/weeks/season, weeks_lo/hi); a snapshot's rows replaced when reloaded |
 | `fantasy_benchmarks` | `load_fantasy_lists.py` | AFL Fantasy's own projection and status per player, one snapshot per season x next round |
-| `fantasy_season_projections` | `project_fantasy_season.py`, `replay_fantasy_season.py` | Per player per after-round (−1 = pre-season) x source: expected season average and total, 10–90% ranges, games, chance of playing; home-and-away games only |
+| `fantasy_season_projections` | `project_fantasy_season.py`, `replay_fantasy_season.py` | Per player per after-round (−1 = pre-season) x source: expected season average and total, 10–90% ranges, games, chance of playing, `p_avg_100` (chance of a 100+ season average); home-and-away games only |
 | `fantasy_round_projections` | `project_fantasy_season.py` | Live per-round projections for the rest of the season (replaced each run); a bye has no fixture |
 | `brownlow_estimates` | `estimate_brownlow.py`, `seed_brownlow_backtest.py` | One per player per home-and-away game per source (`live` / `backtest`): p3/p2/p1, expected votes; keyed by fixture (not match) so rebuilding matches keeps locked live rows; a live row is written once and never changed |
 | `raw_squiggle_tips` | `fetch_market_tips.R` | Squiggle API tips from source 5 "Punters" (bookmakers' consensus), as returned; a season's rows replaced when fetched; no FKs |
@@ -1187,7 +1227,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── backlog-implementation-2         ✅ merged (fantasy teammates in and out; between-season correction not adopted; with / without)
 ├── fantasy-mock-draft               ✅ merged (mock draft against computer teams)
 ├── general-refinements              ✅ merged (club guernseys and colours, This round table, mock draft sounds, changelog, support page)
-├── general-refinements-2            ← CURRENT (bye planner, byes in the draft tools, colour switch without the device icon, wider jerseys on the tip bars)
+├── general-refinements-2            ✅ merged (bye planner, byes in the draft tools, colour switch without the device icon, wider jerseys on the tip bars)
+├── fantasy-projection-level         ← CURRENT (season model for averages, chance of playing v4, chance of averaging 100+; league level and low-minutes weight not adopted)
 └── ...
 ```
 

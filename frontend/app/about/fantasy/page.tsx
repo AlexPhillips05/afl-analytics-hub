@@ -10,12 +10,12 @@ export const metadata: Metadata = {
     "was tested.",
 };
 
-// Backtest replay of 2022 to 2026 (look 4, clearance shares added), by stage of the season
+// Backtest replay of 2022 to 2026 (look 6, season-to-season model blended in), by stage of the season
 // (fantasy projection report). Naive figures in brackets.
 const REPLAY = [
-  { stage: "Pre-season", avg: "10.4 (11.0)", games: "5.1 (5.1)", cover: "77%", total: "82%", rank: "0.77" },
-  { stage: "Rounds 0 to 6", avg: "9.7 (10.5)", games: "3.9 (4.0)", cover: "78%", total: "83%", rank: "0.85" },
-  { stage: "Rounds 7 to 15", avg: "9.3 (10.0)", games: "2.4 (2.3)", cover: "76%", total: "82%", rank: "0.94" },
+  { stage: "Pre-season", avg: "10.2 (11.0)", games: "5.1 (5.1)", cover: "78%", total: "83%", rank: "0.78" },
+  { stage: "Rounds 0 to 6", avg: "9.7 (10.5)", games: "3.8 (4.0)", cover: "78%", total: "83%", rank: "0.85" },
+  { stage: "Rounds 7 to 15", avg: "9.3 (10.0)", games: "2.4 (2.3)", cover: "76%", total: "83%", rank: "0.94" },
   { stage: "Round 16 on", avg: "9.8 (10.4)", games: "0.8 (0.9)", cover: "77%", total: "84%", rank: "0.99" },
 ];
 
@@ -64,7 +64,9 @@ export default function AboutFantasyPage() {
           The season projection adds up every game still to come. For each, it takes the player&apos;s expected score
           (the next-game model above) and his chance of playing. That chance comes from how many of his club&apos;s
           recent games he has missed, the share of games he has played this season and last, his age and how many
-          games he has played, and how far ahead the game is. Before the season starts it reads those differently: a
+          games he has played, how well he has been scoring, whether he finished last season in the side, and how far
+          ahead the game is. A club always fields 23 players, so the chances for each club&apos;s game are then adjusted
+          to add up to 23. Before the season starts it reads those differently: a
           player who missed the last few games of last season has usually recovered over the summer, so that matters
           far less than it would mid-season.
         </p>
@@ -88,9 +90,37 @@ export default function AboutFantasyPage() {
           margin.
         </p>
         <p>
+          A second model then checks the projected average from another direction. It ignores single games and looks at
+          whole seasons: how players with a similar scoring record, age and role went the next year, compared with the
+          league average. Games cut short by injury are left out of his past averages. Before the season it makes up 40%
+          of the projected average, rising to 70% for players projected at 100 or more, and that share halves once he has
+          played two games. His next-game projection takes
+          half of the same correction: on 2022 to 2026 that helped slightly in the first six rounds. The two can still
+          differ early in a season, as a single game also depends on the opponent and on it being his first game back.
+          Next-game projections for past seasons were made without it.
+        </p>
+        <p>
           Players coming back score a little less than usual: in their first game of the season, after a long absence
           (three or more of their club&apos;s games missed, for their first two games back), and slightly after a bye
           or a game or two missed. Each projected game allows for the chance that a player is coming back into it.
+        </p>
+      </Section>
+
+      <Section id="hundred" title="The chance of averaging 100">
+        <p>
+          The 100+ % column on the season rankings is how often a player averages 100 or more across those 2,000
+          simulated seasons, counting only the runs where he plays at least 10 games.
+        </p>
+        <p>
+          A projected average is the middle of what could happen, not a promise: a player projected at 98 might average
+          90 or 106. So more players usually average 100 than are projected to. From 2021 to 2026, 21 to 30 players did it each season.
+          Many players are projected just under 100, and some of them will have a better year than expected, but
+          nobody can say in advance which ones. The chances allow for that; the projected averages can&apos;t.
+          Add up everyone&apos;s chances and you get how many players we expect to reach 100.
+        </p>
+        <p>
+          Before the 2022 to 2026 seasons, in backtest, the chances added up to 121 seasons of 100 or more, and 127
+          happened. Of the players given a 40 to 60% chance, 54% did it; of those given 60 to 80%, 72% did.
         </p>
       </Section>
 
@@ -156,26 +186,32 @@ export default function AboutFantasyPage() {
           more games matched the real order (1 is identical).
         </p>
         <p>
-          The projected season average beat the simple projection at every stage, by 0.6 to 0.8 points. Before the
-          season, the model&apos;s top 50 included on average 33 of the real top 50.
+          The projected season average beat the simple projection at every stage, by 0.7 to 0.8 points. Before the
+          season, the model&apos;s top 50 included on average 32 of the real top 50.
+        </p>
+        <p>
+          The second model was designed on 2018 to 2021 and then scored on 2022 to 2026. Before a season it lowered the
+          average miss for the top 200 players from 9.7 to 9.4 points, and it helped in all five seasons. After the first
+          few rounds it makes almost no difference. The extra share for top players is less certain: it helped in three
+          of the five seasons.
         </p>
       </Section>
 
       <Section id="weak-spots" title="Where it falls short">
         <p>
-          How many games a player will play is only about as good as the simple projection: a little better overall
-          (2.42 games off against 2.43) and early and late in the season, level before the season (5.15 against
-          5.13) and a little worse mid-season (2.39 against 2.30). Injuries and selection are hard to see from results alone;
+          How many games a player will play is only a little better than the simple projection: 2.39 games off
+          against 2.43 overall and 5.06 against 5.13 before the season, but slightly worse mid-season (2.36 against
+          2.30). Injuries and selection are hard to see from results alone;
           the injury list helps most once a player is on it.
         </p>
         <p>
           Season-total ranges were far too narrow before the games-played nudge (38% of real totals inside before the
-          season); they now hold 82 to 84%. Season average ranges sit a little under target (76 to 78%), while
-          next-game ranges now hold 80%. This replay is the fourth look at 2022 to 2026, after
-          clearance shares were added; the earlier ones are in the project&apos;s records.
+          season); they now hold 83 to 84%. Season average ranges sit a little under target (76 to 78%), while
+          next-game ranges now hold 80%. This replay is the sixth look at 2022 to 2026, after
+          the season-to-season model was added; the earlier ones are in the project&apos;s records.
         </p>
         <p>
-          In 2025 the projected average was barely better than the simple projection (10.2 points off against 10.3). The
+          In 2025 the projected average was only a little better than the simple projection (10.1 points off against 10.3). The
           replay also began each season with the clubs&apos; lists as they ended it, a small hindsight in who was
           included.
         </p>

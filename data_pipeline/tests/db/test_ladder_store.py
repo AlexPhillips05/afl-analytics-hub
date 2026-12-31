@@ -116,7 +116,7 @@ def test_reads_fantasy_backtest_rows_for_the_seasons_asked(db_conn):
     base = {"player_id": "a", "team": "Sydney", "games_so_far": 0, "avg_so_far": None,
             "expected_games_remaining": 20.5, "expected_rest_avg": 95.0, "expected_season_avg": 95.0,
             "expected_season_total": 1947.5, "season_avg_p10": 80.0, "season_avg_p90": 108.0,
-            "season_total_p10": 1500.0, "season_total_p90": 2300.0, "chance_next": 0.9, "remaining_rounds": 24}
+            "season_total_p10": 1500.0, "season_total_p90": 2300.0, "chance_next": 0.9, "remaining_rounds": 24, "p_avg_100": None}
     frame = pd.DataFrame([base, {**base, "expected_games_remaining": 7.0}])
     frame = frame.assign(season=[2025, 2026], after_round=[-1, 3])[["season", "after_round", *SEASON_ROW_COLUMNS]]
     replace_fantasy_backtest(db_conn, frame, team_ids, 2000, "bt")

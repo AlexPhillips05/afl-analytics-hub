@@ -5,6 +5,9 @@ club without a list: its players from its last 3 games). After Thursday's extend
 Friday's final teams (fetch_lineups.R): the named players with their named positions and statuses. A player no longer
 named loses their row. Rows are rewritten on every run until their fixture starts, then never changed.
 
+With the season model in use, each projection also takes a share of what that model adds to the player's season average
+(fantasy_projection.season_model.next_game_shift).
+
 Usage (from the repo root, data_pipeline venv active; run by update_round.sh and update_lineups.sh):
     python data_pipeline/project_fantasy.py
 """
@@ -25,9 +28,11 @@ from fantasy.load import combine, games_frame, upcoming_frame
 from fantasy.ramp import RAMP_PATH, apply_ramp, load_ramp, ramp_buckets
 from fantasy.ranges import apply_ranges, load_ranges
 from fantasy.roster import build_roster, lineup_frame
-from fantasy_projection.calibration import LIVE_PATH, load as load_calibration
+from fantasy_projection.calibration import LIVE_PATH, adjustment, load as load_calibration
 from fantasy_projection.expected import expected_players
 from fantasy_projection.injury_effect import injury_input
+from fantasy_projection.live import live_inputs
+from fantasy_projection.season_model import next_game_multipliers, next_game_shift
 from train_fantasy import MODEL_PATH
 
 
@@ -50,7 +55,7 @@ def main() -> int:
         history = games_frame(read_player_matches(conn), {})
         season = int(fixtures["season"].iloc[0])
         teams = sorted(set(fixtures["home_team"]) | set(fixtures["away_team"]))
-        expected = None
+        expected, cal = None, None
         try:
             cal = load_calibration(LIVE_PATH)
         except FileNotFoundError:
@@ -76,13 +81,18 @@ def main() -> int:
             print("No ramp-up fit (data/fantasy_ramp.joblib): run fit_fantasy_ramp.py; projecting without it.",
                   file=sys.stderr)
         preds = apply_ramp(preds, ramp.multipliers(ramp_buckets(f).loc[rows.index]))
+        blended = cal is not None and getattr(cal, "season_model", False)
+        if blended:
+            inputs = live_inputs(conn, model, cal, history, season, now.date(), ramp)
+            shift = next_game_shift(inputs.players, adjustment(cal), season)
+            preds = apply_ramp(preds, next_game_multipliers(preds["expected_score"], rows["player_id"], shift))
         ranges = load_ranges()
         if ranges is None:
             print("No range fit (data/fantasy_ranges.joblib): run fit_fantasy_ranges.py; using the simulated ranges.",
                   file=sys.stderr)
         else:
             preds = apply_ranges(preds, ranges)
-        version = (model.version + ("+ramp" if ramp.adopted else "")
+        version = (model.version + ("+ramp" if ramp.adopted else "") + ("+season" if blended else "")
                    + ("+ranges" if ranges is not None and ranges.adopted else ""))
         written, deleted = write_live_estimates(conn, build_estimates(rows, preds, LIVE, version), open_ids, now)
         top = read_top_estimates(conn, open_ids)

@@ -27,8 +27,8 @@ function yours(row: FantasyPlayerRow, r: YourRanking): FantasyPlayerRow {
   return {
     ...row, expected_rest_avg: r.avg, expected_games_remaining: games, expected_season_total: total,
     expected_season_avg: played > 0 ? total / played : r.avg,
-    // The model's ranges don't describe your numbers.
-    season_avg_p10: null, season_avg_p90: null, season_total_p10: total, season_total_p90: total,
+    // The model's ranges and chance of 100+ don't describe your numbers.
+    season_avg_p10: null, season_avg_p90: null, p_avg_100: null, season_total_p10: total, season_total_p90: total,
   };
 }
 

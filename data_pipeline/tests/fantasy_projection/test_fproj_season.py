@@ -1,55 +1,14 @@
-from datetime import date
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from fantasy.artifact import FantasyModel
 from fantasy.ramp import RampTable
-from fantasy.direct import fit_direct
-from fantasy.features import FeatureSettings, build_features
-from fantasy.rates import fit_rate
-from fantasy.scoring import STATS
-from fantasy.simulate import fit_sim_params
-from fantasy.tog import fit_tog
 from fantasy_projection.aging import IDENTITY, AgeCurve
-from fantasy_projection.availability import fit_availability
-from fantasy_projection.season import SEASON_ROW_COLUMNS, last_positions, projection_inputs, round_rows, summarise
-from tests.fantasy_projection.helpers_injury import injured_out
-from tests.fantasy.helpers import synthetic_games
-
-
-@pytest.fixture(scope="module")
-def world():
-    games = synthetic_games(seasons=(2022, 2023, 2024, 2025), n_rounds=8)
-    # A4 is a fringe player (rounds 1-3 only) so the availability fit sees both outcomes.
-    games = games[~((games["player_id"] == "A4") & (games["round_number"] > 3))]
-    f = build_features(games)
-    train = f[f["exposure"].notna()]
-    rates = {s: fit_rate(s, "glm", train) for s in STATS}
-    mu = np.column_stack([rates[s].predict_rate(train) for s in STATS]) * train["exposure"].to_numpy()[:, None]
-    model = FantasyModel(FeatureSettings(), fit_tog("ridge", train), rates,
-                         fit_sim_params(train[list(STATS)].to_numpy(float), mu, train["line"].to_numpy()),
-                         "per_stat", fit_direct("ridge", train), 40.0, (2022, 2025), "t")
-    lists = games[["season", "team", "player_id"]].drop_duplicates()
-    lists = pd.concat([lists, pd.DataFrame({"season": [2025], "team": ["A"], "player_id": ["NEW"]})])
-    dob = {p: date(2000, 1, 1) for p in lists["player_id"]}
-    availability, _ = fit_availability(games, lists, dob, [2023, 2024], [2025])
-    # The 2025 season "after round 5": rounds 6-8 still to play; A has a bye in round 7 (B plays C).
-    played = games[(games["season"] < 2025) | (games["round_number"] <= 5)]
-    schedule = pd.DataFrame({"game_key": ["s6", "s7", "s8"], "season": 2025, "round_number": [6, 7, 8],
-                             "date": pd.to_datetime(["2025-04-12", "2025-04-19", "2025-04-26"]),
-                             "home_team": ["A", "B", "B"], "away_team": ["B", "C", "A"],
-                             "home_win_prob": [0.6, 0.5, 0.4]})
-    as_of = pd.Timestamp("2025-04-06")
-    inputs = projection_inputs(model, availability, played, lists, dob, 2025, 5, as_of,
-                               schedule, positions={"NEW": ["RUC"]}, injuries=injured_out("A2"))
-    full = projection_inputs(model, availability, games, lists, dob, 2025, 5, as_of,
-                             schedule, positions={"NEW": ["RUC"]}, injuries=injured_out("A2"))
-    inputs.full_args = {"pos": (model, availability, games, lists, dob, 2025, 5, as_of, schedule),
-                        "kw": {"positions": {"NEW": ["RUC"]}, "injuries": injured_out("A2")}}
-    inputs.full = full
-    return inputs
+from fantasy_projection.level import target_average
+from fantasy_projection.season import (SEASON_ROW_COLUMNS, adjusted_expected, last_positions, league_average,
+                                       projection_inputs, round_rows, summarise)
 
 
 def test_inputs_shape_byes_and_new_player(world):
@@ -147,3 +106,25 @@ def test_summarise_takes_any_adjustment(world):
     r = round_rows(world.full, Half())
     q = round_rows(world.full, IDENTITY)
     np.testing.assert_allclose(r["expected_score"].dropna(), 0.5 * q["expected_score"].dropna())
+
+
+def test_level_puts_the_league_average_on_target(world):
+    curve = AgeCurve(b1=-0.05)
+    assert world.full.level_target is None and adjusted_expected(world.full, curve)[1] == 0.0    # off by default
+    inputs = replace(world.full, level_target=league_average(world.full, curve) + 3.0)
+    expected, added = adjusted_expected(inputs, curve)
+    assert added == pytest.approx(3.0)
+    average = (inputs.chance * np.nan_to_num(expected)).sum() / inputs.chance.sum()
+    assert average == pytest.approx(inputs.level_target)
+    before, after = (summarise(i, 0.0, curve, n_sims=50) for i in (world.full, inputs))
+    ok = before["expected_rest_avg"].notna()
+    np.testing.assert_allclose(after.loc[ok, "expected_rest_avg"], before.loc[ok, "expected_rest_avg"] + 3.0)
+    a, b = (round_rows(i, curve)["expected_score"].dropna() for i in (world.full, inputs))
+    np.testing.assert_allclose(b, a + 3.0)
+
+
+def test_level_flag_sets_the_target_from_games_before_the_as_of_date(world):
+    args = world.full_args
+    inputs = projection_inputs(*args["pos"], **args["kw"], level=True)
+    games, as_of = args["pos"][2], args["pos"][7]
+    assert inputs.level_target == pytest.approx(target_average(games[games["date"] <= as_of], 2025))

@@ -361,3 +361,9 @@ test("positional starters can be 0 (e.g. a FLEX-only league)", () => {
   expect([p.def, p.mid, p.ruc, p.fwd, p.flex]).toEqual([0, 0, 0, 0, 2]);
   expect(boardQuery(p)).toMatchObject({ def: 0, mid: 0, ruc: 0, fwd: 0, flex: 2 });
 });
+
+test("sorting by the chance of 100+ is done by the page, not the API", () => {
+  const params = parseFantasyParams(new URLSearchParams("sort=hundred"));
+  expect(params.sort).toBe("hundred");
+  expect(boardQuery(params).sort).toBe("avg");
+});

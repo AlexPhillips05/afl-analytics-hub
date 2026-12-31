@@ -16,7 +16,7 @@ def _season_rows(pid="a"):
                           "expected_games_remaining": 20.5, "expected_rest_avg": 95.0, "expected_season_avg": 95.0,
                           "expected_season_total": 1947.5, "season_avg_p10": 80.0, "season_avg_p90": 108.0,
                           "season_total_p10": 1500.0, "season_total_p90": 2300.0, "chance_next": 0.9,
-                          "remaining_rounds": 24}])[list(SEASON_ROW_COLUMNS)]
+                          "remaining_rounds": 24, "p_avg_100": 0.42}])[list(SEASON_ROW_COLUMNS)]
 
 
 def _setup(conn):
@@ -36,6 +36,7 @@ def test_season_rows_live_and_backtest(db_conn):
     assert rows(db_conn, "SELECT season, after_round, source, player_id, model_version "
                          "FROM fantasy_season_projections ORDER BY source, player_id") == [
         (2026, 3, "backtest", "a", "bt"), (2027, -1, "live", "b", "v2")]
+    assert rows(db_conn, "SELECT p_avg_100 FROM fantasy_season_projections WHERE source = 'live'") == [(0.42,)]
 
 
 def test_round_rows_and_schedule(db_conn):

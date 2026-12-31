@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from fantasy_projection.availability import as_of_points, club_games
-from fantasy_projection.replay import actuals, bucket, metrics, preseason_breakdown, season_schedule
+from fantasy_projection.replay import (actuals, bucket, chance_100_check, metrics, preseason_breakdown,
+                                       season_schedule)
 from tests.fantasy.helpers import synthetic_games
 
 
@@ -137,3 +139,13 @@ def test_preseason_breakdown_by_cell_and_top_n():
     assert cell["rows"] == 2 and abs(cell["bias"] - (10.0 + 5.0) / 2) < 1e-12     # (110-100), (100-95)
     assert out["cells"]["<=21/fringe"]["bias"] == -10.0
     assert abs(out["top"]["10"]["bias"] - np.mean([10, -10, -10, -10, 5, 5, -5])) < 1e-12
+
+
+def test_chance_100_check():
+    rng = np.random.default_rng(0)
+    p = np.repeat([0.05, 0.5, 0.9], 200)
+    rows = pd.DataFrame({"after_round": -1, "season_games": 20, "p_avg_100": p,
+                         "season_points": np.where(rng.random(600) < p, 2100.0, 1500.0)})
+    good = chance_100_check(rows)
+    assert good["passed"] and good["expected"] == pytest.approx(290)
+    assert not chance_100_check(rows.assign(p_avg_100=p / 2))["passed"]
