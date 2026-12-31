@@ -342,12 +342,21 @@ This file provides full project context for Claude Code. Read this before making
 - Fantasy season model (`fantasy-projection-level`, 2026-12-31; spec `docs/superpowers/specs/2026-12-31-fantasy-season-model-design.md`): **ADOPTED**, the first change to season averages that clearly
   worked. `fantasy_projection/season_model.py`: a ridge from a player's last 3 seasons (measured against the league average, low-minutes games left out, age, role) to his next season's average, fitted at
   run time on earlier seasons only (no model file), blended with the per-game model's average by `SeasonBlend` (`calibration.adjustment`, `Calibration.season_model`)
-  - Share 0.4 x 2 / (2 + his games this season), rising to 0.7 between projections of 80 and 100 (`STAR_WEIGHT`). Season projections only: next-game projections, tips and the ladder don't use it
+  - Share 0.4 x 2 / (2 + his games this season), rising to 0.7 between projections of 80 and 100 (`STAR_WEIGHT`). Tips and the ladder don't use it; next-game projections take half (`NEXT_SHARE`, below)
   - Designed on 2018-2021, scored once on 2022-2026 (`fit_fantasy_season_model.py`, run once): pre-season MAE -0.169 (SE 0.027), top 200 -0.316 (SE 0.056), better in all five seasons; in-season -0.012 (SE 0.011)
   - Star share (developer's request, a second look): top 50 -0.048 (SE 0.068), 3 of 5 seasons, top-20 over-projection 1.83 -> 1.36. Weak evidence: re-check after 2027
   - Replay look 6 (`REPLAY_LOOKS` 6, ~6 min): pre-season average MAE 10.40 -> 10.21, all points 9.554, rank corr 0.78, top-50 overlap 32.8 -> 31.6; chance of 100+ 121 expected, 127 actual (PASS)
   - 2027 (approved 2026-12-30): Sheezel 113.5, Smith 110.7, Daicos 107.9, Wanganeen-Milera 90.0 -> 102.5; 10 players at 100+, chances add up to 22. Last year's 100+ players cut by 7.0 (was 9.0; the usual real drop is ~6).
     The developer finds it much closer but not perfect: revisit
+- Fantasy role changes and next-game share (`fantasy-projection-level`, 2026-12-31; spec `docs/superpowers/specs/2026-12-31-fantasy-role-changes-design.md`)
+  - Only 10 players at 100+ for 2027 (12-17 on past boards) is not a fault: 2026 had 21 real 100+ averages (10+ games) against 24-30 in 2021-2025, and a board has about 0.54 as many as the season before
+  - Players leaving and joining (work vacated less work arrived, by club): tried for season averages, **not adopted**. Midfielders showed it on 2015-2021 (vacated +20 points per full clearance share, SE 5.6; arrivals only hurt
+    those under 75) but it made 2022-2026 worse (players moved 1+: MAE +0.36, SE 0.16), and centre bounce shares showed nothing. Kick-ins nothing. Rucks a near miss, leave one season out 2015-2026: slope 1.17 (SE 0.62), MAE of the
+    103 moved -0.25 (SE 0.15): re-check after 2027. It would have taken 2.3 off Marshall at Geelong (Blicavs, S. De Koning, Neale, Edwards there) and added 2.4 to T. De Koning. The next-game model already allows for who is named
+  - Next-game projections take `NEXT_SHARE` 0.5 of the season model's move (`season_model.next_game_shift`, live rows only, stats scaled so the working adds up; `project_fantasy.py` now also builds the season inputs, ~10 s,
+    `fantasy_projection/live.py`). The test chose 0.25 (2018, 2019, 2021) and it passed; the developer chose 0.5 on 2026-12-31 after seeing both. At 0.5, 2022-2026 rounds 0-6 MAE -0.0149 (SE 0.0057; better in 4 of 5 seasons), later +0.0008 (0.0018), 90+ -0.038 (0.022); the older seasons +0.003 (0.009). Re-check after 2027
+  - Leaving last season's low-minutes games out of a player's first 1-3 next-game projections (Wanganeen-Milera): **not adopted**, stopped on 2018, 2019, 2021 (409 games, MAE +0.003 to +0.038; these players were already
+    projected 1.1 too high); 2022-2026 not scored. A higher `NEXT_SHARE` isn't better either: over the eight seasons rounds 0-6 give -0.008 at 0.5, -0.006 at 0.75, 0.000 at 1.0
 - Fantasy teammates in and out (`backlog-implementation-2`, 2026-12-28; specs `2026-12-28-fantasy-teammate-absences-design.md`, `2026-12-28-fantasy-ruck-changes-design.md`, plans of
   the same names): the next-game model knows who inherits work. `fantasy/absences.py`: a player's recent share (hitouts, clearances) rescaled by who is named (`named_weight` from
   `roster.py`: 1 a player, an extended squad's INT names share 5 places, 0 an emergency; missing = neutral). Parts in use are stored with the model (`FeatureSettings.parts`)
