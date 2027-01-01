@@ -72,3 +72,13 @@ def test_season_average_still_weighs_points_so_far_by_games_played():
     exp = np.full((1, 10), 80.0)
     out = simulate_season(np.array([1000.0]), np.array([10]), exp, np.full_like(exp, 25.0), np.ones_like(exp), sigma=0.12)
     np.testing.assert_allclose(out["season_avg"], 90.0)      # 10 games at 100 played, 10 at 80 to come
+
+
+def test_keeping_draws_changes_nothing_else():
+    exp = np.array([[90.0, 90.0], [60.0, np.nan], [70.0, 70.0]])
+    args = (np.zeros(3), np.zeros(3), exp, np.full_like(exp, 20.0), np.array([[0.9, 0.8], [0.5, 0.0], [1.0, 0.0]]), 0.1)
+    plain, kept = simulate_season(*args, n_sims=400, tau=2.0), simulate_season(*args, n_sims=400, tau=2.0, keep=50)
+    for key, values in plain.items():
+        np.testing.assert_array_equal(values, kept[key])
+    assert kept["plays"].shape == kept["scores"].shape == (50, 3, 2)
+    assert not kept["plays"][:, 1, 1].any() and kept["plays"][:, 2, 0].all()

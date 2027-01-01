@@ -86,10 +86,10 @@ def _records(model, availability, games, lists, dob, seasons, elo, reports=None,
 
 
 def _season_records(model, availability, games, lists, dob, seasons, elo, reports, table, ramp, level, low_minutes,
-                    season_model=False, new_players=None):
+                    season_model=False, new_players=None, preseason_only: bool = False):
     """(SeasonInputs, actuals, naive) for every as-of point of `seasons`, with as-of data only (Elo frozen at as_of;
     the injury list as it stood: the latest snapshot on or before as_of, if fresh). `new_players`: (NewPlayerData,
-    Settings), or None."""
+    Settings), or None. `preseason_only`: only each season's pre-season point."""
     cg = club_games(games)
     out = []
     for season in seasons:
@@ -103,7 +103,10 @@ def _season_records(model, availability, games, lists, dob, seasons, elo, report
         if missing:
             raise ValueError(f"The new-player model uses {' and '.join(missing)} but none is loaded: run "
                              "fetch_other_competitions.R --all before this.")
-        for after_round, as_of in as_of_points(cg, season):
+        points = as_of_points(cg, season)
+        if preseason_only:
+            points = points[:1]
+        for after_round, as_of in points:
             schedule = season_schedule(games, season, as_of, {})
             schedule["home_win_prob"] = schedule["game_key"].map(elo.probs(as_of, schedule)).astype(float)
             injuries = None if reports is None else injury_input(reports, as_of, season, table)
@@ -112,7 +115,7 @@ def _season_records(model, availability, games, lists, dob, seasons, elo, report
                                        low_minutes=low_minutes, season_model=averages, new_players=new)
             states = player_states(games[games["date"] <= as_of], lists, dob, season, as_of, availability.half_life)
             out.append((inputs, actuals(games, season, as_of), naive(games, season, as_of, states, model.debut_mean)))
-        print(f"  {season}: {len(as_of_points(cg, season))} as-of points")
+        print(f"  {season}: {len(points)} as-of points")
     return out
 
 
