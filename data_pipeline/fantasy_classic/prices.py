@@ -16,7 +16,7 @@ WEIGHTS = np.array([5, 4, 3, 2, 1]) / 15
 MOVE = 0.25            # how far a price moves towards what his scores are worth
 ROUND_TO = 1000
 # Dollars per point of last season's average in the starting prices (price / average of players with 10+ games).
-START_MAGIC = {2026: 10490, 2027: 10625}
+START_MAGIC = {2022: 8386, 2023: 8855, 2024: 9026, 2025: 10260, 2026: 10490, 2027: 10625}
 
 
 def weigh(scores) -> tuple[np.ndarray, np.ndarray]:
