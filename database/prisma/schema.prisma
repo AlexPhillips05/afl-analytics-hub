@@ -546,8 +546,61 @@ model Player {
   playerTrends             PlayerTrend[]
   fantasyAdp               FantasyAdp[]
   fantasyMarketRanks       FantasyMarketRank[]
+  drafts                   PlayerDraft[]
 
   @@map("players")
+}
+
+// Every AFL draft entry as printed on Wikipedia's "<year> AFL draft" pages (fetch_drafts.R). Fully replaced each fetch.
+model RawDraftPick {
+  id         Int      @id @default(autoincrement())
+  year       Int
+  section    String // the page's heading, e.g. "2014 national draft"
+  pick       Int?
+  playerName String   @map("player_name")
+  club       String
+  fetchedAt  DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@map("raw_draft_picks")
+}
+
+// Draft entries matched to players (load_drafts.py); fully rebuilt each load.
+model PlayerDraft {
+  playerId String @map("player_id")
+  year     Int
+  kind     String // "national", "rookie", "mid_season", "pre_season" or "other"
+  pick     Int?
+  player   Player @relation(fields: [playerId], references: [id])
+
+  @@id([playerId, year, kind])
+  @@map("player_drafts")
+}
+
+// Player-match stats below AFL level from the AFL API (fetch_other_competitions.R): practice matches (AFLP), state
+// leagues (VFL, WAFL, SANFL) and under-18s (U18B, U18C). A competition-season's rows are replaced when fetched.
+// A WAFL season the AFL API lacks comes from the WAFL's own site (fetch_wafl_stats.R), with "WAFL-" ids and a name.
+model RawOtherCompetitionStat {
+  id            Int      @id @default(autoincrement())
+  competition   String
+  season        Int
+  providerId    String   @map("provider_id") // the game
+  playerId      String   @map("player_id") // same ids as players, but most never reach an AFL list
+  timeOnGround  Float?   @map("time_on_ground")
+  kicks         Int?
+  handballs     Int?
+  marks         Int?
+  tackles       Int?
+  freesFor      Int?     @map("frees_for")
+  freesAgainst  Int?     @map("frees_against")
+  hitouts       Int?
+  goals         Int?
+  behinds       Int?
+  fetchedAt     DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+  playerName    String?  @map("player_name") // only for sources without AFL ids: matched to players by name
+  club          String? // the side he played for, as that source prints it; only for sources without AFL ids
+
+  @@index([competition, season])
+  @@map("raw_other_competition_stats")
 }
 
 // One row per player per played match (2012+), with the votes. Rebuilt each load; cascades from matches.

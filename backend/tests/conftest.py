@@ -6,7 +6,7 @@ from app.db import database_url, get_conn
 from app.main import app
 
 TABLES = (
-    "fantasy_market_ranks, player_trends, fantasy_adp, fantasy_round_projections, fantasy_season_projections, fantasy_benchmarks, fantasy_positions, club_lists, "
+    "player_drafts, raw_draft_picks, raw_other_competition_stats, fantasy_market_ranks, player_trends, fantasy_adp, fantasy_round_projections, fantasy_season_projections, fantasy_benchmarks, fantasy_positions, club_lists, "
     "raw_afl_fantasy_players, raw_afl_squads, raw_fantasy_position_lists, raw_afl_injury_list, injury_reports, "
     "fantasy_estimates, brownlow_projections, brownlow_estimates, player_matches, players, "
     "finals_projections, ladder_projections, market_tips, raw_squiggle_tips, fixture_weather, raw_venue_weather, predictions, elo_current, elo_season_ratings, rating_scale, fixtures, raw_afl_fixture, "

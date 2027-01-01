@@ -12,6 +12,7 @@ games played 56%, 49% and 47%; v1 said 32%, 24%, 20%). The "v2" model is calibra
 import pandas as pd
 
 from fantasy_projection.availability import AvailabilityModel, chances_for, player_states
+from fantasy_projection.new_players import with_shares
 from fantasy_projection.season import last_positions
 from fantasy_projection.upcoming import REPRESENTATIVE_POSITION
 
@@ -20,16 +21,18 @@ TEAM_SIZE = 23          # a named team: 18 on field and 5 interchange
 
 def expected_players(history: pd.DataFrame, lists: pd.DataFrame, dob: dict, season: int, as_of,
                      teams: list[str], availability: AvailabilityModel, injuries,
-                     positions: dict[str, list[str]], size: int = TEAM_SIZE) -> dict[str, list[tuple[str, str]]]:
+                     positions: dict[str, list[str]], size: int = TEAM_SIZE,
+                     new_players=None) -> dict[str, list[tuple[str, str]]]:
     """{team: [(player_id, position), ...]}, most likely first (ties by player id), for each of `teams` with a list.
-    `history`: played player-game rows; `positions`: AFL Fantasy positions, for players never named on field."""
+    `history`: played player-game rows; `positions`: AFL Fantasy positions, for players never named on field;
+    `new_players`: new_players.project for the season, or None."""
     played = history[history["played"].astype(bool)]
     states = player_states(played, lists, dob, season, pd.Timestamp(as_of), availability.half_life)
     states = states[states["team"].isin(teams)]
     if states.empty:
         return {}
     next_game = pd.DataFrame({"team": teams, "game_key": [f"next-{t}" for t in teams], "h": 1})
-    ch = chances_for(availability, states, next_game, injuries)
+    ch = chances_for(availability, with_shares(states, new_players), next_game, injuries)
     last = last_positions(played)
     started = set(played.loc[(played["season"] == season) & ~played["is_final"].astype(bool), "team"])
     frame = states[["player_id", "team", "share"]].merge(ch[["player_id", "chance"]], on="player_id")

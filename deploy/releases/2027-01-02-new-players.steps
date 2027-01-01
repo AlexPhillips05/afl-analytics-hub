@@ -1,0 +1,9 @@
+# New-player model: the past seasons' boards, ladders and next-game projections, then this season's projections, tips and ladder.
+# First, by hand once the deploy has finished (it creates the tables; steps can't run R), each with ./prod.sh run:
+# fetch_drafts.R, load_drafts.py, fetch_other_competitions.R --all, then fetch_wafl_stats.R 2026. The first step stops
+# if there are no drafts, no form or no practice matches at all. Nothing warns if only the WAFL's 2026 is missing.
+pc python data_pipeline/replay_fantasy_season.py --rows
+pc python data_pipeline/seed_ladder_backtest.py
+pc python data_pipeline/seed_fantasy_backtest.py
+pc python data_pipeline/adjust_fantasy_weather.py
+server update-injuries

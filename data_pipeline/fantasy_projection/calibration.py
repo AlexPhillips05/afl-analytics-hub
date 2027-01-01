@@ -6,6 +6,7 @@ import joblib
 
 from fantasy_projection.aging import AgeCurve
 from fantasy_projection.availability import AvailabilityModel
+from fantasy_projection.new_players import NewPlayerBlend, Settings
 from fantasy_projection.season_model import SeasonBlend
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -28,14 +29,18 @@ class Calibration:
     level: bool = False          # level.py's step (2026-12-30 spec, part 1); older files lack both flags
     low_minutes: bool = False    # low_minutes.py's half weight (part 3)
     season_model: bool = False   # season_model.py blended in (2026-12-31 spec)
+    new_players: Settings | None = None  # new_players.py (2027-01-01 Classic spec); None: not fitted or not adopted
+    new_players_next: bool = False       # ... used for next-game projections too
 
 
 def adjustment(cal: Calibration):
     """The player adjustment to apply: the between-season correction when the fit adopted one, else the development
-    adjustment, else the age curve; then the season model's blend when it is adopted. All have for_players(players) ->
-    multipliers. Older pickles lack all but the age curve."""
+    adjustment, else the age curve; then the season model's blend and the new-player model's when adopted. All have
+    for_players(players) -> multipliers. Older pickles lack all but the age curve."""
     inner = getattr(cal, "between", None) or getattr(cal, "development", None) or cal.age_curve
-    return SeasonBlend(inner) if getattr(cal, "season_model", False) else inner
+    inner = SeasonBlend(inner) if getattr(cal, "season_model", False) else inner
+    new = getattr(cal, "new_players", None)
+    return NewPlayerBlend(inner, new.k_average) if new else inner
 
 
 def load_between(which: str, curve: AgeCurve, path: Path = BETWEEN_PATH):
