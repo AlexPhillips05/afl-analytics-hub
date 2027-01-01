@@ -75,3 +75,6 @@ prod.env
 
 # Server-wide pipeline lock (deploy/job_lib.sh)
 /pipeline.lock
+
+# Release steps already run on live (./prod.sh release)
+/release-steps.done
