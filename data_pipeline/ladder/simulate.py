@@ -9,12 +9,16 @@ Strength offsets: in each run every club draws one offset ~ Normal(0, sigma) Elo
 ladder/calibration.py), added to all its remaining games: each game's win probability moves on the Elo logistic
 scale and its mean margin by `slope` points per Elo point. Offsets come from their own random stream, so sigma = 0
 reproduces the fixed-strength projection exactly.
+
+`simulate_season` also plays each run's finals (ladder/finals.py) from its simulated ladder and the same offsets, on a
+third random stream, so the ladder projection is the same with or without them.
 """
 from dataclasses import dataclass
 
 import numpy as np
 from scipy.special import ndtr, ndtri
 
+from ladder.finals import FinalsChance, FinalsInputs, play_finals
 from ladder.standings import DRAW_POINTS, WIN_POINTS, Game, standings
 
 SIMULATIONS = 10_000
@@ -69,6 +73,20 @@ def simulate(played: list[Game], remaining: list[Remaining], teams: list[str], f
 
     `sigma`: size of each club's per-run strength offset (Elo points); `slope`: margin points per Elo point.
     """
+    return _home_and_away(played, remaining, teams, finals_spots, mean_total, simulations, seed, sigma, slope)[0]
+
+
+def simulate_season(played: list[Game], remaining: list[Remaining], teams: list[str], finals_spots: int,
+                    mean_total: float, finals: FinalsInputs, simulations: int = SIMULATIONS, seed: int = SEED,
+                    sigma: float = 0.0, slope: float = 0.0) -> tuple[list[Projection], list[FinalsChance]]:
+    """`simulate`'s projections, and each club's chances through the finals of the same runs."""
+    projections, order, offsets = _home_and_away(played, remaining, teams, finals_spots, mean_total, simulations,
+                                                 seed, sigma, slope)
+    return projections, play_finals(order, offsets, teams, finals_spots, finals, np.random.default_rng([seed, 2]))
+
+
+def _home_and_away(played, remaining, teams, finals_spots, mean_total, simulations, seed, sigma, slope):
+    """(projections, order[run, place] = club index, offsets[run, club])."""
     rng = np.random.default_rng(seed)
     offsets = sigma * np.random.default_rng([seed, 1]).standard_normal((simulations, len(teams)))
     index = {t: i for i, t in enumerate(teams)}
@@ -122,4 +140,4 @@ def simulate(played: list[Game], remaining: list[Remaining], teams: list[str], f
             first=float((place[:, t] == 0).mean()),
             positions=tuple(float(s) for s in shares),
         ))
-    return projections
+    return projections, order, offsets

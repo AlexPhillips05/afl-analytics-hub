@@ -21,9 +21,9 @@ def season(year, d_goals=10):
 
 def test_one_run_per_checkpoint_labelled_by_round():
     runs = backtest_runs(season(2021) + season(2022), LINE, seasons=[2022], simulations=200)
-    assert [(s, r, a) for s, r, a, _ in runs] == [(2022, -1, None), (2022, 1, date(2022, 3, 2)),
+    assert [(s, r, a) for s, r, a, *_ in runs] == [(2022, -1, None), (2022, 1, date(2022, 3, 2)),
                                                   (2022, 2, date(2022, 3, 9))]
-    assert all(len(p) == 4 for *_, p in runs)
+    assert all(len(p) == 4 for _, _, _, p, _ in runs)
 
 
 def test_a_later_result_does_not_change_an_earlier_checkpoint():

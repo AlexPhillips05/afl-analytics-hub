@@ -20,6 +20,7 @@ model Team {
   tips         Prediction[]
   eloCurrent   EloCurrent?
   ladderProjections LadderProjection[]
+  finalsProjections FinalsProjection[]
   eloSeasonRatings EloSeasonRating[]
   playerMatches PlayerMatch[]
   playerTrends PlayerTrend[]
@@ -400,6 +401,29 @@ model LadderProjection {
 
   @@id([season, afterRound, source, teamId])
   @@map("ladder_projections")
+}
+
+// Each club's chances through the finals of the ladder projection's simulated seasons (ladder/finals.py), at every
+// round and then after each finals week.
+model FinalsProjection {
+  season      Int
+  teamId      Int       @map("team_id")
+  afterRound  Int       @map("after_round") // as ladder_projections; then the last home-and-away round + the finals week
+  source      String // "live" or "backtest"
+  asOf        DateTime? @map("as_of") @db.Date
+  simulations Int
+  generatedAt DateTime  @map("generated_at") @db.Timestamptz(6)
+  pFinals     Float     @map("p_finals")
+  pTop4       Float     @map("p_top4")
+  pLast8      Float     @map("p_last8") // through the Wildcard round; = p_finals before 2026
+  pLast6      Float     @map("p_last6") // still in after week one
+  pPrelim     Float     @map("p_prelim")
+  pGrandFinal Float     @map("p_grand_final")
+  pPremier    Float     @map("p_premier")
+  team        Team      @relation(fields: [teamId], references: [id])
+
+  @@id([season, afterRound, source, teamId])
+  @@map("finals_projections")
 }
 
 // ---------- Ratings page (data_pipeline/predict_round.py) ----------

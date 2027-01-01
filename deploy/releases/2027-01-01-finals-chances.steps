@@ -1,0 +1,3 @@
+# Flag and finals-week chances: the 2022-2026 ladder replays, then this season's live ladder
+pc python data_pipeline/seed_ladder_backtest.py
+pc python data_pipeline/predict_round.py

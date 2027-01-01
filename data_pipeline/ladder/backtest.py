@@ -5,13 +5,14 @@ the remaining home-and-away games from its current ratings (EloEngine.predict ch
 projection does, then plays on. No checkpoint can see a later result. Pure: no database.
 """
 import itertools
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from elo.config import EloConfig
 from elo.engine import EloEngine
 from elo.models import MatchResult
 from ladder.calibration import share_remaining
+from ladder.finals_state import Gaps, club_gaps
 from ladder.simulate import Remaining
 from ladder.standings import Game, standings
 
@@ -39,6 +40,8 @@ class Checkpoint:
     as_of: date | None = None      # date of the last result included
     games: tuple[MatchResult, ...] = ()          # the remaining games (same order as `remaining`)
     pres: tuple[dict[str, float], ...] = ()      # EloEngine.predict output for each remaining game
+    gaps: Gaps | None = field(default=None, compare=False)       # every pairing in a final, lineups excluded
+    lineups: dict[str, float] = field(default_factory=dict)      # each club's mean lineup adjustment (Elo points)
 
     @property
     def share_remaining(self) -> float:
@@ -64,8 +67,10 @@ def cut_points(home_away: list[MatchResult]) -> list[tuple[int | None, int]]:
     return points
 
 
-def season_checkpoints(engine: EloEngine, season_matches: list[MatchResult], margin) -> list[Checkpoint]:
-    """Checkpoints for one season; leaves `engine` having processed the whole season (finals too)."""
+def season_checkpoints(engine: EloEngine, season_matches: list[MatchResult], margin,
+                       with_gaps: bool = False) -> list[Checkpoint]:
+    """Checkpoints for one season; leaves `engine` having processed the whole season (finals too). `with_gaps`: with every
+    pairing's gap, for simulating the finals."""
     home_away = [x for x in season_matches if not x.is_final]
     finals = [x for x in season_matches if x.is_final]
     season = season_matches[0].season
@@ -84,14 +89,14 @@ def season_checkpoints(engine: EloEngine, season_matches: list[MatchResult], mar
             remaining=[Remaining(x.home_team, x.away_team, float(p["expected_home_win_prob"]), float(margin(p)))
                        for x, p in zip(rest, pres)],
             teams=teams, ratings=ratings, as_of=home_away[cut - 1].date if cut else None,
-            games=tuple(rest), pres=tuple(pres),
+            games=tuple(rest), pres=tuple(pres), gaps=club_gaps(engine, teams, season) if with_gaps else None,
         ))
     engine.process_matches(home_away[done:] + finals)
     return points
 
 
 def backtest_checkpoints(matches: list[MatchResult], config: EloConfig, seasons: set[int],
-                         margin) -> dict[int, list[Checkpoint]]:
+                         margin, with_gaps: bool = False) -> dict[int, list[Checkpoint]]:
     """Checkpoints for each season in `seasons`; every season before them (and between) only warms the engine up."""
     engine = EloEngine(config)
     result = {}
@@ -100,7 +105,7 @@ def backtest_checkpoints(matches: list[MatchResult], config: EloConfig, seasons:
             break
         group = list(group)
         if season in seasons:
-            result[season] = season_checkpoints(engine, group, margin)
+            result[season] = season_checkpoints(engine, group, margin, with_gaps)
         else:
             engine.process_matches(group)
     return result

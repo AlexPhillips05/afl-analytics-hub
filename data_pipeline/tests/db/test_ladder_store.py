@@ -6,10 +6,15 @@ import pytest
 from db.fantasy_projections import replace_backtest_projections as replace_fantasy_backtest
 from db.fixtures import link_matches
 from db.ladder import latest_fixture_season, mean_total, read_fantasy_backtest_rows, read_ladder_inputs, \
+    read_season_tips, replace_backtest_finals, replace_finals, \
     replace_backtest_projections, replace_projections
 from db.matches import replace_matches
 from db.predictions import upsert_live
+from elo.models import MatchResult
 from fantasy_projection.season import SEASON_ROW_COLUMNS
+from ladder.finals import FinalsChance
+from ladder.finals_state import Tip
+from ladder.run import project_season
 from ladder.simulate import Projection, Remaining
 from ladder.standings import Game
 from predictions.build import LIVE, Prediction
@@ -123,3 +128,71 @@ def test_reads_fantasy_backtest_rows_for_the_seasons_asked(db_conn):
     got = read_fantasy_backtest_rows(db_conn, [2026])
     assert got.to_dict("records") == [{"season": 2026, "after_round": 3, "team": "Sydney", "player_id": "a",
                                        "expected_games_remaining": 7.0}]
+
+
+def test_finals_chances_replace_their_point_and_source(db_conn):
+    team_ids = _setup(db_conn)
+    a = [FinalsChance("Sydney", 0.9, 0.5, 0.8, 0.7, 0.5, 0.3, 0.2)]
+    b = [FinalsChance("Geelong", 0.8, 0.4, 0.7, 0.6, 0.4, 0.2, 0.1)]
+    replace_finals(db_conn, 2027, a, team_ids, None, 10_000, NOW, after_round=-1)
+    replace_finals(db_conn, 2027, a, team_ids, date(2027, 3, 17), 10_000, NOW, after_round=1)
+    replace_finals(db_conn, 2027, b, team_ids, date(2027, 3, 17), 10_000, NOW, after_round=1)
+    replace_backtest_finals(db_conn, [(2026, 1, None, a), (2026, 2, None, a)], team_ids, 10_000, NOW)
+    replace_backtest_finals(db_conn, [(2026, 2, None, b)], team_ids, 10_000, NOW)
+
+    assert rows(db_conn, "SELECT season, after_round, source, t.name, p_last8, p_premier FROM finals_projections "
+                         "JOIN teams t ON t.id = team_id ORDER BY 1, 2") == [
+        (2026, 2, "backtest", "Geelong", 0.7, 0.1), (2027, -1, "live", "Sydney", 0.8, 0.2),
+        (2027, 1, "live", "Geelong", 0.7, 0.1)]
+    with pytest.raises(ValueError, match="no backtest runs to write"):
+        replace_backtest_finals(db_conn, [], team_ids, 10_000, NOW)
+
+
+def test_reads_a_seasons_tips(db_conn):
+    _setup(db_conn)
+    assert read_season_tips(db_conn, 2027, LIVE) == [Tip(1, "West Coast", "Footscray", 0.55, 0.0, 0.0, False)]
+
+
+CLUBS = ["Adelaide", "Brisbane Lions", "Carlton", "Collingwood", "Essendon", "Fremantle", "Geelong", "Gold Coast",
+         "Hawthorn", "Melbourne"]
+
+
+def _ten_club_season(db_conn, wildcards: int):
+    """2027 with ten clubs: one round played (each home club won, by less down the list, so 1st-5th are the home
+    clubs in name order), then `wildcards` Wildcard games and a tipped semi-final."""
+    def final(mid, home, away, day, code):
+        return MatchResult(2027, 2, True, home, away, 14, 0, 10, 0, f"afltables-{mid}", day, "M.C.G.", code)
+
+    home_away = [MatchResult(2027, 1, False, CLUBS[i], CLUBS[9 - i], 20 - i, 0, 10, 0, f"afltables-{i + 1}",
+                             date(2027, 3, 17), "M.C.G.", "R1") for i in range(5)]
+    # Ladder: Adelaide, Brisbane, Carlton, Collingwood, Essendon, Fremantle (lost by 6 goals), Geelong, Gold Coast, ...
+    games = [final(11, "Geelong", "Melbourne", date(2027, 8, 27), "WF"),
+             final(12, "Gold Coast", "Hawthorn", date(2027, 8, 28), "WF")][:wildcards]
+    earlier = [played_match(99, date(2026, 3, 19))]
+    start = datetime(2027, 9, 3, 8, 30, tzinfo=timezone.utc)
+    team_ids, venue_ids = load_fixtures(db_conn, [
+        fixture_game(f"R{i}", datetime(2027, 3, 17, 8, 30, tzinfo=timezone.utc), home=CLUBS[i], away=CLUBS[9 - i],
+                     venue="M.C.G.") for i in range(5)] + [
+        fixture_game("QF1", start, home="Adelaide", away="Collingwood", venue="Adelaide Oval", round_number=3,
+                     round_name="Qualifying & Elimination Finals", is_final=True)])
+    replace_matches(db_conn, earlier + home_away + games, team_ids, venue_ids)
+    link_matches(db_conn)
+    upsert_live(db_conn, [_pred("QF1", prob=0.999999, tip="Adelaide")], team_ids, NOW)
+    return team_ids
+
+
+@pytest.mark.parametrize("wildcards, after_round", [(0, 1), (1, 2), (2, 2)])
+def test_a_projection_carries_on_through_the_finals(db_conn, wildcards, after_round):
+    team_ids = _ten_club_season(db_conn, wildcards)
+
+    run = project_season(db_conn, team_ids, NOW)
+
+    assert run.remaining == 0
+    got = rows(db_conn, "SELECT t.name, f.after_round, f.as_of, p_last8, p_prelim, p_premier FROM finals_projections f "
+                        "JOIN teams t ON t.id = team_id")
+    assert {r[1] for r in got} == {after_round} and sum(r[5] for r in got) == pytest.approx(1)
+    last8 = {name: chance for name, _, _, chance, *_ in got}
+    assert (last8["Geelong"] == 1.0) is (wildcards >= 1) and (last8["Gold Coast"] == 1.0) is (wildcards == 2)
+    prelim = {name: chance for name, *_, chance, _ in got}
+    assert prelim["Adelaide"] > 0.95         # its stored tip: a near certainty, whatever its rating
+    assert rows(db_conn, "SELECT DISTINCT after_round FROM ladder_projections") == [(1,)]
