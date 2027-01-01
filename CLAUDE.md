@@ -348,6 +348,10 @@ This file provides full project context for Claude Code. Read this before making
   - Replay look 6 (`REPLAY_LOOKS` 6, ~6 min): pre-season average MAE 10.40 -> 10.21, all points 9.554, rank corr 0.78, top-50 overlap 32.8 -> 31.6; chance of 100+ 121 expected, 127 actual (PASS)
   - 2027 (approved 2026-12-30): Sheezel 113.5, Smith 110.7, Daicos 107.9, Wanganeen-Milera 90.0 -> 102.5; 10 players at 100+, chances add up to 22. Last year's 100+ players cut by 7.0 (was 9.0; the usual real drop is ~6).
     The developer finds it much closer but not perfect: revisit
+- Fantasy average noise (`fantasy-average-noise`, 2027-01-01): live and local boards differed by up to 1.1 points for GWS, Geelong and Gold Coast players. `expected_season_avg` was the mean of 2,000 simulated seasons with
+  random scores (noise about 0.25 points a player), and the draws followed the players' order, which follows the database's sorting (local `C.UTF-8`: GWS before Geelong; live sorts it after Gold Coast). Now each simulated game counts at its
+  expected score for the average (noise 0.01; ranges and 100+ % still use the random scores), and `summarise` simulates players in id order. Not a model change (no replay look): games, totals and rest-of-season averages are
+  identical; season average MAE pre-season 9.452 -> 9.450, top 50 8.496 -> 8.455. Live 2027: 9 players at 100+ (Sheezel 113.2, Rowell 99.8). Anything simulated should be drawn in an order the code sets, not the database's
 - Fantasy role changes and next-game share (`fantasy-projection-level`, 2026-12-31; spec `docs/superpowers/specs/2026-12-31-fantasy-role-changes-design.md`)
   - Only 10 players at 100+ for 2027 (12-17 on past boards) is not a fault: 2026 had 21 real 100+ averages (10+ games) against 24-30 in 2021-2025, and a board has about 0.54 as many as the season before
   - Players leaving and joining (work vacated less work arrived, by club): tried for season averages, **not adopted**. Midfielders showed it on 2015-2021 (vacated +20 points per full clearance share, SE 5.6; arrivals only hurt
@@ -1239,7 +1243,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── general-refinements              ✅ merged (club guernseys and colours, This round table, mock draft sounds, changelog, support page)
 ├── general-refinements-2            ✅ merged (bye planner, byes in the draft tools, colour switch without the device icon, wider jerseys on the tip bars)
 ├── fantasy-projection-level         ✅ merged (season model for averages, chance of playing v4, chance of averaging 100+; league level and low-minutes weight not adopted)
-├── release-command                  ← CURRENT (./prod.sh release: models and live data after a deploy; the deploy warns when live is behind)
+├── release-command                  ✅ merged (./prod.sh release: models and live data after a deploy; the deploy warns when live is behind)
+├── fantasy-average-noise            ← CURRENT (projected averages without simulation noise, the same on live and local)
 └── ...
 ```
 
