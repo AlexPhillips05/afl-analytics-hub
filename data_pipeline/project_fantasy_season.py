@@ -20,7 +20,7 @@ from fantasy.load import games_frame
 from fantasy.ramp import RAMP_PATH, load_ramp
 from fantasy_projection.calibration import LIVE_PATH, adjustment, load
 from fantasy_projection.level import check, target_average
-from fantasy_projection.live import live_inputs
+from fantasy_projection.live import live_inputs, new_player_projection
 from fantasy_projection.season import league_average, round_rows, summarise
 from train_fantasy import MODEL_PATH
 
@@ -44,7 +44,8 @@ def main() -> int:
         if not RAMP_PATH.exists():
             print("No ramp-up fit (data/fantasy_ramp.joblib): run fit_fantasy_ramp.py; projecting without it.",
                   file=sys.stderr)
-        inputs = live_inputs(conn, model, cal, games, season, today, ramp)
+        inputs = live_inputs(conn, model, cal, games, season, today, ramp,
+                             new_player_projection(conn, cal, games, season))
         after_round = inputs.after_round
         target = target_average(games[games["date"] <= pd.Timestamp(today)], season)
         if target is not None and inputs.remaining_rounds:

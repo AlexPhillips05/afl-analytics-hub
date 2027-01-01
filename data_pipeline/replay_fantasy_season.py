@@ -46,6 +46,8 @@ from fantasy_projection.injury_effect import MAX_H, evaluate, fit_table, injury_
 from fantasy_projection.replay import (AGE_FIT, AGE_GATE, AVAILABILITY_FIT, AVAILABILITY_VAL, FIT_SEASONS,
                                        REPLAY_SEASONS, FrozenElo, actuals, chance_100_check, choose_sigma, choose_tau,
                                        metrics, naive, preseason_breakdown, rest_frame, season_schedule)
+from fantasy_projection.live import read_new_player_data
+from fantasy_projection.new_players import NewPlayerBlend, project
 from fantasy_projection.season import projection_inputs, summarise
 from fantasy_projection.season_model import SeasonBlend, season_averages
 from db.matches import read_matches
@@ -62,7 +64,8 @@ REPORT_PATH = FIT_PATH.parent / "fantasy_projection_report.json"
 # Look 5 (2026-12-30 spec): chance of playing v4 (chances add up to the players a club fields); chance of 100+. The
 # league level and half-weight low-minutes games failed their own tests and are off.
 # Look 6 (2026-12-31 spec): the season model blended in.
-REPLAY_LOOKS = 6
+# Look 7 (2027-01-01 Classic spec, Part A): the new-player model, after its own test (data/fantasy_new_players.json).
+REPLAY_LOOKS = 7
 SIMULATIONS = 2000
 TERMS, FILL = "v4", True      # chance of playing: fit_fantasy_availability.py's choice
 JOBS = 4                      # seasons at once (each holds a copy of the games)
@@ -72,9 +75,9 @@ INJURY_LOOKS = 1          # times the injury table's 2024-2026 test has been sco
 
 
 def _records(model, availability, games, lists, dob, seasons, elo, reports=None, table=None, ramp=None,
-             level=False, low_minutes=False, season_model=False):
+             level=False, low_minutes=False, season_model=False, new_players=None):
     """_season_records for each of `seasons`, JOBS at a time, in order."""
-    args = (elo, reports, table, ramp, level, low_minutes, season_model)
+    args = (elo, reports, table, ramp, level, low_minutes, season_model, new_players)
     if len(seasons) == 1:
         return _season_records(model, availability, games, lists, dob, seasons, *args)
     done = Parallel(n_jobs=JOBS)(delayed(_season_records)(model, availability, games, lists, dob, (s,), *args)
@@ -83,20 +86,30 @@ def _records(model, availability, games, lists, dob, seasons, elo, reports=None,
 
 
 def _season_records(model, availability, games, lists, dob, seasons, elo, reports, table, ramp, level, low_minutes,
-                    season_model=False):
+                    season_model=False, new_players=None):
     """(SeasonInputs, actuals, naive) for every as-of point of `seasons`, with as-of data only (Elo frozen at as_of;
-    the injury list as it stood: the latest snapshot on or before as_of, if fresh)."""
+    the injury list as it stood: the latest snapshot on or before as_of, if fresh). `new_players`: (NewPlayerData,
+    Settings), or None."""
     cg = club_games(games)
     out = []
     for season in seasons:
         averages = season_averages(games, lists, dob, season) if season_model else None
+        new = project(new_players[0], season, new_players[1]) if new_players else None
+        if new is not None and new.rows.empty:
+            raise ValueError(f"The new-player model is on but projects no one for {season}: load its data "
+                             "(fetch_drafts.R, load_drafts.py) before running this.")
+        missing = [g for g in ("form", "practice") if new_players and g in new_players[1].groups
+                   and getattr(new_players[0], g).empty]
+        if missing:
+            raise ValueError(f"The new-player model uses {' and '.join(missing)} but none is loaded: run "
+                             "fetch_other_competitions.R --all before this.")
         for after_round, as_of in as_of_points(cg, season):
             schedule = season_schedule(games, season, as_of, {})
             schedule["home_win_prob"] = schedule["game_key"].map(elo.probs(as_of, schedule)).astype(float)
             injuries = None if reports is None else injury_input(reports, as_of, season, table)
             inputs = projection_inputs(model, availability, games, lists, dob, season, after_round, as_of,
                                        schedule, positions={}, injuries=injuries, ramp=ramp, level=level,
-                                       low_minutes=low_minutes, season_model=averages)
+                                       low_minutes=low_minutes, season_model=averages, new_players=new)
             states = player_states(games[games["date"] <= as_of], lists, dob, season, as_of, availability.half_life)
             out.append((inputs, actuals(games, season, as_of), naive(games, season, as_of, states, model.debut_mean)))
         print(f"  {season}: {len(as_of_points(cg, season))} as-of points")
@@ -149,11 +162,12 @@ def _injury_frame(reports, games, lists, dob, availability) -> pd.DataFrame:
     return rows.merge(base, on=["updated_date", "player_id", "game_key"], how="inner")
 
 
-def fit(games, lists, dob, elo, reports) -> int:
+def fit(games, lists, dob, elo, reports, new_data=None) -> int:
     model = load_model(HOLDOUT_MODEL_PATH)
     old = load(FIT_PATH) if FIT_PATH.exists() else None      # a re-fit keeps the adopted steps
     level, low_minutes = getattr(old, "level", False), getattr(old, "low_minutes", False)
     season_model = getattr(old, "season_model", False)
+    new = getattr(old, "new_players", None)
     availability, avail_report = fit_availability(games, lists, dob, AVAILABILITY_FIT, AVAILABILITY_VAL, TERMS)
     availability.fill = FILL
     print(f"Availability ({TERMS}): half-life {availability.half_life}, val log loss {avail_report['val_log_loss']}")
@@ -168,7 +182,7 @@ def fit(games, lists, dob, elo, reports) -> int:
     ramp = load_ramp()
     print(f"Ramp-up: {'adopted ' + str(ramp.factors) if ramp.adopted else 'none (fit_fantasy_ramp.py not run or not adopted)'}")
     records = _records(model, availability, games, lists, dob, FIT_SEASONS, elo, reports, table, ramp, level,
-                       low_minutes, season_model)
+                       low_minutes, season_model, (new_data, new) if new else None)
     rest = rest_frame(records)
     fit_rows, gate_rows = rest[rest["season"].isin(AGE_FIT)], rest[rest["season"].isin(AGE_GATE)]
     curve = fit_age_curve(fit_rows["age"], fit_rows["projected"], fit_rows["actual"], fit_rows["rest_games"])
@@ -178,6 +192,8 @@ def fit(games, lists, dob, elo, reports) -> int:
     between = load_between("replay", age_curve)
     print(f"Between-season correction: {between.parts if between else 'none'}")
     adjust = SeasonBlend(between or age_curve) if season_model else between or age_curve
+    if new:                                          # sigma and tau are chosen with everything the replay will use
+        adjust = NewPlayerBlend(adjust, new.k_average)
     pairs = [(r[0], r[1]) for r in records]
     sigma0, coverage0 = choose_sigma(pairs, adjust)
     print(f"Sigma (tau 0) {sigma0} (average coverage by sigma {coverage0})")
@@ -194,19 +210,21 @@ def fit(games, lists, dob, elo, reports) -> int:
                                        "fit": list(INJURY_FIT), "test": list(INJURY_TEST), "looks": INJURY_LOOKS,
                                        "test_result": injury_test}},
                      tau=tau, injury_table=table, between=between, level=level, low_minutes=low_minutes,
-                     season_model=season_model), FIT_PATH)
+                     season_model=season_model, new_players=new,
+                     new_players_next=getattr(old, "new_players_next", False)), FIT_PATH)
     print(f"Saved {FIT_PATH.name}")
     return 0
 
 
-def replay(games, lists, dob, elo, team_ids, reports, rows_only: bool = False) -> int:
+def replay(games, lists, dob, elo, team_ids, reports, rows_only: bool = False, new_data=None) -> int:
     model = load_model(HOLDOUT_MODEL_PATH)
     cal = load(FIT_PATH)
     level, low_minutes = getattr(cal, "level", False), getattr(cal, "low_minutes", False)
     season_model = getattr(cal, "season_model", False)
+    new = getattr(cal, "new_players", None)
     ramp = load_ramp()
     records = _records(model, cal.availability, games, lists, dob, REPLAY_SEASONS, elo, reports, cal.injury_table,
-                       ramp, level, low_minutes, season_model)
+                       ramp, level, low_minutes, season_model, (new_data, new) if new else None)
     parts = []
     for inputs, act, nv in records:
         rows = summarise(inputs, cal.sigma, adjustment(cal), SIMULATIONS, tau=cal.tau)
@@ -222,7 +240,8 @@ def replay(games, lists, dob, elo, team_ids, reports, rows_only: bool = False) -
               "ramp": {"adopted": ramp.adopted, "factors": ramp.factors},
               "preseason_breakdown": preseason_breakdown(rows),
               "between": list(cal.between.parts) if getattr(cal, "between", None) else None,
-              "level": level, "low_minutes": low_minutes, "season_model": season_model, "chance_100": chance_100_check(rows),
+              "level": level, "low_minutes": low_minutes, "season_model": season_model,
+              "new_players": vars(new) if new else None, "chance_100": chance_100_check(rows),
               "metrics": metrics(rows),
               "per_season": {int(s): metrics(g)["all"] for s, g in rows.groupby("season")}}
     if not rows_only:
@@ -250,7 +269,8 @@ def replay(games, lists, dob, elo, team_ids, reports, rows_only: bool = False) -
                       "live_injury_table": {"rates": table.rates, "counts": table.counts}},
                      tau=cal.tau, injury_table=table, development=getattr(cal, "development", None),
                      between=load_between("live", cal.age_curve), level=level, low_minutes=low_minutes,
-                     season_model=season_model), LIVE_PATH)
+                     season_model=season_model, new_players=new,
+                     new_players_next=getattr(cal, "new_players_next", False)), LIVE_PATH)
     print(f"Saved {LIVE_PATH.name} (availability refitted on 2013-2026, injury table on every snapshot)")
     return 0
 
@@ -267,9 +287,14 @@ def main() -> int:
         return 1
     if "--final" in sys.argv:
         return final(games, lists, dob, team_ids)
+    # The new-player model's tables are read only when the saved fit has it on (--final never uses it).
+    new_data = None
+    if FIT_PATH.exists() and getattr(load(FIT_PATH), "new_players", None):
+        with closing(connect()) as conn:
+            new_data = read_new_player_data(conn, games, lists, dob)
     if "--fit" in sys.argv:
-        return fit(games, lists, dob, elo, reports)
-    return replay(games, lists, dob, elo, team_ids, reports, rows_only="--rows" in sys.argv)
+        return fit(games, lists, dob, elo, reports, new_data)
+    return replay(games, lists, dob, elo, team_ids, reports, rows_only="--rows" in sys.argv, new_data=new_data)
 
 
 if __name__ == "__main__":

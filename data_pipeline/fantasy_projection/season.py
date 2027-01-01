@@ -13,6 +13,7 @@ from fantasy_projection.between import add_season_features
 from fantasy_projection.development import development_features
 from fantasy_projection.level import players_per_club, points_to_add, target_average
 from fantasy_projection.low_minutes import low_minutes_games, recent_low_minutes
+from fantasy_projection.new_players import with_shares
 from fantasy_projection.ramp_season import expected_multipliers, ramp_states, slot_after_bye
 from fantasy_projection.simulate import simulate_season
 from fantasy_projection.upcoming import REPRESENTATIVE_POSITION, score_sd, upcoming_rows
@@ -65,13 +66,13 @@ def _expected_rows(model, history: pd.DataFrame, up: pd.DataFrame) -> pd.DataFra
 def projection_inputs(model, availability: AvailabilityModel, games: pd.DataFrame, lists: pd.DataFrame, dob: dict,
                       season: int, after_round: int, as_of, schedule: pd.DataFrame, positions: dict[str, list[str]],
                       injuries=None, ramp=None, level: bool = False, low_minutes: bool = False,
-                      season_model: pd.Series | None = None) -> SeasonInputs:
+                      season_model: pd.Series | None = None, new_players=None) -> SeasonInputs:
     """`games`: played player-game rows (any later than as_of are ignored). `schedule`: the season's home-and-away
     games still to play (SCHEDULE_COLUMNS). `positions`: fantasy positions, for players with no games. `ramp`: a
     fantasy.ramp.RampTable (None or not adopted: no ramp-up). `level`: set the league average to land on (level.py).
     `low_minutes`: count low-minutes games at half weight (low_minutes.py): the average of the projection with and
     without them, for players with one this season or last. `season_model`: season_model.season_averages for the
-    season, for the blend (calibration.adjustment)."""
+    season, for the blend (calibration.adjustment). `new_players`: new_players.project for the season, or None."""
     as_of = pd.Timestamp(as_of)
     history = games[games["played"].astype(bool) & (games["date"] <= as_of)]
     roster = lists[lists["season"] == season].drop_duplicates("player_id", keep="last")[["player_id", "team"]].copy()
@@ -90,6 +91,9 @@ def projection_inputs(model, availability: AvailabilityModel, games: pd.DataFram
     players = add_season_features(players, history, season)
     if season_model is not None:
         players["season_model"] = players["player_id"].map(season_model).astype(float)
+    if new_players is not None and not new_players.rows.empty:
+        players["new_average"] = players["player_id"].map(new_players.rows["average"]).astype(float)
+        players["career_games"] = players["player_id"].map(states.set_index("player_id")["career_games"]).fillna(0)
     flags = low_minutes_games(history)
     players["low_recent"] = players["player_id"].isin(recent_low_minutes(history, flags))
     target = target_average(history, season) if level else None
@@ -107,7 +111,7 @@ def projection_inputs(model, availability: AvailabilityModel, games: pd.DataFram
             both = (rows[c].to_numpy() + without[c].to_numpy()) / 2
             rows[c] = np.where(half, both, rows[c].to_numpy())
     team_games = schedule_team_games(schedule)
-    ch = chances_for(availability, states, team_games, injuries, players_per_club(season))
+    ch = chances_for(availability, with_shares(states, new_players), team_games, injuries, players_per_club(season))
     rows = rows.merge(ch[["player_id", "game_key", "chance"]], on=["player_id", "game_key"], how="left")
     rows["chance"] = rows["chance"].fillna(0.0)
     rows = rows.sort_values(["player_id", "date"], kind="stable")
