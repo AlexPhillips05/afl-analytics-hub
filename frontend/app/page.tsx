@@ -105,9 +105,9 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
                 {tips.games.length} {tips.games.length === 1 ? "game" : "games"}
                 {roundScore ? (
                   <>
-                    {" "}· This round: MAE {(roundScore.mae ?? 0).toFixed(1)} pts,{" "}
+                    {" "}· This round: MAE {(roundScore.mae ?? 0).toFixed(2)} pts,{" "}
                     {/* Total bits as the record bar shows it (bits per game x games), then the rate. */}
-                    {((roundScore.bits_per_game ?? 0) * roundScore.games).toFixed(1)} bits (
+                    {((roundScore.bits_per_game ?? 0) * roundScore.games).toFixed(2)} bits (
                     {(roundScore.bits_per_game ?? 0).toFixed(3)} per game)
                   </>
                 ) : null}
@@ -120,7 +120,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
 
           <div
             aria-hidden="true"
-            className="hidden grid-cols-[11.5rem_minmax(0,1fr)_24rem] gap-x-4 pb-2 text-xs font-semibold tracking-wide text-muted uppercase md:grid"
+            className="hidden grid-cols-[11.5rem_minmax(0,1fr)_24rem] gap-x-4 pb-2 text-xs font-semibold tracking-wide text-muted uppercase lg:grid"
           >
             <span>
               <span className="text-ink">When</span> · Where
@@ -133,11 +133,11 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             <span className="flex gap-3 pl-2">
               <span className={`${TIP_MARKER_WIDTH} shrink-0`}>Tip</span>
               {/* The detail line is the margin before a game and the result after it. */}
-              <span>{status === "Upcoming" ? "Margin" : status === "Complete" ? "Result" : "Margin · Result"}</span>
+              <span>{status === "Upcoming" ? "Margin · Score" : status === "Complete" ? "Result" : "Margin · Result"}</span>
             </span>
           </div>
           {/* The dashed 50% axis runs from the first row's rule down, never through the column labels above. */}
-          <div className="relative border-b md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:left-[calc(12.5rem+(100%-37.5rem)/2)] md:before:border-l-2 md:before:border-dashed md:before:border-rule">
+          <div className="relative border-b lg:before:pointer-events-none lg:before:absolute lg:before:inset-y-0 lg:before:left-[calc(12.5rem+(100%-37.5rem)/2)] lg:before:border-l-2 lg:before:border-dashed lg:before:border-rule">
             {tips.games.map((game, i) => (
               <GameRow key={game.fixture_id} game={game} row={i} />
             ))}

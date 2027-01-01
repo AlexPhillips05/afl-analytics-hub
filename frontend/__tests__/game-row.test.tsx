@@ -26,6 +26,7 @@ describe("GameRow", () => {
     const row = screen.getByRole("article");
     expect(row).toHaveTextContent("BRI 57%");
     expect(row).toHaveTextContent("By 7 pts");
+    expect(row).toHaveTextContent("predicted score 81–88");   // home (left) first
     expect(row).toHaveTextContent("Date and time TBC");
   });
 
@@ -35,12 +36,24 @@ describe("GameRow", () => {
     expect(screen.getByRole("article")).toHaveTextContent("Locked at first bounce · By 9 pts");
   });
 
-  test("correct tip: winner's score first, margin error and bits", () => {
+  test("the predicted score follows the margin, and is absent without one or once played", () => {
+    const { unmount } = render(<GameRow game={UPCOMING} />);
+    expect(screen.getByRole("article")).toHaveTextContent("predicted score 101–92");
+    unmount();
+    const none = render(<GameRow game={{ ...UPCOMING, pred_total: null, margin_spread: null }} />);
+    expect(screen.getByRole("article")).not.toHaveTextContent(/predicted score|8 times in 10/i);
+    none.unmount();
+    render(<GameRow game={CORRECT} />);
+    expect(screen.getByRole("article")).not.toHaveTextContent("predicted score ");
+    expect(screen.getByRole("article")).toHaveTextContent("Predicted score: ");   // in Working, to compare
+  });
+
+  test("correct tip: home score first, as on the bar, margin error and bits", () => {
     render(<GameRow game={CORRECT} />);
 
     const row = screen.getByRole("article");
     expect(row).toHaveTextContent("Correct tip: Brisbane Lions, 56% chance.");
-    expect(row).toHaveTextContent("BRI won 96–89");
+    expect(row).toHaveTextContent("BRI won 89–96");
     expect(row).toHaveTextContent("Off by 2 pts · +0.17 bits");
   });
 
@@ -49,7 +62,7 @@ describe("GameRow", () => {
 
     const row = screen.getByRole("article");
     expect(row).toHaveTextContent("Wrong tip: Sydney Swans, 69% chance.");
-    expect(row).toHaveTextContent("FRE won 83–71");
+    expect(row).toHaveTextContent("FRE won 71–83");
     expect(row).toHaveTextContent("Off by 29 pts · −0.70 bits");
   });
 

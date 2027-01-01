@@ -25,6 +25,7 @@ const nameFits = (name: string) =>
  */
 function Side({ team, align }: { team: Team; align: "start" | "end" }) {
   const end = align === "end";
+  const name = team.barName ?? team.short;
   return (
     <>
       <span className={`flex h-full min-w-0 items-center gap-2 overflow-hidden ${end ? "flex-row-reverse" : ""}`}>
@@ -40,10 +41,7 @@ function Side({ team, align }: { team: Team; align: "start" | "end" }) {
           />
         ) : <span aria-hidden="true" className="w-1 shrink-0" />}
         <span className="cond hidden shrink-0 text-[1.625rem] leading-none @[5.75rem]:inline">{team.code}</span>
-        {/* A short name that is just the code again ("GWS") isn't repeated. */}
-        {team.short === team.code ? null : (
-          <span className={`hidden whitespace-nowrap text-sm font-semibold ${nameFits(team.short)}`}>{team.short}</span>
-        )}
+        <span className={`hidden whitespace-nowrap text-sm font-semibold ${nameFits(name)}`}>{name}</span>
       </span>
       <span
         aria-hidden="true"

@@ -63,11 +63,11 @@ function RoundStrip({ scored, schedule }: { scored: Accuracy["rounds"]; schedule
 /** The five figures of a record, ours or the bookmakers', in the same order so the two rows line up. */
 function Figures({ m }: { m: Metrics }) {
   return (
-    <dl className="grid grid-cols-[repeat(3,auto)] gap-x-4 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-7 lg:col-span-4 lg:grid lg:grid-cols-subgrid lg:gap-x-[normal] wide:col-span-5">
+    <dl className="grid grid-cols-[repeat(3,auto)] gap-x-4 gap-y-2 max-[359px]:gap-x-2.5 sm:flex sm:flex-wrap sm:gap-x-7 lg:col-span-4 lg:grid lg:grid-cols-subgrid lg:gap-x-[normal] wide:col-span-5">
       <Stat value={`${m.tips_correct}/${m.games}`} label="Tips" />
       <Stat value={percentOneDp(m.tip_accuracy ?? 0)} label="Correct" />
-      <Stat value={m.mae !== null ? m.mae.toFixed(1) : "–"} label={<>MAE<span className="hidden sm:inline lg:hidden xl:inline"> (pts)</span></>} />
-      <Stat value={((m.bits_per_game ?? 0) * m.games).toFixed(1)} label="Total bits" />
+      <Stat value={m.mae !== null ? m.mae.toFixed(2) : "–"} label={<>MAE<span className="hidden sm:inline lg:hidden xl:inline"> (pts)</span></>} />
+      <Stat value={((m.bits_per_game ?? 0) * m.games).toFixed(2)} label="Total bits" />
       {/* Bits per game: phones (the second row of their 3-column grid, across two columns), 768-1023px and from 1440px. 640-767px drops it (five
           figures don't fit one line) and so does 1024-1439px (the room goes to the How we measure / Bookmakers stack). */}
       <Stat value={(m.bits_per_game ?? 0).toFixed(3)} label="Bits per game" className="col-span-2 flex sm:hidden md:flex lg:col-span-1 lg:hidden wide:flex" />

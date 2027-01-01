@@ -39,7 +39,7 @@ test("a backtest round shows results", async ({ page }) => {
   await page.goto("/?season=2026&round=29");
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Grand Final · 2026");
-  await expect(page.getByRole("article")).toContainText("BRI won 96–89");
+  await expect(page.getByRole("article")).toContainText("BRI won 89–96");
   await expect(page.getByRole("article")).toContainText("Correct tip: Brisbane Lions");
   await expect(page.locator("p", { hasText: "tips correct this round" })).toContainText("1/1"); // the round score
 });
@@ -228,4 +228,15 @@ test("about: the sub-navigation doesn't scroll when its links fit", async ({ pag
     x: nav.scrollWidth - nav.clientWidth,
   }));
   expect(overflow).toEqual({ x: 0, y: 0 });
+});
+
+test("the win chance bar keeps a readable width on tablets and small laptops", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "sets its own widths");
+  await page.goto("/");
+  const bar = page.locator("main article").first().getByRole("img").first();
+  for (const width of [640, 768, 900, 1023, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => (await bar.boundingBox())?.width ?? 0, { message: `bar at ${width}px` }).toBeGreaterThan(300);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `overflow at ${width}px`).toBeLessThanOrEqual(0);
+  }
 });
