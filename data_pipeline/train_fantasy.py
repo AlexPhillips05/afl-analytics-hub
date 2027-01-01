@@ -48,8 +48,10 @@ RUCK_PATH = DATA_DIR / "fantasy_ruck.json"             # fit_fantasy_ruck.py: wh
 # from 2015-2021 out-of-fold errors by expected-score band; point predictions unchanged): coverage 75.7% -> 80.1%.
 # Look 5 (2026-12-28): fit_fantasy_absences.py scored the teammate-absence parts once, before the ramp-up.
 # Look 6 (2026-12-28): fit_fantasy_ruck.py scored the ruckmen's set once, on ruckmen only, before the ramp-up.
-# A next run of this script is look 7.
-HOLDOUT_LOOKS = 6
+# Look 7 (2027-01-01): seed_fantasy_backtest.py re-scored 2022-2026 with the season model's share and the new-player
+# model, as live (both adopted by their own tests first; this script's model unchanged).
+# A next run of this script is look 8.
+HOLDOUT_LOOKS = 7
 HOLDOUT_DRAWS = 1000
 
 
