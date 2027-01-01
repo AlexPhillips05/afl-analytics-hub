@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useId, useSyncExternalStore, type ReactNode } from "react";
 
 import Link from "@/components/link";
 
 import { ArrowIcon, ChevronIcon } from "@/components/icons";
+import { usePresence } from "@/components/use-presence";
 
 const STORAGE_KEY = "btp-record-bookmakers";
 
@@ -61,40 +62,6 @@ function MeasureLink({ className = "" }: { className?: string }) {
 }
 
 const EASE = "duration-300 ease-out-quart motion-reduce:transition-none";
-const DURATION_MS = 300;
-
-/**
- * Presence for an animated reveal: `mounted` while the content is in the page, `visible` while it is shown. Opening
- * mounts first and shows on the next frame (so the transition runs from the closed state); closing hides, then
- * unmounts once the transition has run (at once under reduced motion). Closed content is out of the page, so it never
- * widens the bar's columns.
- */
-function usePresence(open: boolean) {
-  const [mounted, setMounted] = useState(open);
-  const [visible, setVisible] = useState(open);
-  useEffect(() => {
-    // Every update runs in a frame or timer callback: mount, then show a frame later; hide, then unmount after the run.
-    let inner = 0;
-    let timer = 0;
-    const outer = requestAnimationFrame(() => {
-      if (open) {
-        setMounted(true);
-        inner = requestAnimationFrame(() => setVisible(true));
-      } else {
-        setVisible(false);
-        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-        timer = window.setTimeout(() => setMounted(false), reduced ? 0 : DURATION_MS);
-      }
-    });
-    return () => {
-      cancelAnimationFrame(outer);
-      cancelAnimationFrame(inner);
-      window.clearTimeout(timer);
-    };
-  }, [open]);
-  return { mounted, visible };
-}
-
 /**
  * The record bar after our record: "How we measure" and the bookmakers' record (hidden by default; a button shows it,
  * remembered per browser). Two placements, one shown by CSS:
@@ -106,9 +73,10 @@ function usePresence(open: boolean) {
  * are in the page only while open or animating (`usePresence`; inert and hidden from screen readers as they close) and
  * fade while growing in: by height below 1024px, and from 1024px by the bar's second grid row growing from 0fr
  * (record-bar.tsx reads `data-bookmakers-open` with :has()).
- * `figures` is the bookmakers' Figures (null: no market record, so only the link).
+ * `figures` is the bookmakers' Figures (null: no market record, so only the link); `strip` the games where our tips
+ * differed (disagreed-strip.tsx): under our round strip from 1024px, below the figures before that.
  */
-export function RecordTail({ figures }: { figures: ReactNode | null }) {
+export function RecordTail({ figures, strip = null }: { figures: ReactNode | null; strip?: ReactNode }) {
   const shown = useSyncExternalStore(subscribe, readShown, () => false);
   const id = useId();
   const open = shown && figures !== null;
@@ -126,7 +94,10 @@ export function RecordTail({ figures }: { figures: ReactNode | null }) {
                    ${visible ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
               <div className="min-h-0 overflow-hidden">
                 {/* Sized to its content as ours is, so the two records' columns line up on phones. */}
-                <div className="pt-2 [&_dl]:w-fit">{mounted ? figures : null}</div>
+                <div className="pt-2 [&_dl]:w-fit">
+                  {mounted ? figures : null}
+                  {mounted && strip ? <div className="pt-3">{strip}</div> : null}
+                </div>
               </div>
             </div>
           </div>
@@ -146,7 +117,12 @@ export function RecordTail({ figures }: { figures: ReactNode | null }) {
                ${visible ? "[&_dl]:opacity-100" : "[&_dl]:opacity-0"}`}>
           <span className={`cond col-start-1 text-sm tracking-wide text-band-muted transition-opacity ${EASE}
             ${visible ? "opacity-100" : "opacity-0"}`}>Bookmakers</span>
-          <div id={`${id}-wide`} className="contents">{mounted ? figures : null}</div>
+          <div id={`${id}-wide`} className="contents">
+            {mounted ? figures : null}
+            {mounted && strip ? (
+              <div className={`lg:col-start-6 wide:col-start-7 transition-opacity ${EASE} ${visible ? "opacity-100" : "opacity-0"}`}>{strip}</div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </>

@@ -98,3 +98,20 @@ test("no bookmakers group without a market record", () => {
   expect(screen.queryByRole("group", { name: "Bookmakers" })).toBeNull();
   expect(screen.queryByRole("button", { name: /Bookmakers/ })).toBeNull();
 });
+
+test("with Bookmakers open, a strip shows who was right where the tips differed", async () => {
+  const differed = (games: number, ours: number, market: number, draws = 0) => ({ games, ours, market, draws });
+  const rounds = [{ ...round(1, 6), disagreed: differed(3, 2, 1) }, { ...round(2, 9), disagreed: differed(0, 0, 0) },
+                  { ...round(3, 5), disagreed: differed(1, 0, 0, 1) }];
+  render(<RecordBar accuracy={{ ...BACKTEST_2026, rounds, market: BACKTEST_2026, disagreed: differed(4, 2, 1, 1) }}
+                    schedule={schedule(4)} />);
+  const name = "Where our tips differed from the bookmakers': us 2, them 1, 1 draw";
+  expect(screen.queryByRole("img", { name })).toBeNull();
+
+  await userEvent.click(screen.getAllByRole("button", { name: /Bookmakers/ })[0]);
+
+  const strip = (await screen.findAllByRole("img", { name }))[0];
+  expect([...strip.children].map((c) => c.getAttribute("title"))).toEqual([
+    "Round 1: 3 different tips, 2 to us, 1 to the bookmakers", "Round 2: no different tips",
+    "Round 3: 1 different tip, 1 draw", "Round 4: to come"]);
+});
