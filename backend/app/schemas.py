@@ -848,3 +848,38 @@ class ClassicBoard(BaseModel):
     old: bool                    # the prices have missed a round
     ahead: list[int]             # the projected prices are after these rounds
     players: list[ClassicPlayer]
+
+
+class ClassicSquadRules(BaseModel):
+    cap: int
+    squad: dict[str, int]        # places in each line, bench included; one utility besides
+    field: dict[str, int]        # of them on field
+    bye_rounds: list[int]        # rounds left when only the best bye_best scores count
+    bye_best: int
+
+
+class ClassicSquadPlayer(BaseModel):
+    player_id: str
+    name: str
+    team: str
+    positions: list[str]
+    price: int                   # AFL Fantasy's
+    avg: float | None            # our projected average over the games left
+    breakeven: float | None
+    recent: list[float]          # his latest scores this season, latest first
+    gain: int | None             # projected price change by ClassicSquadBoard.ahead
+    games: list[tuple[float, float] | None]      # per round: chance of playing, score if he plays; None on a bye
+
+
+class ClassicSquadBoard(BaseModel):
+    season: int
+    round: int                   # the projection: after this round (-1 = pre-season)
+    as_at: datetime
+    old: bool                    # the prices have missed a round
+    rules: ClassicSquadRules
+    rounds: list[int]            # still to start
+    ahead: int | None            # gains are to the end of this round; None: price figures are off
+    magic: float | None          # dollars per point of average, now
+    magic_ahead: list[float]     # projected, per round of `rounds`; [] when not known
+    sheets: list[str]            # clubs whose team sheet is out for the first of `rounds`
+    players: list[ClassicSquadPlayer]

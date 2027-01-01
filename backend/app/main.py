@@ -14,6 +14,7 @@ from app.brownlow import PlayerGame, sheet_cells
 from app.byes import TOP as BYE_TOP, ByeGame, build_byes
 from app.chances import build_chances
 from app.classic import AHEAD as CLASSIC_AHEAD, ClassicRow, build_classic, is_old, prices_fit
+from app.classic_squad import RECENT, RULES as SQUAD_RULES, RoundGames, build_squad, rounds_left
 from app.db import get_conn
 from app.dvp import MIN_TOG, DvpRow, build_dvp, match_ups, prepare
 from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
@@ -27,6 +28,7 @@ from app.ratings import RatingRow, build_history
 from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlayer, BrownlowGames, BrownlowHistory,
                          BrownlowPlayer, BrownlowPoint, BrownlowRace, BrownlowSeason, BrownlowSheet,
                          BrownlowSheetPlayer, Disagreed, Game, Health, Ladder, LadderChances, LadderProjection, LadderRun, LadderTeam, MarketTip, Metrics,
+                         ClassicSquadBoard,
                          RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
                          TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason, TrendBoard, TrendSeason,
                          RoleBoard, RoleSeason, DvpBoard, OutOfPositionBoard, OutOfPositionSeason,
@@ -581,6 +583,31 @@ def fantasy_classic(conn=Depends(get_conn)):
             "old": is_old(fetched, price_round, after, queries.remaining_rounds(conn, season, after),
                           datetime.now(timezone.utc)),
             **build_classic(rows, projected, after)}
+
+
+@app.get("/api/fantasy/classic/squad", response_model=ClassicSquadBoard)
+def fantasy_classic_squad(conn=Depends(get_conn)):
+    """What the Classic squad solver needs for the latest season."""
+    seasons = queries.fantasy_seasons(conn)          # newest first
+    season, source, rounds = seasons[0] if seasons else (None, None, [])
+    state = queries.classic_state(conn, season) if source == "live" else None
+    if state is None or season not in SQUAD_RULES:
+        raise HTTPException(status_code=404, detail="No AFL Fantasy Classic squad figures yet")
+    price_round, fetched = state
+    after, now = rounds[-1], datetime.now(timezone.utc)
+    rows = [ClassicRow(*r) for r in queries.classic_players(conn, season, price_round, after)]
+    left = rounds_left([RoundGames(*g) for g in queries.squad_round_games(conn, season)], after, now)
+    prices, magic = {}, {}
+    if prices_fit(price_round, after):
+        prices, magic = queries.squad_prices(conn, season, after), queries.squad_magic(conn, season, after)
+    else:                                            # worked out from another round's prices
+        rows = [r._replace(priced_at=None, breakeven=None) for r in rows]
+    board = build_squad(rows, left, queries.squad_projected(conn, season, after),
+                        queries.squad_named(conn, season, left[0].round) if left else {},
+                        queries.squad_recent(conn, season, RECENT), prices, magic)
+    byes = board.pop("bye_rounds")
+    return {"season": season, "round": after, "as_at": fetched, "rules": {**SQUAD_RULES[season], "bye_rounds": byes},
+            "old": is_old(fetched, price_round, after, queries.remaining_rounds(conn, season, after), now), **board}
 
 
 @app.get("/api/fantasy/round", response_model=FantasyRound)
