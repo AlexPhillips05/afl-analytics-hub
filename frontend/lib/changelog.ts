@@ -28,6 +28,33 @@ export const CHANGELOG: ChangeDay[] = [
     changes: [
       {
         kind: "new",
+        title: "Premiership chances",
+        text: "The projected ladder now plays out the finals too, from the Wildcard round to the Grand Final, and gives every "
+          + "club's chance of winning the flag. Season chances charts how each club's chances of making finals, the top 4, "
+          + "the Grand Final and the flag moved after every round since 2022.",
+        link: { href: "/about/ladder#finals-chances", label: "How it works" },
+      },
+      {
+        kind: "new",
+        title: "Where our tips differ from the bookmakers",
+        text: "Open Bookmakers in the season record to see who was right, round by round, when the two tips were different.",
+        link: { href: "/about#how-we-measure", label: "How we measure" },
+      },
+      {
+        kind: "new",
+        title: "Game of the round and upset watch",
+        text: "The tips page marks each round's closest game between strong clubs, and games where a club well down the ladder "
+          + "has a real chance.",
+        link: { href: "/about#game-marks", label: "How they're picked" },
+      },
+      {
+        kind: "new",
+        title: "Glossary",
+        text: "Every term on the site in plain English, from bits and MAE to VORP and CBA share.",
+        link: { href: "/about/glossary", label: "Glossary" },
+      },
+      {
+        kind: "new",
         title: "Predicted scores",
         text: "Each tip now has a predicted score to go with its margin. Open Working to see the range the margin should "
           + "land in 8 times in 10; over the 2022 to 2026 seasons, 82% of games did. Scores come down when rain is forecast. The tips and margins haven't changed.",
