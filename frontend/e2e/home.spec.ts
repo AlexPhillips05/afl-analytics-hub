@@ -135,7 +135,11 @@ test("ladder: choosing 2025 shows its final ladder", async ({ page }) => {
 test("ladder: the menu link opens it", async ({ page }) => {
   await page.goto("/about");
 
-  await (await mainNav(page)).getByRole("link", { name: "Ladder", exact: true }).first().click();
+  const nav = await mainNav(page);
+  // In the narrow-screen menu Ladder unfolds its pages; the first "Ladder" link is then its own (About has one too).
+  const fold = nav.getByRole("button", { name: "Ladder", exact: true });
+  if (await fold.isVisible()) await fold.click();
+  await nav.getByRole("link", { name: "Ladder", exact: true }).first().click();
 
   await expect(page).toHaveURL("/ladder");
   await expect((await mainNav(page)).getByRole("link", { name: "Ladder", exact: true }).first())
