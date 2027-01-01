@@ -99,6 +99,12 @@ class EloEngine:
         return {"home_rating": home_rating, "away_rating": away_rating, "home_vai": home_vai, "away_vai": away_vai,
                 "expected_home_win_prob": expected_home}
 
+    def predict_gaps(self, games: Sequence[tuple[str, str, str]], season: int) -> list[float]:
+        """Elo gap (rating + VAI, home minus away) of each (home, away, venue), as `predict` sees it. Changes no state;
+        one season carryover for the lot, so it is quick for every pair of clubs."""
+        engine = self._engine_for(season)
+        return [engine._pre_game(*game)[4] for game in games]
+
     def ratings_for_season(self, season: int) -> dict[str, float]:
         """Each rated team's rating for its next game in `season`: carried over if that season hasn't started, the
         current rating if it's the season in progress. Changes no state; an earlier season raises."""

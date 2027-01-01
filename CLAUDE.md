@@ -651,6 +651,18 @@ This file provides full project context for Claude Code. Read this before making
     -> **ADOPTED**; live ±42.8 points, backtest ±44.3
   - Stored per tip (`predictions.pred_total`, `margin_spread`; lock with the tip) by `predict_round.py` / `seed_backtest.py` from `data/scores_model.joblib` (`scores/live.py`; missing or failing: a warning, nulls, tips still
     stored). The score is split in the site around the printed margin (`predictedScore` in `lib/format.ts`), so they always agree, home side first to match the bar (finished games too since 2027-01-01: "BRI won 89–96", `resultScore`); a near coin-flip reads "about 97 each". Not in the Squiggle feed
+- Finals chances and quick wins (`finals-chances`, 2027-01-01; spec `docs/superpowers/specs/2027-01-01-finals-chances-design.md`, plan of the same name; backlog 1–5)
+  - Premiership chances: each simulated season plays its finals (`ladder/finals.py`: top 10 with a Wildcard round from 2026, top 8 before; the higher finisher hosts at `host_ground`, MCG for Victorian clubs, Grand Final at the
+    MCG; ratings + lineups + the season's strength offset; played finals fixed, drawn finals use their stored tips) -> `finals_projections` (`after_round` runs on past the last home-and-away round, one per finals week). Written by
+    the same runs as the ladder (`predict_round.py`, `seed_ladder_backtest.py`); ladder rows unchanged. Nothing is fitted
+  - Check (`check_finals_chances.py`, 15 seasons 2010–2026 without 2016 and 2020; `data/finals_chances_report.json`): log loss of the actual premier 2.40 pre-season, 2.02 R0–6, 1.76 R13–18, 1.38 final ladder (equal chances 2.88);
+    his mean chance 15% -> 27%. Flag bands predicted / came true: 10–20% 14.3 / 12.5, 20–30% 24.1 / 28.7, 30%+ 36.8 / 45.2. Only 15 premiers: sensible, not proven. Live 2027: Geelong 21%, Sydney 16%, Hawthorn 16%
+  - `/ladder` gains a Flag column (`premier`); `/ladder/chances` charts Premiers | Grand Final | Top 4 | Finals by round, 2022 on (`/api/ladder/chances[/seasons]`, `backend/app/chances.py`, `lib/chances.ts`,
+    `components/{chances-view,club-line-chart}.tsx`; the line chart is shared with /ratings). Ladder now has sub-pages, so it unfolds in the phone menu
+  - Where the tips differ from the bookmakers: `disagreed` on `/api/accuracy` and its rounds; a strip under ours when Bookmakers is open. 2022–2026: us 47, them 41, 1 draw
+  - Game marks (`backend/app/highlights.py`, `highlights` on `/api/tips` games): game of the round = max (1 − 2|p − 0.5|) x (mean Elo with lineups − 1400), home-and-away rounds of 5+ games; upset watch = club 5+ ladder places
+    lower (earlier rounds only, once 4 have results) with a 40%+ chance. 2022–2026: about one a round, the lower club won 57% against 51% predicted
+  - Glossary: `/about/glossary` from `frontend/lib/glossary.ts`; **add a line for any new term** (a test checks the order and every link)
 - Hosting stage 1 live (2026-12-26; `hosting-stage-1`, `hosting-aws`, `hosting-followups`): **www.behindtheposts.au**
   on Vercel, API at **api.behindtheposts.au** on AWS EC2 (Sydney) with the live database, `./prod.sh` as the PC's only
   door to live, nightly S3 backups (restore tested), GitHub Actions CI on pull requests. See Hosting below and
@@ -816,7 +828,8 @@ afl-analytics-hub/
 │   ├── replay_fantasy_season.py # projection fit (--fit) and 2022–2026 replay -> data/fantasy_projection_report.json
 │   ├── compare_live.py         # live projections, tips and ladder against local (end of ./prod.sh release)
 │   ├── project_ladder.py       # ladder projection for the latest fixtured season -> ladder_projections
-│   ├── seed_ladder_backtest.py # 2022–2026 ladder replays (backtest rows in ladder_projections)
+│   ├── seed_ladder_backtest.py # 2022–2026 ladder and finals replays (backtest rows in ladder_projections, finals_projections)
+│   ├── check_finals_chances.py # read-only: finals and flag chances against 15 past seasons -> data/finals_chances_report.json
 │   ├── calibrate_ladder.py     # ladder strength-offset fit: backtest 2010–2026 -> data/ladder_calibration.json
 │   ├── calibrate_ladder_lineups.py # ladder sigma refit with lineup-adjusted tips, 2022–2026 (not adopted) -> data/ladder_lineup_calibration.json
 │   ├── data/                   # Local outputs (gitignored): tuned_config.json, layer2_model.joblib, ladder_calibration.json, ladder_lineup_calibration.json,
@@ -865,7 +878,7 @@ afl-analytics-hub/
 │   ├── scores/                 # predicted totals and margin ranges: totals, ranges, artifact, live.py (fills stored tips)
 │   ├── tip_experiments/        # list strength, travel and finals tests (pure, not adopted): distance, travel, list_strength, frames, effects, gate, artifact
 │   ├── predictions/            # prediction rows from Elo + margin model (build.py); rating_scale.py (points per Elo)
-│   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), runner (run.py),
+│   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), finals (finals.py, finals_state.py), runner (run.py),
 │   │                           # strength-offset calibration (calibration.py, backtest.py, fitting.py); lineup refit (lineup_checkpoints.py, lineup_gate.py; not adopted)
 │   └── tests/                  # pytest: elo/ and features/ (pure), db/ (integration; needs TEST_DATABASE_URL)
 │
@@ -874,7 +887,7 @@ afl-analytics-hub/
 │
 └── frontend/                   # Next.js application (no club logos: codes on club colours, chips with a guernsey tag)
     ├── DESIGN.md               # Design system rules (tokens live in app/globals.css)
-    ├── app/                    # page.tsx (home), api/squiggle/tips/route.ts (public tips feed, JSON), about/ (model; ladder/, brownlow/, fantasy/, changelog/, support/ sub-pages), ladder/, ratings/, brownlow/ (count sheet),
+    ├── app/                    # page.tsx (home), api/squiggle/tips/route.ts (public tips feed, JSON), about/ (model; ladder/, brownlow/, fantasy/, glossary/, changelog/, support/ sub-pages), ladder/ (chances/), ratings/, brownlow/ (count sheet),
     │                           # fantasy/ (layout.tsx sub-nav; list/ pre-draft list page + loading; trends/ page + loading; data/ fantasy data page + loading (/fantasy/roles redirects); dpp-watch/ DPP watch page + loading; with-without/ with / without page + loading; byes/ bye planner page + loading; mock-draft/ mock draft setup; scoresheet table + loading; export/route.ts: CSV download), about/fantasy/ (method), draft-room/ (the mock draft itself, no site header), style-guide/, loading.tsx, layout.tsx, globals.css (tokens)
     ├── components/             # game-row, team-fields (the seam), tip-marker, working-panel, record-bar, club-swatch,
     │                           # fantasy-{board,settings,round-games,round-strip,player-panel,panel-shell,working,history-chart,range-bar} ...,
@@ -1023,6 +1036,7 @@ python data_pipeline/fit_fantasy_wet.py        # by hand: wet multipliers (2012-
 python data_pipeline/adjust_fantasy_weather.py # wet-adjusted next-game scores (backtest + live still to start); run by update_round/lineups/injuries
 python data_pipeline/project_ladder.py         # optional: ladder only (predict_round.py already runs it)
 python data_pipeline/seed_ladder_backtest.py  # by hand: 2022-2026 ladder replays with lineups (backtest rows; re-run after load_matches.py; --no-lineups: plain Elo; ~30 s)
+python data_pipeline/check_finals_chances.py    # by hand: finals and flag chances against past seasons (read-only)
 python data_pipeline/calibrate_ladder.py       # optional: re-fit the ladder's strength spread (several minutes)
 python data_pipeline/calibrate_ladder_lineups.py # by hand: ladder sigma refit with lineups (2022-2026, ~2 min; look 2 done, a re-run is look 3)
 python data_pipeline/tune_elo.py               # optional: re-run tuning (~1 min)
@@ -1151,6 +1165,7 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `predictions` | `predict_round.py`, `seed_backtest.py` | One per fixture per source (`live` / `backtest`); a live row locks at first bounce (or when its result arrives) and never changes; also lineup adjustment per side (`home_lineup`/`away_lineup`, Elo points), `lineup_source` (sheet/expected/none) and `lineup_notes` (live only); `pred_total`, `margin_spread` and `rain_points` (predicted points, margin range, points taken off for rain; null without the scores model, or without rain) |
 | `elo_current` | `predict_round.py` | Each team's Elo rating (TUNED_CONFIG) after the latest match |
 | `ladder_projections` | `predict_round.py`, `project_ladder.py`, `seed_ladder_backtest.py` | One row per season × `after_round` (−1 pre-season) × `source` (`live` / `backtest`) × club: expected wins/points/percentage, finals/top-4/first chances, finishing-place shares; a live run replaces only its round; `seed_ladder_backtest.py` replaces every backtest row |
+| `finals_projections` | `predict_round.py`, `project_ladder.py`, `seed_ladder_backtest.py` | One row per season × `after_round` (past the last home-and-away round: one per finals week) × `source` × club: chances of finals, top 4, last 8 (= finals before 2026), last 6, preliminary final, Grand Final, flag |
 | `rating_scale` | `predict_round.py` | One row: points of predicted margin per Elo point (margin model's `elo_diff` slope, or Elo's own scale) |
 | `elo_season_ratings` | `predict_round.py` | Each club's rating for its next game in the latest fixtured season (carried over before it starts) |
 | `raw_afl_player_stats` | `fetch_player_stats_afl.R` | AFL API player stats per player per match, 2012 onwards (incl. `kick_ins_play_on` 2021+, `ruck_contests` 2012+); values untouched apart from renaming; latest season replaced each fetch (`--all`: every season); refuses to empty a stored season; no FKs |
@@ -1277,7 +1292,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── fantasy-projection-level         ✅ merged (season model for averages, chance of playing v4, chance of averaging 100+; league level and low-minutes weight not adopted)
 ├── release-command                  ✅ merged (./prod.sh release: models and live data after a deploy; the deploy warns when live is behind)
 ├── fantasy-average-noise            ✅ merged (projected averages without simulation noise, the same on live and local)
-├── tip-experiments                  ← CURRENT (list strength, travel and finals tested, none adopted; predicted scores, with rain, and margin ranges; tablet tips layout; hot / cold on the pre-draft list)
+├── tip-experiments                  ✅ merged (list strength, travel and finals tested, none adopted; predicted scores, with rain, and margin ranges; tablet tips layout; hot / cold on the pre-draft list)
+├── finals-chances                   ← CURRENT (premiership chances, season chances, tips that differ from the bookmakers, game marks, glossary)
 └── ...
 ```
 

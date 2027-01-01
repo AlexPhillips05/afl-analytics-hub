@@ -1,3 +1,4 @@
+import { GameTags } from "@/components/game-tags";
 import { GameTime } from "@/components/game-time";
 import { RowDisclosure } from "@/components/row-disclosure";
 import { TeamFields } from "@/components/team-fields";
@@ -25,6 +26,7 @@ export function GameRow({ game, row = 0 }: { game: Game; row?: number }) {
               {venueName(game.venue) ?? "Venue TBC"}
               <WetMark weather={game.weather} />
             </span>
+            <GameTags highlights={game.highlights} />
           </p>
         }
         fields={<TeamFields home={home} away={away} homeWinProb={game.home_win_prob} row={row} />}

@@ -108,10 +108,13 @@ def checkpoint_adjustments(cp: Checkpoint, inputs: LineupInputs):
 def with_lineups(cp: Checkpoint, adjustments, margin: MarginLine) -> Checkpoint:
     """`cp` with each remaining game's win chance and margin from Elo shifted by its lineup adjustments (the live
     tip's rule: the engine's logistic on the shifted gap; the margin line on shifted ratings). A game with no
-    adjustment on either side keeps its Remaining exactly."""
+    adjustment on either side keeps its Remaining exactly. `lineups` = each club's mean adjustment, for the finals."""
     if not len(adjustments) == len(cp.remaining) == len(cp.pres):
         raise ValueError("with_lineups: adjustments, remaining and pres differ in length")
-    remaining = []
+    remaining, sides = [], {}
+    for game, (h, a) in zip(cp.remaining, adjustments):
+        sides.setdefault(game.home, []).append(h or 0.0)
+        sides.setdefault(game.away, []).append(a or 0.0)
     for rem, pre, (h, a) in zip(cp.remaining, cp.pres, adjustments):
         if not (h or 0.0) and not (a or 0.0):
             remaining.append(rem)
@@ -119,7 +122,7 @@ def with_lineups(cp: Checkpoint, adjustments, margin: MarginLine) -> Checkpoint:
         shifted = apply_lineup(pre, h, a)
         moved = {**pre, "home_rating": pre["home_rating"] + (h or 0.0), "away_rating": pre["away_rating"] + (a or 0.0)}
         remaining.append(Remaining(rem.home, rem.away, float(shifted["expected_home_win_prob"]), float(margin(moved))))
-    return dataclasses.replace(cp, remaining=remaining)
+    return dataclasses.replace(cp, remaining=remaining, lineups={t: sum(v) / len(v) for t, v in sides.items()})
 
 
 def asof_inputs(games: pd.DataFrame, cp: Checkpoint, settings: LineupSettings, replacement: float, beta: float,

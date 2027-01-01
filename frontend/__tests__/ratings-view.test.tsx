@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { RatingsView } from "@/components/ratings-view";
-import { PAD } from "@/components/ratings-chart";
+import { PAD } from "@/components/club-line-chart";
 import type { RatingHistory, RatingTeam } from "@/lib/api";
 import { linear, slotX, yAxis } from "@/lib/rating-chart";
 

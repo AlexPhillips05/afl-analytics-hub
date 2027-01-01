@@ -58,6 +58,7 @@ class Game(BaseModel):
     lineup_notes: list[LineupNote]
     result: Result | None         # null until played
     market: MarketTip | None = None   # null when the market has no tip for the game
+    highlights: list[Literal["game_of_round", "upset_watch"]] = []   # app/highlights.py
     weather: "FixtureWeather | None" = None   # rain and wind at the ground on the day; null: a roof, or no data
 
 
@@ -77,10 +78,19 @@ class Metrics(BaseModel):
     mae: float | None
 
 
+class Disagreed(BaseModel):
+    """The scored games where our tip and the market's differ: who was right (a draw is neither's)."""
+    games: int
+    ours: int
+    market: int
+    draws: int
+
+
 class RoundAccuracy(Metrics):
     round_number: int
     round_name: str
     market: Metrics | None = None   # the market on this round's scored games that it tipped; null if none
+    disagreed: Disagreed | None = None   # null without market tips
 
 
 class Accuracy(Metrics):
@@ -88,6 +98,7 @@ class Accuracy(Metrics):
     source: Source
     rounds: list[RoundAccuracy]
     market: Metrics | None = None   # the market's record on the same scored games (those it tipped); null if none
+    disagreed: Disagreed | None = None
 
 
 class SeasonInfo(BaseModel):
@@ -160,6 +171,7 @@ class LadderProjection(BaseModel):
     top4: float
     first: float
     positions: list[float]        # share finishing in each place, 1st first
+    premier: float | None = None  # share winning the flag (finals_projections); null: none stored
 
 
 class LadderTeam(BaseModel):
@@ -196,6 +208,39 @@ class Ladder(BaseModel):
     source: Source | None = None
     final_round: int | None = None   # once the season is complete, its last home-and-away round (the final ladder)
     teams: list[LadderTeam]
+
+
+class ChancesSlot(BaseModel):
+    round: int                    # after_round: -1 pre-season, 0 Opening Round, home-and-away rounds, then finals weeks
+    label: str                    # the axis: "Pre", "OR", "12", "WC", "W1", "SF", "PF", "GF"
+    name: str                     # "Pre-season", "After Round 12", "After the semi-finals"
+
+
+class ChancesPoint(BaseModel):
+    """Shares of the simulated seasons. last8 = through the Wildcard round (the same as finals before 2026)."""
+    round: int
+    finals: float
+    top4: float
+    last8: float
+    last6: float
+    prelim: float
+    grand_final: float
+    premier: float
+
+
+class ChancesTeam(BaseModel):
+    team: str
+    points: list[ChancesPoint]    # one per slot, in order
+
+
+class LadderChances(BaseModel):
+    season: int
+    source: Source
+    finals_spots: int
+    simulations: int
+    generated_at: datetime
+    slots: list[ChancesSlot]
+    teams: list[ChancesTeam]      # likeliest premier first, at the latest slot
 
 
 class BrownlowSeason(BaseModel):
@@ -461,6 +506,7 @@ class FantasyFixture(BaseModel):
     pred_home_margin: float | None  # the same stored tip's predicted home margin
     home_score: int | None          # once played (the fixture's linked match); null until then
     away_score: int | None
+    highlights: list[Literal["game_of_round", "upset_watch"]] = []   # app/highlights.py
     weather: "FixtureWeather | None" = None   # rain and wind at the ground on the day; null: a roof, or no data
 
 

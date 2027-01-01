@@ -5,6 +5,7 @@ export const ABOUT_PAGES = [
   { href: "/about/ladder", label: "Ladder" },
   { href: "/about/brownlow", label: "Brownlow" },
   { href: "/about/fantasy", label: "Fantasy" },
+  { href: "/about/glossary", label: "Glossary" },
   { href: "/about/changelog", label: "Changelog" },
   { href: "/about/support", label: "Support" },
 ];

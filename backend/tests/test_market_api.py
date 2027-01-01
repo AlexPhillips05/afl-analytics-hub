@@ -66,3 +66,24 @@ def test_accuracy_without_market_tips_has_no_market_record(client):
     body = client.get("/api/accuracy", params={"source": "backtest", "season": 2026}).json()
     assert body["market"] is None
     assert {r["market"] is None for r in body["rounds"]} == {True}
+
+
+def test_accuracy_counts_who_was_right_where_the_tips_differ(market, test_url):
+    url = "/api/accuracy"
+    body = market.get(url, params={"source": "backtest", "season": 2026}).json()
+    assert body["disagreed"] == {"games": 1, "ours": 0, "market": 1, "draws": 0}    # West Coast v Sydney
+    assert [r["disagreed"]["games"] for r in body["rounds"]] == [0, 1]
+
+    conn = psycopg2.connect(test_url)
+    try:
+        with conn, conn.cursor() as cur:       # Sydney drew Footscray: we tipped Sydney, the market Footscray
+            cur.execute("INSERT INTO market_tips (fixture_id, source, home_win_prob, pred_home_margin, squiggle_game_id) "
+                        "VALUES ('F27-1a', 'punters', 0.4, -4, 3)")
+    finally:
+        conn.close()
+    live = market.get(url, params={"season": 2027}).json()
+    assert live["disagreed"] == {"games": 1, "ours": 0, "market": 0, "draws": 1}
+
+
+def test_accuracy_without_market_tips_has_no_disagreements(client):
+    assert client.get("/api/accuracy", params={"source": "backtest", "season": 2026}).json()["disagreed"] is None

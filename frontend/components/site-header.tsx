@@ -6,8 +6,10 @@ import { useRef, useState } from "react";
 
 import { ABOUT_PAGES } from "@/components/about-nav";
 import { FANTASY_PAGES } from "@/components/fantasy-nav";
+import { LADDER_PAGES } from "@/components/ladder-nav";
 import { ChevronIcon, CrossIcon, MenuIcon } from "@/components/icons";
 import { Logo } from "@/components/logo";
+import { Reveal } from "@/components/reveal";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { CONTACT_EMAIL } from "@/lib/site";
 
@@ -15,7 +17,7 @@ type Page = { href: string; label: string };
 
 const NAV: (Page & { pages?: Page[] })[] = [
   { href: "/", label: "Tips" },
-  { href: "/ladder", label: "Ladder" },
+  { href: "/ladder", label: "Ladder", pages: LADDER_PAGES },
   { href: "/ratings", label: "Ratings" },
   { href: "/brownlow", label: "Brownlow" },
   { href: "/fantasy", label: "Fantasy", pages: FANTASY_PAGES },
@@ -36,6 +38,12 @@ export function SiteHeader() {
   // Open for the page it was opened on: navigating anywhere closes it, with no effect needed.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pathname;
+  // What the menu shows: the page it was last opened on, so its sections hold still while it closes onto a new page.
+  const [opening, setOpening] = useState({ path: pathname, count: 0 });
+  const toggle = () => {
+    if (!open) setOpening(({ count }) => ({ path: pathname, count: count + 1 }));
+    setOpenOn(open ? null : pathname);
+  };
   const button = useRef<HTMLButtonElement>(null);
   const close = (refocus: boolean) => {
     setOpenOn(null);
@@ -77,7 +85,7 @@ export function SiteHeader() {
             type="button"
             aria-expanded={open}
             aria-controls={MENU_ID}
-            onClick={() => setOpenOn(open ? null : pathname)}
+            onClick={toggle}
             className={`flex h-8 items-center gap-2 px-2.5 text-sm font-semibold text-band-ink ring-[1.5px] ring-inset
               transition-colors duration-150 hover:ring-band-ink focus-visible:outline-2 focus-visible:outline-offset-2
               focus-visible:outline-band-ink sm:h-9 lg:hidden ${open ? "ring-band-ink" : "ring-band-rule"}`}
@@ -87,8 +95,10 @@ export function SiteHeader() {
           </button>
         </div>
       </div>
-      {/* The key starts each opening afresh: only the current section unfolded. */}
-      <SiteMenu key={String(open)} open={open} pathname={pathname} onChoose={() => close(false)} />
+      <Reveal id={MENU_ID} open={open} className="lg:hidden">
+        {/* The key starts each opening afresh: only the current section unfolded. */}
+        <SiteMenu key={opening.count} pathname={opening.path} onChoose={() => close(false)} />
+      </Reveal>
     </header>
   );
 }
@@ -97,14 +107,14 @@ export function SiteHeader() {
  * The narrow-screen menu: sections as 48px ruled rows. A section with sub-pages is a button that unfolds them, indented
  * beneath it (its own first page is among them); the section the reader is in starts unfolded.
  */
-function SiteMenu({ open, pathname, onChoose }: { open: boolean; pathname: string; onChoose: () => void }) {
+function SiteMenu({ pathname, onChoose }: { pathname: string; onChoose: () => void }) {
   // Sections the reader has folded or unfolded; the rest follow the default.
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const mark = (active: boolean) => (active
     ? "border-band-ink text-band-ink"
     : "border-transparent text-band-muted hover:text-band-ink");
   return (
-    <div id={MENU_ID} hidden={!open} className="border-t border-band-rule lg:hidden">
+    <div className="border-t border-band-rule">
       <nav aria-label="Main" className="mx-auto w-full max-w-[90rem] px-4 pb-5 sm:px-8">
         <ul>
           {NAV.map(({ href, label, pages }) => {
@@ -117,7 +127,7 @@ function SiteMenu({ open, pathname, onChoose }: { open: boolean; pathname: strin
             return (
               <li key={href} className="border-b border-band-rule">
                 {pages ? (
-                  <button type="button" aria-expanded={unfolded} aria-controls={unfolded ? listId : undefined}
+                  <button type="button" aria-expanded={unfolded} aria-controls={listId}
                           aria-current={section ? "true" : undefined}
                           onClick={() => setChosen((c) => ({ ...c, [href]: !unfolded }))}
                           className="flex h-12 w-full items-center justify-between text-base font-semibold focus-visible:-outline-offset-2">
@@ -131,22 +141,24 @@ function SiteMenu({ open, pathname, onChoose }: { open: boolean; pathname: strin
                     {name}
                   </Link>
                 )}
-                {pages && unfolded ? (
-                  <ul id={listId} className="-mt-1 grid pb-3 pl-4 sm:flex sm:flex-wrap sm:gap-x-8">
-                    {pages.map((page) => {
-                      const active = pathname === page.href;
-                      return (
-                        <li key={page.href}>
-                          <Link href={page.href} onClick={onChoose} aria-current={active ? "page" : undefined}
-                                className="flex h-10 items-center text-sm font-semibold focus-visible:-outline-offset-2">
-                            <span className={`border-b-[3px] pt-[3px] transition-colors duration-150 ${mark(active)}`}>
-                              {page.label}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                {pages ? (
+                  <Reveal id={listId} open={unfolded}>
+                    <ul className="-mt-1 grid pb-3 pl-4 sm:flex sm:flex-wrap sm:gap-x-8">
+                      {pages.map((page) => {
+                        const active = pathname === page.href;
+                        return (
+                          <li key={page.href}>
+                            <Link href={page.href} onClick={onChoose} aria-current={active ? "page" : undefined}
+                                  className="flex h-10 items-center text-sm font-semibold focus-visible:-outline-offset-2">
+                              <span className={`border-b-[3px] pt-[3px] transition-colors duration-150 ${mark(active)}`}>
+                                {page.label}
+                              </span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </Reveal>
                 ) : null}
               </li>
             );

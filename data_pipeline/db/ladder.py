@@ -5,6 +5,8 @@ from datetime import date, datetime
 import pandas as pd
 from psycopg2.extras import execute_values
 
+from ladder.finals import FinalsChance
+from ladder.finals_state import Tip
 from ladder.simulate import Projection, Remaining
 from ladder.standings import Game
 from predictions.build import BACKTEST, LIVE
@@ -124,3 +126,50 @@ def read_fantasy_backtest_rows(conn, seasons: list[int]) -> pd.DataFrame:
         ORDER BY f.season, f.after_round, t.name, f.player_id
     """, (list(seasons),))
     return pd.DataFrame(rows, columns=["season", "after_round", "team", "player_id", "expected_games_remaining"])
+
+
+def read_season_tips(conn, season: int, source: str) -> list[Tip]:
+    """Every stored tip of a season with its lineup adjustments, in round order."""
+    return [Tip(*row) for row in _all(conn, """
+        SELECT f.round_number, ht.name, at.name, p.home_win_prob, coalesce(p.home_lineup, 0), coalesce(p.away_lineup, 0),
+               f.match_id IS NOT NULL
+        FROM predictions p JOIN fixtures f ON f.id = p.fixture_id
+        JOIN teams ht ON ht.id = f.home_team_id JOIN teams at ON at.id = f.away_team_id
+        WHERE f.season = %s AND p.source = %s
+        ORDER BY f.round_number, f.start_time, f.id
+    """, (season, source))]
+
+
+_INSERT_FINALS = """
+    INSERT INTO finals_projections (season, after_round, source, team_id, as_of, simulations, generated_at,
+        p_finals, p_top4, p_last8, p_last6, p_prelim, p_grand_final, p_premier) VALUES %s
+"""
+
+
+def _finals_rows(season, after_round, source, chances, team_ids, as_of, simulations, generated_at):
+    return [(season, after_round, source, team_ids[c.team], as_of, simulations, generated_at, c.finals, c.top4,
+             c.last8, c.last6, c.prelim, c.grand_final, c.premier) for c in chances]
+
+
+def replace_finals(conn, season: int, chances: list[FinalsChance], team_ids: dict[str, int], as_of: date | None,
+                   simulations: int, generated_at: datetime, after_round: int, source: str = LIVE) -> int:
+    """Replace one point's finals chances (season, after_round, source) in one transaction. Returns rows written."""
+    rows = _finals_rows(season, after_round, source, chances, team_ids, as_of, simulations, generated_at)
+    with conn, conn.cursor() as cur:
+        cur.execute("DELETE FROM finals_projections WHERE season = %s AND after_round = %s AND source = %s",
+                    (season, after_round, source))
+        execute_values(cur, _INSERT_FINALS, rows)
+    return len(rows)
+
+
+def replace_backtest_finals(conn, runs: list[tuple[int, int, date | None, list[FinalsChance]]],
+                            team_ids: dict[str, int], simulations: int, generated_at: datetime) -> int:
+    """Replace every backtest finals row with `runs` = (season, after_round, as_of, chances)."""
+    if not runs:
+        raise ValueError("no backtest runs to write")
+    rows = [r for season, after_round, as_of, chances in runs
+            for r in _finals_rows(season, after_round, BACKTEST, chances, team_ids, as_of, simulations, generated_at)]
+    with conn, conn.cursor() as cur:
+        cur.execute("DELETE FROM finals_projections WHERE source = %s", (BACKTEST,))
+        execute_values(cur, _INSERT_FINALS, rows)
+    return len(rows)

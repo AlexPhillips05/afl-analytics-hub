@@ -97,7 +97,7 @@ function SortHead({ label, sortKey, sort, ladder, round, left = false, sticky = 
 /**
  * The ladder as a ruled table: rank and club (pinned when the table scrolls sideways on phones), then points and
  * percentage; when the season is projected, projected points and percentage (matching them), then projected wins; the club's rating (points vs average or
- * Elo, per the Points | Elo switch); the finals, top-4 and first chances and each club's finish strip; then the rest
+ * Elo, per the Points | Elo switch); the finals, top-4, first and flag chances and each club's finish strip; then the rest
  * of the actual record. Every heading but the strip sorts (the page reads `sort` from the URL and passes the rows
  * already sorted); only the sorted column has the condensed voice. A heavy rule marks the finals line (the Wildcard
  * round counts as finals) and a dashed one the top 4, in the default order only.
@@ -105,7 +105,8 @@ function SortHead({ label, sortKey, sort, ladder, round, left = false, sticky = 
 export function LadderTable({ ladder, sort, round }: { ladder: Ladder; sort: LadderSort; round?: number }) {
   const projected = ladder.teams.some((t) => t.projection);
   const finishedCol = ladder.teams.some((t) => t.finished !== null);
-  const columns = (projected ? 16 : 9) + (finishedCol ? 1 : 0);
+  const flag = ladder.teams.some((t) => t.projection?.premier != null);
+  const columns = (projected ? 16 : 9) + (flag ? 1 : 0) + (finishedCol ? 1 : 0);
   const carried = ladder.status === "pre-season";
   const h = { sort, ladder, round };
   return (
@@ -143,6 +144,7 @@ export function LadderTable({ ladder, sort, round }: { ladder: Ladder; sort: Lad
                 <SortHead {...h} sortKey="finals" label="Finals" />
                 <SortHead {...h} sortKey="top4" label="Top 4" />
                 <SortHead {...h} sortKey="first" label="1st" />
+                {flag ? <SortHead {...h} sortKey="flag" label="Flag" title="Chance of winning the premiership" /> : null}
                 <th scope="col" className={`${headLeft} text-muted`}>
                   Finishing position %
                   <span
@@ -166,7 +168,7 @@ export function LadderTable({ ladder, sort, round }: { ladder: Ladder; sort: Lad
         </thead>
         <tbody>
           {ladder.teams.map((row) => (
-            <Rows key={row.team} row={row} ladder={ladder} projected={projected} finishedCol={finishedCol} columns={columns} sort={sort} />
+            <Rows key={row.team} row={row} ladder={ladder} projected={projected} flag={flag} finishedCol={finishedCol} columns={columns} sort={sort} />
           ))}
         </tbody>
       </table>
@@ -174,8 +176,8 @@ export function LadderTable({ ladder, sort, round }: { ladder: Ladder; sort: Lad
   );
 }
 
-function Rows({ row, ladder, projected, finishedCol, columns, sort }: {
-  row: LadderTeam; ladder: Ladder; projected: boolean; finishedCol: boolean; columns: number; sort: LadderSort;
+function Rows({ row, ladder, projected, flag, finishedCol, columns, sort }: {
+  row: LadderTeam; ladder: Ladder; projected: boolean; flag: boolean; finishedCol: boolean; columns: number; sort: LadderSort;
 }) {
   const p = row.projection;
   const loud = (k: LadderSortKey) => (sort.key === k ? " cond text-lg" : "");
@@ -203,6 +205,7 @@ function Rows({ row, ladder, projected, finishedCol, columns, sort }: {
             <td className={`${num}${loud("finals")}`}>{p ? chance(p.finals) : "–"}</td>
             <td className={`${num}${loud("top4")}`}>{p ? chance(p.top4) : "–"}</td>
             <td className={`${num}${loud("first")}`}>{p ? chance(p.first) : "–"}</td>
+            {flag ? <td className={`${num}${loud("flag")}`}>{p?.premier != null ? chance(p.premier) : "–"}</td> : null}
             <td className="px-2 py-2.5">
               {p ? <FinishStrip positions={p.positions} finalsSpots={ladder.finals_spots} row={row.rank - 1} /> : null}
             </td>

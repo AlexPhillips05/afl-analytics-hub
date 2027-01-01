@@ -48,7 +48,7 @@ export function finishSummary(positions: number[]): string {
 }
 
 export type LadderSortKey =
-  | "club" | "pts" | "pct" | "projpts" | "projpct" | "projw" | "rating" | "finals" | "top4" | "first" | "finished" | "p" | "w" | "l" | "d";
+  | "club" | "pts" | "pct" | "projpts" | "projpct" | "projw" | "rating" | "finals" | "top4" | "first" | "flag" | "finished" | "p" | "w" | "l" | "d";
 export type SortDir = "asc" | "desc";
 export type LadderSort = { key: LadderSortKey; dir: SortDir; isDefault: boolean };
 
@@ -69,6 +69,7 @@ export const LADDER_SORTS: Record<LadderSortKey, SortSpec> = {
   finals: { value: proj((p) => p.finals), first: "desc", projection: true },
   top4: { value: proj((p) => p.top4), first: "desc", projection: true },
   first: { value: proj((p) => p.first), first: "desc", projection: true },
+  flag: { value: proj((p) => p.premier ?? -1), first: "desc", projection: true },
   finished: { value: (t) => t.finished, first: "asc", projection: false },
   p: { value: (t) => t.played, first: "desc", projection: false },
   w: { value: (t) => t.wins, first: "desc", projection: false },
@@ -91,7 +92,8 @@ export function parseLadderSort(params: Record<string, string | string[] | undef
   const asked = one(params.sort) ?? "";
   const projected = ladder.teams.some((t) => t.projection);
   const finished = ladder.teams.some((t) => t.finished !== null);
-  const available = isKey(asked) && (asked === "finished" ? finished : projected || !LADDER_SORTS[asked].projection);
+  const flag = ladder.teams.some((t) => t.projection?.premier != null);
+  const available = isKey(asked) && (asked === "finished" ? finished : asked === "flag" ? flag : projected || !LADDER_SORTS[asked].projection);
   const key = available ? asked : fallback;
   const askedDir = one(params.dir);
   const dir: SortDir = key === asked && (askedDir === "asc" || askedDir === "desc") ? askedDir : LADDER_SORTS[key].first;

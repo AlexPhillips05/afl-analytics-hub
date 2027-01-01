@@ -195,3 +195,10 @@ export const SnowflakeIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M8 1.5V14.5M2.4 4.75 13.6 11.25M13.6 4.75 2.4 11.25M6.2 2.6 8 4.3 9.8 2.6M6.2 13.4 8 11.7 9.8 13.4M2.3 7.1 4.7 6.1 4.4 3.6M13.7 8.9 11.3 9.9 11.6 12.4M13.7 7.1 11.3 6.1 11.6 3.6M2.3 8.9 4.7 9.9 4.4 12.4" />
   </Icon>
 );
+
+/** Upset watch: a lightning bolt. */
+export const BoltIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M9.5 0.5 2.5 9h4.25L5.5 15.5 13.5 6.5H8.75z" fill="currentColor" stroke="none" />
+  </Icon>
+);

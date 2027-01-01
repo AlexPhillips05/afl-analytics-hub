@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 
 import { ClubSwatch } from "@/components/club-swatch";
 import { GameRow } from "@/components/game-row";
+import { GameTagsKey } from "@/components/game-tags";
 import { Notice } from "@/components/notice";
 import { RecordBar } from "@/components/record-bar";
 import { RoundPicker } from "@/components/round-picker";
@@ -142,6 +143,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
               <GameRow key={game.fixture_id} game={game} row={i} />
             ))}
           </div>
+          <GameTagsKey games={tips.games} />
           {onBye.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 pt-4">
               <span className="mr-1 text-xs font-semibold tracking-wide text-muted uppercase">Bye</span>

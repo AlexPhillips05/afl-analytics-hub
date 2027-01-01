@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 let path = "/";
@@ -45,4 +45,18 @@ test("the section you are in starts unfolded, and folds; reopening the menu star
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   menu = openMenu();
   expect(menu.getByRole("link", { name: "Tip model" })).toBeInTheDocument();
+});
+
+test("the menu stays in the page while it closes, out of reach, then goes", async () => {
+  render(<SiteHeader />);
+  const menu = document.getElementById("site-menu")!;
+  expect(menu).toHaveAttribute("hidden");
+  openMenu();
+  expect(menu).not.toHaveAttribute("hidden");
+  await waitFor(() => expect(menu.className).toContain("grid-rows-[1fr]"));
+
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(menu).not.toHaveAttribute("hidden");
+  expect(menu).toHaveAttribute("inert");
+  await waitFor(() => expect(menu).toHaveAttribute("hidden"));
 });

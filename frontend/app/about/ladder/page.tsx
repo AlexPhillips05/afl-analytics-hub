@@ -45,6 +45,31 @@ export default function AboutLadderPage() {
         </p>
       </Section>
 
+      <Section id="finals-chances" title="Finals chances and the flag">
+        <p>
+          Every simulated season carries on into September. Its top 10 (top 8 before 2026) play the real finals draw, from
+          the Wildcard round to the Grand Final, and the page counts how often each club gets to each week and how often it
+          wins the flag. The{" "}
+          <Link href="/ladder/chances" className="font-semibold underline">
+            Season chances
+          </Link>{" "}
+          page shows how those chances moved after every round.
+        </p>
+        <p>
+          Each final&apos;s win chance comes from the two clubs&apos; ratings, lineups and the ground. The club that finished
+          higher hosts at its usual finals ground, which is the MCG for every Victorian club, and the Grand Final is at the
+          MCG. A club that a run has nudged up or down keeps that nudge through the finals. Once finals start, games already
+          played are fixed and the chances are worked out again each week.
+        </p>
+        <p>
+          Run back over 15 past seasons (2010 to 2026, without 2016 and 2020), the eventual premier was given{" "}
+          <strong>15%</strong>{" "}before the season on average, 20% around Round 15 and <strong>27%</strong>{" "}once the
+          ladder was final; picking a club from a hat gives about 6%. Our favourite before finals won the flag in 8 of the 15.
+          Across all those rounds, clubs given 10 to 20% won it 12% of the time and clubs given 30% or more won it 45%. Fifteen
+          premiers is a small sample, so this shows the chances are sensible, not that they are exact.
+        </p>
+      </Section>
+
       <Section id="past-seasons" title="Past seasons">
         <p>
           From 2022, any season can be replayed round by round with the &ldquo;After round&rdquo; menu above the ladder: the table shows

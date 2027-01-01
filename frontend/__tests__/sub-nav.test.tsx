@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 let path = "/fantasy";
@@ -30,17 +30,19 @@ describe("sub-navs", () => {
     expect(screen.getByRole("link", { name: "Pre-draft list" })).toHaveAttribute("aria-current", "page");
   });
 
-  test("phones: the eight Fantasy pages fold under the current one, which opens them; four pages stay one row", () => {
+  test("phones: the eight Fantasy pages fold under the current one, which opens them; four pages stay one row", async () => {
     path = "/fantasy/dpp-watch";
     const { unmount } = render(<FantasyNav />);
     const button = screen.getByRole("button", { name: "DPP watch Fantasy pages" });
     expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("list").className).toContain("max-lg:hidden");
+    const pages = document.getElementById(button.getAttribute("aria-controls")!)!;
+    expect(pages.className).toContain("max-lg:hidden");
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("list").className).toContain("max-lg:grid-cols-2");
+    expect(pages.className).not.toContain("max-lg:hidden");
+    await waitFor(() => expect(pages.className).toContain("max-lg:grid-rows-[1fr]"));
     fireEvent.keyDown(screen.getByRole("link", { name: "Rankings" }), { key: "Escape" });
-    expect(screen.getByRole("list").className).toContain("max-lg:hidden");
+    await waitFor(() => expect(pages.className).toContain("max-lg:hidden"));   // once the closing has run
     expect(button).toHaveFocus();
     unmount();
     path = "/about";

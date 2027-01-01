@@ -134,6 +134,21 @@ export default function AboutPage() {
         </dl>
       </Section>
 
+      <Section id="game-marks" title="Game of the round and upset watch">
+        <dl>
+          <Term term="Game of the round">
+            One game in each home-and-away round: the closest one between strong clubs. It multiplies how near the tip is to
+            50% by how strong the two sides are on average, lineups included.
+          </Term>
+          <Term term="Upset watch">
+            A club at least 5 places lower on the ladder than its opponent, with a 40% chance or better. Sometimes the model
+            tips the lower club outright. Marks start in Round 5, because the ladder says little before then, and use the
+            ladder as it stood before the round. Over 2022 to 2026 there was about one a round, and the lower club won{" "}
+            <strong>57%</strong>{" "}of them; the model had given them 51% on average.
+          </Term>
+        </dl>
+      </Section>
+
       <Section id="how-we-measure" title="How we measure accuracy">
         <dl>
           <Term term="Tips and accuracy">
@@ -159,6 +174,12 @@ export default function AboutPage() {
             there for comparison only: the model never uses odds. Over 2022 to 2026 they tipped{" "}
             <strong>70.3%</strong>{" "}(754 of 1,073) to the model&apos;s 70.8%, but scored more bits (210.6 to 201.0):
             the market&apos;s chances were the better guide, helped by team news and money the model doesn&apos;t see.
+          </Term>
+          <Term term="Where our tips differed">
+            With Bookmakers open, a second strip shows only the games where the two tips were different: a block above the
+            line for each one we got right, below it for each one they did. Over 2022 to 2026 that was 89 games: we were
+            right in <strong>47</strong>, they were in <strong>41</strong>{" "}and one was a draw. That is close enough to
+            even to be luck.
           </Term>
           <Term term="The round strip">
             In the season record, one bar per round: the fluoro part is the share of that round&apos;s tips that came

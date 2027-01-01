@@ -2,7 +2,8 @@
 
 import { type ReactNode, useMemo, useState } from "react";
 
-import { type Hover, RatingsChart } from "@/components/ratings-chart";
+import type { Hover } from "@/components/club-line-chart";
+import { RatingsChart } from "@/components/ratings-chart";
 import { RatingsList } from "@/components/ratings-list";
 import { ScaleSwitch, useRatingScale } from "@/components/scale-switch";
 import type { RatingHistory } from "@/lib/api";

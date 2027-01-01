@@ -30,6 +30,10 @@ MEASURES = (
         SELECT t.name, t.name, p.expected_wins
         FROM ladder_projections p JOIN teams t ON t.id = p.team_id
         WHERE p.source = 'live' AND p.season = %s AND p.after_round = %s"""),
+    Measure("Ladder: flag chance", 0.03, "{:.0%}", "finals_projections", """
+        SELECT t.name, t.name, p.p_premier
+        FROM finals_projections p JOIN teams t ON t.id = p.team_id
+        WHERE p.source = 'live' AND p.season = %s AND p.after_round = %s"""),
     Measure("Tips: home win chance", 0.05, "{:.0%}", None, """
         SELECT f.id, f.round_name || ': ' || h.name || ' v ' || a.name, p.home_win_prob
         FROM predictions p JOIN fixtures f ON f.id = p.fixture_id

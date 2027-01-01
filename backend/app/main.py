@@ -12,18 +12,20 @@ from fastapi.responses import JSONResponse
 from app import queries
 from app.brownlow import PlayerGame, sheet_cells
 from app.byes import TOP as BYE_TOP, ByeGame, build_byes
+from app.chances import build_chances
 from app.db import get_conn
 from app.dvp import MIN_TOG, DvpRow, build_dvp, match_ups, prepare
 from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
                          STARTER_LIMITS, BASES, ADP_PLATFORMS, points_per_game, points_per_round, vorp)
 from app.queries import FANTASY_ESTIMATE_STATS
+from app.highlights import highlights
 from app.market import market_order
 from app.metrics import match_bits, summarise, tip_correct
 from app.out_of_position import FIRST_SEASON as POSITION_FIRST_SEASON, RoleRow, check_update, find as find_out_of_position
 from app.ratings import RatingRow, build_history
 from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlayer, BrownlowGames, BrownlowHistory,
                          BrownlowPlayer, BrownlowPoint, BrownlowRace, BrownlowSeason, BrownlowSheet,
-                         BrownlowSheetPlayer, Game, Health, Ladder, LadderProjection, LadderRun, LadderTeam, MarketTip, Metrics,
+                         BrownlowSheetPlayer, Disagreed, Game, Health, Ladder, LadderChances, LadderProjection, LadderRun, LadderTeam, MarketTip, Metrics,
                          RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
                          TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason, TrendBoard, TrendSeason,
                          RoleBoard, RoleSeason, DvpBoard, OutOfPositionBoard, OutOfPositionSeason,
@@ -82,7 +84,7 @@ def _market(row: dict) -> MarketTip | None:
     )
 
 
-def _game(row: dict) -> Game:
+def _game(row: dict, marks: list[str]) -> Game:
     row = {**row, "lineup_notes": row["lineup_notes"] or []}
     result = None
     if row["home_score"] is not None:
@@ -92,8 +94,8 @@ def _game(row: dict) -> Game:
                         margin_error=abs(row["pred_home_margin"] - (h - a)), bits=match_bits(p, h, a))
     weather = (dict(kind=row["weather_kind"], rain_mm=row["weather_rain_mm"], wind_kmh=row["weather_wind_kmh"])
                if row["weather_kind"] else None)
-    return Game(**{k: row[k] for k in Game.model_fields if k not in ("result", "market", "weather")}, result=result,
-                market=_market(row), weather=weather)
+    return Game(**{k: row[k] for k in Game.model_fields if k not in ("result", "market", "highlights", "weather")},
+                result=result, market=_market(row), highlights=marks, weather=weather)
 
 
 @app.get("/api/tips", response_model=RoundTips)
@@ -109,8 +111,11 @@ def tips(season: int | None = None, round: int | None = None, source: Source = "
     games = queries.round_games(conn, source, season, round) if season is not None else []
     if not games:
         raise HTTPException(404, f"No {source} predictions for {season} round {round}")
+    before = _final_places(queries.ladder_rows(conn, season, before_round=round))
+    rounds_played = sum(1 for r in queries.ladder_rounds_played(conn, season) if 1 <= r < round)
+    marks = highlights(games, before, rounds_played)
     return RoundTips(season=season, round_number=round, round_name=games[0]["round_name"], source=source,
-                     games=[_game(g) for g in games])
+                     games=[_game(g, marks[g["fixture_id"]]) for g in games])
 
 
 def _metrics(games: list[dict]) -> dict:
@@ -126,6 +131,17 @@ def _market_metrics(games: list[dict]) -> Metrics | None:
                                  g["away_score"]) for g in tipped]))
 
 
+def _disagreed(games: list[dict]) -> Disagreed | None:
+    """Who was right on the games where our tip and the market's differ; None without market tips."""
+    tipped = [g for g in games if g["market_home_win_prob"] is not None]
+    if not tipped:
+        return None
+    apart = [g for g in tipped if (g["home_win_prob"] >= 0.5) != (g["market_home_win_prob"] >= 0.5)]
+    decided = [g for g in apart if g["home_score"] != g["away_score"]]
+    ours = sum(tip_correct(g["home_win_prob"], g["home_score"], g["away_score"]) for g in decided)
+    return Disagreed(games=len(apart), ours=ours, market=len(decided) - ours, draws=len(apart) - len(decided))
+
+
 @app.get("/api/accuracy", response_model=Accuracy)
 def accuracy(season: int | None = None, source: Source = "live", conn=Depends(get_conn)):
     """Season accuracy over locked tips for played games. Default season: the latest with predictions."""
@@ -136,10 +152,11 @@ def accuracy(season: int | None = None, source: Source = "live", conn=Depends(ge
     games = queries.scored_games(conn, source, season)
     rounds = [
         RoundAccuracy(round_number=r, round_name=group[0]["round_name"], market=_market_metrics(group),
-                      **_metrics(group))
+                      disagreed=_disagreed(group), **_metrics(group))
         for r, group in ((r, list(g)) for r, g in groupby(games, key=lambda g: g["round_number"]))
     ]
-    return Accuracy(season=season, source=source, rounds=rounds, market=_market_metrics(games), **_metrics(games))
+    return Accuracy(season=season, source=source, rounds=rounds, market=_market_metrics(games),
+                    disagreed=_disagreed(games), **_metrics(games))
 
 
 @app.get("/api/ratings", response_model=Ratings)
@@ -215,6 +232,23 @@ def ladder_rounds(season: int, conn=Depends(get_conn)):
     return queries.ladder_projection_rounds(conn, season)[1]
 
 
+@app.get("/api/ladder/chances/seasons", response_model=list[int])
+def ladder_chances_seasons(conn=Depends(get_conn)):
+    return queries.chances_seasons(conn)
+
+
+@app.get("/api/ladder/chances", response_model=LadderChances)
+def ladder_chances(season: int | None = None, conn=Depends(get_conn)):
+    """Each club's chances of every finals stage at every stored point of a season. Default: the latest season."""
+    if season is None:
+        seasons = queries.chances_seasons(conn)
+        season = seasons[0] if seasons else None
+    rows = queries.chances_rows(conn, season) if season is not None else []
+    if not rows:
+        raise HTTPException(404, f"No finals chances for {season}")
+    return build_chances(rows, season, queries.ladder_final_round(conn, season))
+
+
 @app.get("/api/ladder", response_model=Ladder)
 def ladder(season: int | None = None, round: int | None = None, conn=Depends(get_conn)):
     """Actual standings for any season with results or fixtures, plus the stored projection when there is one.
@@ -240,6 +274,7 @@ def ladder(season: int | None = None, round: int | None = None, conn=Depends(get
     chosen = round if round is not None else (rounds[-1] if source == "live" and rounds and in_progress else None)
     proj_rows = queries.ladder_projection_rows(conn, season, chosen, source) if chosen is not None else []
     projected = {r[0]: r for r in proj_rows}
+    premier = queries.premier_chances(conn, season, chosen, source) if projected else {}
     complete = as_of is not None and unplayed == 0
     finished: dict[str, int] = {}
     cut = None
@@ -267,7 +302,8 @@ def ladder(season: int | None = None, round: int | None = None, conn=Depends(get
             points=4 * wins + 2 * draws,
             rating=ratings.get(name),
             projection=LadderProjection(expected_wins=p[3], expected_points=p[4], expected_percentage=p[5],
-                                        finals=p[6], top4=p[7], first=p[8], positions=p[9]) if p else None,
+                                        finals=p[6], top4=p[7], first=p[8], positions=p[9],
+                                        premier=premier.get(name)) if p else None,
             finished=finished.get(name),
         ))
     if as_of is None and projected:

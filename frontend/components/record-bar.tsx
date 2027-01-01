@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 
+import { DisagreedStrip } from "@/components/disagreed-strip";
 import { RecordTail } from "@/components/record-market";
 import type { Accuracy, Metrics, RoundInfo } from "@/lib/api";
 import { percentOneDp } from "@/lib/format";
@@ -82,11 +83,11 @@ function Figures({ m }: { m: Metrics }) {
  * Our record and its round strip; then "How we measure" and the bookmakers' record (when there is one: a button that
  * shows it, hidden by default). From 1024px the bar is one grid: heading, the figures (four to 1439px, five from 1440px),
  * the strip, and How we measure over the Bookmakers button in the last column; opened, the bookmakers' figures form a
- * second row in our columns (record-market.tsx). 1024-1279px sets the figures, gaps and strip a little smaller so the
+ * second row in our columns, with the games where the tips differed under our strip (record-market.tsx). 1024-1279px sets the figures, gaps and strip a little smaller so the
  * first line fits. Phones and tablets: the button and link on a line of their own.
  */
 export function RecordBar({ accuracy, schedule = [] }: { accuracy: Accuracy; schedule?: RoundInfo[] }) {
-  const { season, source, rounds, market } = accuracy;
+  const { season, source, rounds, market, disagreed } = accuracy;
   const heading = "cond text-sm tracking-wide text-band-muted";
   return (
     <section aria-labelledby="record-heading" className="on-band bg-band text-band-ink">
@@ -100,7 +101,8 @@ export function RecordBar({ accuracy, schedule = [] }: { accuracy: Accuracy; sch
         {rounds.length || schedule.length ? <RoundStrip scored={rounds} schedule={schedule} /> : <span className="hidden lg:block" />}
         {/* How we measure and the bookmakers' record (hidden until its button is pressed): a line of their own on phones
             and tablets, stacked in the last column from 1024px (record-market.tsx). */}
-        <RecordTail figures={market ? <Figures m={market} /> : null} />
+        <RecordTail figures={market ? <Figures m={market} /> : null}
+                    strip={disagreed?.games ? <DisagreedStrip total={disagreed} scored={rounds} schedule={schedule} /> : null} />
       </div>
     </section>
   );
