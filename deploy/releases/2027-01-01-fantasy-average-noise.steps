@@ -1,0 +1,3 @@
+# Season averages without simulation noise, and the same on every database: this season's board, then the past seasons'
+pc python data_pipeline/project_fantasy_season.py
+pc python data_pipeline/replay_fantasy_season.py --rows

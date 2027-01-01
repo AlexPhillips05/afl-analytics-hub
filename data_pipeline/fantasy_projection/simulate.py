@@ -44,7 +44,8 @@ def simulate_season(points_so_far, games_so_far, expected, sd, chance, sigma: fl
                     seed: int = 0, tau: float = 0.0) -> dict[str, np.ndarray]:
     """expected / sd / chance: (players, slots), NaN expected (chance 0) where a player has no game in a slot.
     Returns per player: exp_games (remaining), rest_avg (if he plays; NaN with no chance), season_avg (mean over
-    simulations of season points / season games), total (expected season points), 10th/90th percentiles, and p_avg_100 (the share of
+    simulations of season points / season games, each game played at its expected score: the random scores average out
+    to it, and leaving them out cuts a player's simulation noise from about 0.25 points to 0.01), total (expected season points), 10th/90th percentiles, and p_avg_100 (the share of
     simulated seasons averaging 100+, among those with 10+ games; NaN with none)."""
     pts0, g0 = np.asarray(points_so_far, float), np.asarray(games_so_far, float)
     exp = np.nan_to_num(np.asarray(expected, float))
@@ -75,12 +76,14 @@ def simulate_season(points_so_far, games_so_far, expected, sd, chance, sigma: fl
         pts = np.where(plays, scores, 0.0).sum(axis=2) + pts0[sl][None]
         games = plays.sum(axis=2) + g0[sl][None]
         avg = np.where(games > 0, pts / np.maximum(games, 1), np.nan)
+        mean_pts = np.where(plays, exp[sl][None], 0.0).sum(axis=2) + pts0[sl][None]
+        mean_avg = np.where(games > 0, mean_pts / np.maximum(games, 1), np.nan)
         enough = games >= MIN_AVERAGE_GAMES
         out["p_avg_100"][sl] = np.divide((enough & (avg >= HUNDRED)).sum(axis=0), enough.sum(axis=0),
                                          out=np.full(m, np.nan), where=enough.sum(axis=0) > 0)
         with warnings.catch_warnings():     # a player with no games at all has an all-NaN column
             warnings.simplefilter("ignore", RuntimeWarning)
-            out["season_avg"][sl] = np.nanmean(avg, axis=0)
+            out["season_avg"][sl] = np.nanmean(mean_avg, axis=0)
             out["avg_p10"][sl], out["avg_p90"][sl] = np.nanpercentile(avg, [10, 90], axis=0)
         out["total_p10"][sl], out["total_p90"][sl] = np.percentile(pts, [10, 90], axis=0)
     return out
