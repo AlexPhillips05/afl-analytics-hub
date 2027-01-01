@@ -36,8 +36,8 @@ A merge to `main` deploys itself (`.github/workflows/deploy.yml`, GitHub -> Acti
 The server keeps the 3 newest tags of each image, plus the deployed one (`deploy.sh` tidies the rest after each
 deploy: nothing to remove by hand).
 
-The pipeline needs no restart: the next timer job runs the new image. One-off steps (the pull request template
-asks) run after the deploy from the PC with `./prod.sh`. Changed systemd units still need
+The pipeline needs no restart: the next timer job runs the new image. New model files and recalculated data need a
+release after the deploy (next section). Changed systemd units still need
 `sudo cp systemd/<unit> /etc/systemd/system/ && sudo systemctl daemon-reload` by hand. So does a changed
 `Caddyfile` or `caddy` service: `docker compose up -d --force-recreate caddy` (`deploy.sh` restarts only `api`).
 
@@ -51,6 +51,27 @@ asks) run after the deploy from the PC with `./prod.sh`. Changed systemd units s
 git -C /srv/behindtheposts log -1 --oneline    # the deployed commit
 docker compose ps api                          # image ghcr.io/alexphillips05/btp-api:<commit>
 ```
+
+### Releases: models and live data
+
+A deploy moves code only. When a change also needs new model files or recalculated data on live, the site keeps its old
+numbers until this is run on the PC, on `main` with the latest pulled (`eval "$(ssh-agent -s)" && ssh-add` first):
+
+```bash
+./prod.sh release                     # PROD_DRY_RUN=1 ./prod.sh release shows what live needs and stops
+```
+
+It waits for the deploy, shows what live still needs, asks for `live` once, uploads the models if they differ, runs the
+steps, then compares live's projections, tips and ladder with the local database. It stops at the first failure; run it
+again and it carries on from there.
+
+- **What live needs** comes from two things in the code: `models.sha256` (checksums of the files the live jobs read) and
+  `releases/*.steps` (how to write one: `releases/README.md`). Finished steps are kept in
+  `/srv/behindtheposts/release-steps.done`.
+- **After retraining:** `./prod.sh record-models`, and commit `deploy/models.sha256`. `release` refuses models that
+  aren't on that list.
+- **The warning:** each deploy checks the same two things and puts "Live needs a release" on the GitHub run's page. The
+  deploy still succeeds. It is expected between a merge and its release; otherwise it means one was missed.
 
 ### Stage 3 proven
 
@@ -127,8 +148,8 @@ or run a normal deploy).
 Neither way rebuilds the website (Vercel doesn't deploy `main` by itself): afterwards call its deploy hook
 (`curl -X POST <hook URL>`; Vercel -> the project -> Settings -> Git -> Deploy Hooks).
 
-The next normal deploy sets `IMAGE_TAG` again. New model files: `./prod.sh upload-models` from the PC (between
-seasons only).
+The next normal deploy sets `IMAGE_TAG` again. New model files: `./prod.sh release` from the PC (between seasons
+only).
 
 ## Website standby (Vercel down)
 

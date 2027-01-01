@@ -694,14 +694,14 @@ afl-analytics-hub/
 ├── .github/scripts/ssm-deploy.sh # the Deploy workflow's server step (SSM send + wait)
 ├── .github/pull_request_template.md # migration / live models / one-off steps checklist
 ├── .github/FUNDING.yml         # the repo's Sponsor button (Ko-fi)
-├── prod.sh                     # the PC's only door to live: run / upload-models / refresh-local / psql (see Hosting)
+├── prod.sh                     # the PC's only door to live: release / record-models / run / upload-models / refresh-local / psql (see Hosting)
 ├── prod.env.example            # template for prod.env (gitignored; server address, no secrets)
 │
 ├── deploy/                     # live server (AWS EC2): compose.yml (postgres, api, caddy, migrate, pipeline), Caddyfile,
 │                               # .env.example, backup.sh (S3), rowcounts.sql, job_lib.sh + run_job.sh (pipeline jobs: lock,
 │                               # Healthchecks), pregame_scheduler.sh, systemd/ (backup and pipeline timers), README.md (runbook),
-│                               # deploy.sh (one deploy: code, images, migration, API; restores on failure), tests/ (stand-in
-│                               # tests for deploy.sh and ssm-deploy.sh)
+│                               # deploy.sh (one deploy: code, images, migration, API; restores on failure), release_lib.sh + models.sha256 +
+│                               # releases/*.steps (what ./prod.sh release still has to do on live), tests/ (stand-in tests)
 │
 ├── backend/                    # FastAPI — serves predictions as JSON (read-only; no model code)
 │   ├── Dockerfile              # API image for the server (python:3.12-slim, non-root); .dockerignore
@@ -783,6 +783,7 @@ afl-analytics-hub/
 │   ├── load_injury_list.py     # injury list snapshots -> injury_reports (matched players, parsed returns)
 │   ├── project_fantasy_season.py # live season projection (pre-season or after a round) -> fantasy_season/round_projections
 │   ├── replay_fantasy_season.py # projection fit (--fit) and 2022–2026 replay -> data/fantasy_projection_report.json
+│   ├── compare_live.py         # live projections, tips and ladder against local (end of ./prod.sh release)
 │   ├── project_ladder.py       # ladder projection for the latest fixtured season -> ladder_projections
 │   ├── seed_ladder_backtest.py # 2022–2026 ladder replays (backtest rows in ladder_projections)
 │   ├── calibrate_ladder.py     # ladder strength-offset fit: backtest 2010–2026 -> data/ladder_calibration.json
@@ -972,6 +973,7 @@ python data_pipeline/load_fantasy_lists.py     # club lists, Fantasy positions, 
 python data_pipeline/project_fantasy_season.py # live fantasy season projection (~1 min)
 python data_pipeline/replay_fantasy_season.py --fit # by hand: availability half-life, age curve, sigma (~20 min)
 python data_pipeline/replay_fantasy_season.py  # by hand: 2022–2026 season replay + report (~6 min)
+python data_pipeline/replay_fantasy_season.py --rows # in a release: the replay's backtest rows only (live model file and report untouched)
 python data_pipeline/replay_fantasy_season.py --final # by hand: only each replay season's after-final-round rows (seconds)
 Rscript data_pipeline/fetch_injury_list.R      # AFL.com.au injury list -> raw_afl_injury_list (--backfill 2020: Wayback, ~3.5 h)
 python data_pipeline/load_injury_list.py       # injury list snapshots -> injury_reports (seconds)
@@ -1029,7 +1031,7 @@ Spec: `docs/superpowers/specs/2026-12-26-hosting-design.md`; plans `docs/superpo
   limit US$50 (at the limit AWS **pauses the whole project**, site included: raise it before it's ever close; only
   the "stop new resource launches" cost control is on, since "pause idle" would catch this mostly idle server)
 - **Live vs local:** the PC's `data_pipeline/.env` points at local `afl_analytics` only; the live connection string is
-  never stored on the PC. Reach live only with `./prod.sh run <cmd>` / `upload-models` / `refresh-local` (drops and
+  never stored on the PC. Reach live only with `./prod.sh release` / `run <cmd>` / `upload-models` / `refresh-local` (drops and
   replaces the LOCAL database with a copy of live) / `psql` (read-only); each asks you to type `live`, opens an SSH
   tunnel to local port 15432 for that one command and reads the password from the server. `EXPECTED_DATABASE` guards
   every `DATABASE_URL` connection (Python `db/connection.py`, R `db_connection.R`; default `afl_analytics`).
@@ -1064,9 +1066,17 @@ Spec: `docs/superpowers/specs/2026-12-26-hosting-design.md`; plans `docs/superpo
   dropped only in a later release, once nothing reads it). Failed migration: mark it rolled back in `_prisma_migrations` (runbook). By hand: see
   `deploy/README.md`. The PR template asks about migrations, live models and one-off steps. Model changes only
   between the Grand Final and Round 1
+- **Releasing models and data (`release-command`, 2027-01-01):** a deploy moves code only. A change that retrains a model needs
+  `./prod.sh record-models` (writes `deploy/models.sha256`, the checksums of the files live jobs read); one that needs live data
+  recalculated needs a `deploy/releases/<date>-<name>.steps` file (format: `deploy/releases/README.md`; use the replay's `--rows`,
+  the plain replay rewrites `fantasy_projection_live.joblib`). Both go in the same pull request. After the merge the developer runs
+  `./prod.sh release` on `main`: waits for the deploy, shows the plan, asks for `live` once, uploads differing models, runs the steps
+  live hasn't had (recorded in `/srv/behindtheposts/release-steps.done`, so a re-run carries on), compares with local. Each deploy
+  warns on its GitHub run ("Live needs a release") when live's models or steps are behind. A new model file read by a live job needs a
+  line in `models.sha256`
 - **CI:** `.github/workflows/ci.yml` on pull requests: data_pipeline and backend pytest (Postgres service,
   `migrate:deploy:test`), frontend lint + typecheck + Vitest, R lint of changed R files, deploy-scripts
-  (stand-in tests of deploy.sh and ssm-deploy.sh, shellcheck, actionlint). Branch ruleset on `main`: pull request required, checks python / frontend / r-lint /
+  (stand-in tests of deploy.sh, ssm-deploy.sh and prod.sh release, shellcheck, actionlint). Branch ruleset on `main`: pull request required, checks python / frontend / r-lint /
   deploy-scripts required, no force-push or deletion, admin bypass for emergencies
 - **Uptime:** UptimeRobot (free) checks the site and `/health` (keyword `"database":"ok"`) every 5 minutes; email +
   the UptimeRobot phone app (webhooks, e.g. to ntfy, need a paid plan)
@@ -1228,7 +1238,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── fantasy-mock-draft               ✅ merged (mock draft against computer teams)
 ├── general-refinements              ✅ merged (club guernseys and colours, This round table, mock draft sounds, changelog, support page)
 ├── general-refinements-2            ✅ merged (bye planner, byes in the draft tools, colour switch without the device icon, wider jerseys on the tip bars)
-├── fantasy-projection-level         ← CURRENT (season model for averages, chance of playing v4, chance of averaging 100+; league level and low-minutes weight not adopted)
+├── fantasy-projection-level         ✅ merged (season model for averages, chance of playing v4, chance of averaging 100+; league level and low-minutes weight not adopted)
+├── release-command                  ← CURRENT (./prod.sh release: models and live data after a deploy; the deploy warns when live is behind)
 └── ...
 ```
 
