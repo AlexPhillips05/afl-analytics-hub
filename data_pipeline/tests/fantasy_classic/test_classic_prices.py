@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pytest
 
@@ -75,3 +77,8 @@ def test_a_round_with_no_games_moves_nothing():
     out, magic = simulate_prices(
         np.array([500_000.0]), np.full((1, 5), NAN), np.zeros((3, 1, 1), bool), np.ones((3, 1, 1)))
     assert (out == 500_000).all() and np.isnan(magic).all()
+
+
+def test_the_cases_shared_with_the_website_are_current():
+    from tests.fantasy_classic.make_price_cases import PATH, rows
+    assert json.loads(PATH.read_text()) == rows()
