@@ -243,7 +243,7 @@ This file provides full project context for Claude Code. Read this before making
     write wins); the open player panel shows the server's VORP, not the draft pool's
 - Fantasy pre-draft list (`fantasy-pre-draft-list`; spec `docs/superpowers/specs/2026-12-24-fantasy-pre-draft-list-design.md`, plan
   `docs/superpowers/plans/2026-12-24-fantasy-pre-draft-list.md`): `/fantasy/list`, the user's own order of every board player. Runs in the
-  browser: always the latest season (no season select); localStorage `btp-fantasy-list-<season>` (one list per season), `btp-fantasy-adp-platform` and `btp-fantasy-list-show`; no backend writes. Import CSV (`lib/list/csv-import.ts`, `importList`): the list's own export or any CSV with a player column, row order, a tier break where `tier` goes up, names matched as draft import (club splits shared names), unplaceable rows skipped with a reason, board players missing from the file appended as New; confirm, undoable. Column sort (`lib/list/sort.ts`): Avg/Games/Total/VORP/last avg/ADP heads sort the view only (desc first, ADP asc; third click back to the list), drag and tiers off while sorted; "Use this order" copies it into the list (confirm, undoable). Draws the top 200 players by default (Show: Top 200 to Top 700 in steps of 100, or All; a search shows every match; typing a rank past the limit draws enough to show him): every drawn row is a drag target, and the first grab with all ~790 took ~1.2 s on the dev server (200: ~0.25 s, all: ~0.8 s after splitting each row into a thin sortable wrapper and memoised cells). Edge auto-scroll acceleration 15 (1.5x dnd-kit's default 10; 30 and 20 felt too fast). Rows tint on hover (5% ink over the ground) and show "+ Tier" only when hovered or focused (always on touch). Drag (dnd-kit,
+  browser: always the latest season (no season select); localStorage `btp-fantasy-list-<season>` (one list per season), `btp-fantasy-adp-platform` and `btp-fantasy-list-show`; no backend writes. Import CSV (`lib/list/csv-import.ts`, `importList`): the list's own export or any CSV with a player column, row order, a tier break where `tier` goes up, names matched as draft import (club splits shared names), unplaceable rows skipped with a reason, board players missing from the file appended as New; confirm, undoable. Column sort (`lib/list/sort.ts`): Avg/Games/Total/VORP/last avg/ADP heads sort the view only (desc first, ADP asc; third click back to the list), drag and tiers off while sorted; "Use this order" copies it into the list (confirm, undoable). Draws the top 200 players by default (Show: Top 200 to Top 700 in steps of 100, or All; a search shows every match; typing a rank past the limit draws enough to show him): every drawn row is a drag target, and the first grab with all ~790 took ~1.2 s on the dev server (200: ~0.25 s, all: ~0.8 s after splitting each row into a thin sortable wrapper and memoised cells). Edge auto-scroll acceleration 15 (1.5x dnd-kit's default 10; 30 and 20 felt too fast). Rows tint on hover (5% ink over the ground) and show hot, cold and "+ Tier" only when hovered or focused. Drag (dnd-kit,
   exact pins: mouse, 200 ms touch hold, keyboard), type a rank, tier breaks, Start from (model / last season / market rank, the mock draft's `market_rank` / ADP), Undo, Export CSV; pure logic in
   `frontend/lib/list/`
   - Draft mode gains source `list`: Rankings reads Model | My list | Imported (the old "yours" CSV; the bar's action link is "Import CSV"); no
@@ -251,6 +251,9 @@ This file provides full project context for Claude Code. Read this before making
     follow the list (`bestByOrder`), the numbers (avg, VORP) stay the model's; tier numbers keep the list's own when a tier is wholly taken
   - ADP: table `fantasy_adp` (empty until platforms publish); the latest `as_of` per platform is served as `adp` on `/api/fantasy/players`.
     `ADP_PLATFORMS` exists twice (`backend/app/fantasy.py`, `frontend/lib/adp.ts`: AFL Fantasy, Keeper Fantasy, Slyder Fantasy); another platform = one line each side (the ADP select, Start from, the CSV's `adp_<id>` columns and the API's `adp` keys follow)
+  - Hot / cold (`tip-experiments`, 2027-01-01): `mark` on a list entry (`hot` | `cold`; `lib/list/marks.ts`), the user's note only: never changes order, tiers or figures; shown in draft mode from My list; kept by Start from; last CSV column
+    `mark` (an import without that column keeps the marks). Touch screens have no hover column: hold (300 ms) and let go opens `components/list/player-sheet.tsx` (`use-hold.ts`; hold and move still drags; dnd-kit swallows clicks for 50 ms after
+    a lift). Proj avg now comes before Pos rank and shows without sideways scrolling from 360px wide (not with Byes on). Not built by agreement: a hot/cold filter, marks in the mock draft
   - Checks: backend 120 tests; Vitest 603; lint/typecheck clean; Playwright `fantasy-list` + `fantasy-draft` + `fantasy` (desktop + phone) pass.
     Impeccable design pass + finish review (fix) -> fixes; `DESIGN.md` gained a Pre-draft List section; `/about/fantasy#pre-draft-list`
 - Fantasy mock draft (`fantasy-mock-draft`, 2026-12-29; spec `docs/superpowers/specs/2026-12-29-fantasy-mock-draft-design.md`, plan
@@ -627,6 +630,27 @@ This file provides full project context for Claude Code. Read this before making
   tuning hit no grid edges. `data/offdef_model.joblib` has `adopted=False` (its `blend_beta` is not a lineup beta; baseline coefficients stored for `shifted_prob`); nothing reads it. Design note: shifting the
   gap by γ·od_margin with γ = od coef / elo coef of the blend fit double-counts Elo when the extra input is correlated
   with it (first run: bits 0.066); it worked for lineups only because lineup_diff is nearly independent of Elo
+- Tip experiments (`tip-experiments`, 2027-01-01; spec `docs/superpowers/specs/2027-01-01-tip-experiments-design.md`, plan of the same name): list strength, travel and finals against the live
+  model (Elo + lineups), run once (`train_tip_experiments.py`, `data/tip_experiments.json`). **Nothing adopted**; holdout not scored (lineup looks stay 2)
+  - List strength (each off-season a rating is pulled towards 1500 + gamma x its late-season sides' strength, instead of 1500; `EloEngine(season_starts=)`, unused live): CV MAE -0.000 (SE 0.058), bits
+    0.1541 -> 0.1526; Rounds 0-5, its target, no better (+0.104, SE 0.181; bits -0.0129). Every fold chose gamma 8-12 (12 = grid edge in 4 of 7) on past seasons, but it didn't carry over. The new side
+    isn't the gap: the lineup adjustment already covers trades and returns
+  - `finals_k` {17, 26, 34, 50, 70}: MAE -0.015 (SE 0.021), bits worse; folds disagreed (17 to 50). Keep 34
+  - Effects 2002-2021 on plain Elo (pass |z| 2.5): long trip (1,300 km+) on 6 days or less +1.3 points (SE 2.1, 339 games), long trip after another interstate game -3.7 (SE 3.2, 125), home within 6
+    days of a long trip -1.5 (SE 2.2, 320), home advantage in finals +0.046 per VAI point (SE 0.041, 172). Too small to measure, not proof of no effect: 2-3 points would be missed
+- Predicted scores and margin ranges (`tip-experiments`, 2027-01-01; spec `docs/superpowers/specs/2027-01-01-predicted-scores-design.md`, plan of the same name): each tip shows "By 14 pts · 92–78"; Working adds the
+  score and "8 times in 10 the margin lands between ...". Tips, win chances and margins unchanged
+  - Total (`scores/totals.py`) = league's recent level + b x what the two clubs' attack/defence ratings (`offdef/`, tuned on totals) add; 2020 scores x 1.25. Run once (`train_scores.py`, `data/scores.json`): MAE
+    23.43 -> 22.63 against the recent average in CV (z -4.3), 23.50 -> 22.90 on 2022–2026 (z -3.3, totals look 1) -> **ADOPTED**. A small gain. Ground effect left out (-0.22, z -1.7): re-check after 2027
+  - `league_half_life` 100 (the lowest tried) and `k_early` 0.05 sit at grid edges: a faster league level could do slightly better. Totals are not lineup-aware
+  - Rain (`scores/rain.py`; spec `2027-01-01-rain-in-scores-design.md`): a share off the total of wet games, live 6.6% (5mm+) and 8.4% (15mm+). Run once (`train_scores_rain.py`, `data/scores_rain.json`), wet games' MAE:
+    27.05 -> 23.91 in CV (117 games, SE 0.88, z -3.6), 23.64 -> 22.22 on 2022–2026 (113 games, SE 1.17, z -1.2; 2023 and 2024 worse; totals look 2; mean error -9.4 -> +3.4, so the cut may be a little deep) -> **ADOPTED**;
+    all 2022–2026 games 22.90 -> 22.75. Re-check after 2027. Measured on rain that fell; live uses the forecast. `predictions.rain_points` = points taken off `pred_total`, named in Working. Tips, margins and ranges don't use rain.
+    `--save-model` puts the cuts in `scores_model.joblib`; `update_lineups.sh` tips again after its weather fetch
+  - Range (`scores/ranges.py`): 80th percentile of |margin error| over the latest four scored seasons, the same width for every game (a width growing with the total was no better): 81.9% of 2022–2026 margins inside
+    -> **ADOPTED**; live ±42.8 points, backtest ±44.3
+  - Stored per tip (`predictions.pred_total`, `margin_spread`; lock with the tip) by `predict_round.py` / `seed_backtest.py` from `data/scores_model.joblib` (`scores/live.py`; missing or failing: a warning, nulls, tips still
+    stored). The score is split in the site around the printed margin (`predictedScore` in `lib/format.ts`), so they always agree, home side first to match the bar (finished games too since 2027-01-01: "BRI won 89–96", `resultScore`); a near coin-flip reads "about 97 each". Not in the Squiggle feed
 - Hosting stage 1 live (2026-12-26; `hosting-stage-1`, `hosting-aws`, `hosting-followups`): **www.behindtheposts.au**
   on Vercel, API at **api.behindtheposts.au** on AWS EC2 (Sydney) with the live database, `./prod.sh` as the PC's only
   door to live, nightly S3 backups (restore tested), GitHub Actions CI on pull requests. See Hosting below and
@@ -650,8 +674,8 @@ This file provides full project context for Claude Code. Read this before making
   - Round 2: iPhones still stuttered on /brownlow (2,978 positioned elements against 588 on /fantasy/data). The sheet draws 25
     players (Show more: 50; `limit` in the URL, cut after sorting; `SHEET_PAGE`/`SHEET_MAX`); vote cells are unpositioned with no
     `sr-only` spans (link `title`, `role="img"` labels) and share the `vote-cell`/`vote-link`/`vote-box` utilities; no fill
-    animation on touch screens: 278 positioned, HTML 3.1 -> 1.4 MB. Pre-draft list: "+ Tier" is its own unpinned column,
-    phones show short names ("B. Smith") with a 48px rank column, so over a third of the screen is left for the figures
+    animation on touch screens: 278 positioned, HTML 3.1 -> 1.4 MB. Pre-draft list: "+ Tier" is its own unpinned column (gone from
+    touch screens since hot / cold), phones show short names ("B. Smith") with a 44px rank column
 - Hosting stage 3 live (2026-12-27; `hosting-stage-3`; spec `docs/superpowers/specs/2026-12-26-hosting-stage-3-design.md`, plan
   `docs/superpowers/plans/2026-12-27-hosting-stage-3.md`): a merge to `main` deploys itself
   (`.github/workflows/deploy.yml`: images to ghcr.io from an arm64 runner, `deploy/deploy.sh` on the server
@@ -764,6 +788,9 @@ afl-analytics-hub/
 │   ├── load_market_tips.py     # raw_squiggle_tips -> market_tips, linked to fixtures
 │   ├── train_elo_lineup.py     # Phase 2 lineup-aware Elo (shared β): CV + holdout -> data/elo_lineup_model.joblib, elo_lineup_report.json (not adopted)
 │   ├── train_offdef.py         # Attack/defence ratings blended with Elo + lineups: CV + holdout (only if CV passes) + refit -> data/offdef_model.joblib, offdef_report.json (not adopted)
+│   ├── train_scores_rain.py    # Rain's cut to predicted totals: run once -> data/scores_rain.json, cuts in scores_model.joblib (adopted)
+│   ├── train_scores.py         # Predicted totals and margin range: run once -> data/scores.json, scores_model.joblib (adopted)
+│   ├── train_tip_experiments.py # List strength, travel, finals: run once -> data/tip_experiments.json (not adopted)
 │   ├── train_lineup.py         # Lineup model: grid CV + single holdout + refit -> data/lineup_model.joblib, lineup_report.json
 │   ├── train_fantasy.py        # Fantasy model: CV + single holdout + final refit -> data/fantasy_*.joblib, fantasy_report.json
 │   ├── fit_fantasy_absences.py # Teammate-absence parts: gate + holdout, run once -> data/fantasy_absences.json, both fantasy models (adopted)
@@ -835,6 +862,8 @@ afl-analytics-hub/
 │   ├── market_ranks/           # mock draft rankings lists (pure): parse, match to players
 │   ├── market/                 # bookmakers' tips (pure): names.py (Squiggle -> AFL Tables), link.py (to fixtures)
 │   ├── offdef/                 # attack/defence ratings (pure, not adopted): config, engine, tuning, blend (shifted_prob), artifact
+│   ├── scores/                 # predicted totals and margin ranges: totals, ranges, artifact, live.py (fills stored tips)
+│   ├── tip_experiments/        # list strength, travel and finals tests (pure, not adopted): distance, travel, list_strength, frames, effects, gate, artifact
 │   ├── predictions/            # prediction rows from Elo + margin model (build.py); rating_scale.py (points per Elo)
 │   ├── ladder/                 # ladder rules (standings.py), simulation (simulate.py), runner (run.py),
 │   │                           # strength-offset calibration (calibration.py, backtest.py, fitting.py); lineup refit (lineup_checkpoints.py, lineup_gate.py; not adopted)
@@ -923,7 +952,7 @@ npm run lint && npm run typecheck
 After a round: `./update_round.sh` runs the after-results steps below in order (fetch results, AFL Tables player stats, fixture and AFL API player stats, all before the loads that empty the player tables; load matches, team stats, fixture; market tips; weather; Elo history; fetch coaches votes; load player matches; tips + ladder; Brownlow steps; fetch club lists; load lists; injury list; "Project fantasy (pre-lineups)"; wet adjustment; "Project fantasy season"; then tips again with expected lineups, the Brownlow projection again and player trends) and stops at the first failure (`--dry-run` lists them; `--full` re-fetches every season of AFL API player stats and coaches votes, once each off-season). `./dev.sh` starts PostgreSQL,
 the API and the website for local development; `./stop.sh` stops any API or website left running (ports 8000, 3000,
 3200).
-`./update_lineups.sh` (fetch lineups, tip with the sheets, project fantasy) runs after Thursday's extended squads and Friday's final teams.
+`./update_lineups.sh` (fetch lineups, tip with the sheets, project fantasy, fetch the weather, tip again with the forecast) runs after Thursday's extended squads and Friday's final teams.
 `./update_injuries.sh` (fetch + load the injury list, project fantasy season, tip, project Brownlow, project fantasy next round) runs on Wednesday evenings
 (AFL.com.au usually updates the list Wednesday afternoon AWST).
 On the live site these run on the server by timer (see Hosting); the commands below are for the local sandbox or `./prod.sh run`.
@@ -960,6 +989,9 @@ python data_pipeline/project_fantasy.py        # live fantasy projections for th
 python data_pipeline/train_lineup.py           # by hand: lineup model CV + holdout + refit (minutes); a re-run re-scores the 2022+ holdout, so bump HOLDOUT_LOOKS and treat it as a new look; update_round/update_lineups/update_injuries re-run predict_round.py (and project_brownlow.py) so tips use lineups
 python data_pipeline/train_elo_lineup.py      # by hand: phase 2 lineup-aware Elo (shared β) CV + holdout; not adopted; re-running re-scores the holdout (a new lineup look)
 python data_pipeline/train_offdef.py          # by hand: attack/defence ratings CV (~4 min); scores the 2022+ holdout only if CV passes (that would be attack/defence look 1, lineup look 3); not adopted
+python data_pipeline/train_scores_rain.py      # done once 2027-01-01 (refuses to re-run): rain in predicted totals, adopted
+python data_pipeline/train_scores.py           # done once 2027-01-01 (refuses to re-run): predicted totals and margin range, adopted
+python data_pipeline/train_tip_experiments.py  # done once 2027-01-01 (refuses to re-run): list strength, travel, finals, nothing kept
 python data_pipeline/train_fantasy.py          # by hand, once a season: fantasy CV + holdout + final model (keeps the adopted absence parts and ruckmen's set; was ~45 min, now fits 6 at a time: not re-timed)
 python data_pipeline/fit_fantasy_absences.py    # done once 2026-12-28 (refuses to re-run): teammate-absence parts, retrained models
 python data_pipeline/fit_fantasy_ruck.py        # done once 2026-12-28 (refuses to re-run): ruckmen's model set
@@ -1116,7 +1148,7 @@ Owned by Prisma (`database/prisma/schema.prisma`); change it with `npm run migra
 | `team_match_stats` | `load_team_stats.py` | Player stats summed per team per match (exactly 2 per match); cascades from `matches` |
 | `raw_afl_fixture` | `fetch_fixture.R` | Raw AFL API fixture rows (incl. placeholder finals); fully replaced each fetch; no FKs |
 | `fixtures` | `load_fixture.py` | Upserted, never deleted; AFL Tables names; `match_id` links played games (nulled when matches are rebuilt, re-linked by `load_fixture.py`) |
-| `predictions` | `predict_round.py`, `seed_backtest.py` | One per fixture per source (`live` / `backtest`); a live row locks at first bounce (or when its result arrives) and never changes; also lineup adjustment per side (`home_lineup`/`away_lineup`, Elo points), `lineup_source` (sheet/expected/none) and `lineup_notes` (live only) |
+| `predictions` | `predict_round.py`, `seed_backtest.py` | One per fixture per source (`live` / `backtest`); a live row locks at first bounce (or when its result arrives) and never changes; also lineup adjustment per side (`home_lineup`/`away_lineup`, Elo points), `lineup_source` (sheet/expected/none) and `lineup_notes` (live only); `pred_total`, `margin_spread` and `rain_points` (predicted points, margin range, points taken off for rain; null without the scores model, or without rain) |
 | `elo_current` | `predict_round.py` | Each team's Elo rating (TUNED_CONFIG) after the latest match |
 | `ladder_projections` | `predict_round.py`, `project_ladder.py`, `seed_ladder_backtest.py` | One row per season × `after_round` (−1 pre-season) × `source` (`live` / `backtest`) × club: expected wins/points/percentage, finals/top-4/first chances, finishing-place shares; a live run replaces only its round; `seed_ladder_backtest.py` replaces every backtest row |
 | `rating_scale` | `predict_round.py` | One row: points of predicted margin per Elo point (margin model's `elo_diff` slope, or Elo's own scale) |
@@ -1244,7 +1276,8 @@ main        — always working; merge a feature branch in once its tests pass
 ├── general-refinements-2            ✅ merged (bye planner, byes in the draft tools, colour switch without the device icon, wider jerseys on the tip bars)
 ├── fantasy-projection-level         ✅ merged (season model for averages, chance of playing v4, chance of averaging 100+; league level and low-minutes weight not adopted)
 ├── release-command                  ✅ merged (./prod.sh release: models and live data after a deploy; the deploy warns when live is behind)
-├── fantasy-average-noise            ← CURRENT (projected averages without simulation noise, the same on live and local)
+├── fantasy-average-noise            ✅ merged (projected averages without simulation noise, the same on live and local)
+├── tip-experiments                  ← CURRENT (list strength, travel and finals tested, none adopted; predicted scores, with rain, and margin ranges; tablet tips layout; hot / cold on the pre-draft list)
 └── ...
 ```
 
@@ -1468,7 +1501,7 @@ since `TUNED_CONFIG` itself was refitted on 2022–2026.
 ### Exclusions (deliberate)
 - **No bookmaker odds as inputs** — model independence (the tips page shows the market's tips beside ours for comparison only)
 - **Individual player stats in the tipping model: lineup adjustment only** (decided 2026-12-18, `tips-experimental`; Elo and the margin model stay team-level, the lineup shifts each side's Elo) — team aggregates are otherwise more robust and available earlier
-- **No weather data in the tipping model** — checked 2026-12-25 on the 2022-2026 backtest: no tip/bits effect, at most 0.06 MAE from shrinking wet margins. Fantasy This round does use it (wet adjustment, adopted)
+- **No weather data in the tipping model** — checked 2026-12-25 on the 2022-2026 backtest: no tip/bits effect, at most 0.06 MAE from shrinking wet margins. Fantasy This round does use it (wet adjustment, adopted), and so do the predicted scores (the total only)
 
 ### Evaluation Metrics
 - The values are subject to change and are placeholder for now

@@ -24,6 +24,25 @@ export const SITE_LIVE = "2026-12-26";
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: "2027-01-01",
+    changes: [
+      {
+        kind: "new",
+        title: "Predicted scores",
+        text: "Each tip now has a predicted score to go with its margin. Open Working to see the range the margin should "
+          + "land in 8 times in 10; over the 2022 to 2026 seasons, 82% of games did. Scores come down when rain is forecast. The tips and margins haven't changed.",
+        link: { href: "/about#what-tips-mean", label: "How it works" },
+      },
+      {
+        kind: "new",
+        title: "Hot and cold players on the pre-draft list",
+        text: "Mark the players you like more with a flame and the ones you like less with a snowflake. On a computer, point "
+          + "at a row; on a phone, hold the player and let go. The marks show in draft mode when you draft from your own list.",
+        link: { href: "/fantasy/list", label: "Pre-draft list" },
+      },
+    ],
+  },
+  {
     date: "2026-12-31",
     changes: [
       {

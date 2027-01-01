@@ -17,7 +17,7 @@ team changes behind it, and every model on the site is scored on seasons it neve
 
 | Page | What it shows |
 |---|---|
-| **Tips** | Each game's win probability and predicted margin, the season's record (tipping %, bits, MAE), the bookmakers' record beside ours for comparison, and a "Working" panel per game: ratings, venue adjustment, ins and outs |
+| **Tips** | Each game's win probability, predicted margin and predicted score, the season's record (tipping %, bits, MAE), the bookmakers' record beside ours for comparison, and a "Working" panel per game: ratings, venue adjustment, ins and outs, and the range the margin should land in 8 times in 10 |
 | **Ladder** | The actual ladder for any season since 2000, plus a projected ladder from 10,000 simulated seasons (finals, top-4 and minor-premiership chances), replayable round by round |
 | **Ratings** | Every club's rating after each game of a season, in points or Elo |
 | **Brownlow** | A count sheet: expected 3-2-1 votes per player per game, a projected final count with ranges, and each player's chance of winning |

@@ -14,7 +14,7 @@ In priority order (confirmed 2026-12-09):
 3. **Tipping-comp fans**: footy fans checking this round's tips before the round starts, mostly on a phone.
 
 ## Product Purpose
-An AFL analytics site that publishes its own model's outputs: per-game tips with win probability and predicted margin,
+An AFL analytics site that publishes its own model's outputs: per-game tips with win probability, predicted margin and score,
 the model's season accuracy, and (later) team ratings, a projected ladder, Brownlow and fantasy projections. Success
 is a model people can follow round by round, check against reality, and understand.
 
