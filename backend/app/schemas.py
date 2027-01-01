@@ -816,3 +816,35 @@ class ByeBoard(BaseModel):
     clubs: list[ByeClub]
     opening_round: list[str]     # clubs that played in it; empty in a season without one
     doubles: list[ByeDouble]
+
+
+class ClassicAhead(BaseModel):
+    price: float
+    change: float                # from the current price
+    low: float                   # 10% and 90% of simulated seasons
+    high: float
+
+
+class ClassicPlayer(BaseModel):
+    player_id: str
+    name: str
+    team: str
+    positions: list[str]
+    price: int                   # AFL Fantasy's
+    last_change: int | None      # since the round before; None pre-season
+    priced_at: float | None      # the average his price stands for
+    avg: float | None            # our projected average over the games left
+    value: float | None          # avg - priced_at
+    games: float | None          # projected games left
+    breakeven: float | None
+    ahead: list[ClassicAhead | None]     # one per ClassicBoard.ahead
+
+
+class ClassicBoard(BaseModel):
+    season: int
+    round: int                   # the projection: after this round (-1 = pre-season)
+    price_round: int             # the round the prices are for
+    as_at: datetime
+    old: bool                    # the prices have missed a round
+    ahead: list[int]             # the projected prices are after these rounds
+    players: list[ClassicPlayer]

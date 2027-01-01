@@ -927,3 +927,55 @@ def list_season(conn) -> int | None:
 
 def team_names(conn) -> set[str]:
     return {r[0] for r in _all(conn, "SELECT name FROM teams")}
+
+
+def classic_state(conn, season: int) -> tuple | None:
+    """(the latest round with Classic prices, when they were fetched), or None."""
+    rows = _all(conn, """SELECT round, max(fetched_at) FROM fantasy_classic_prices WHERE season = %s
+                         GROUP BY round ORDER BY round DESC LIMIT 1""", (season,))
+    return rows[0] if rows else None
+
+
+def classic_players(conn, season: int, price_round: int, after_round: int) -> list[tuple]:
+    """app.classic.ClassicRow's fields for every priced player. Never selects status or ownership."""
+    return _all(conn, """
+        WITH pos AS (
+            SELECT DISTINCT ON (player_id) player_id, positions FROM fantasy_positions
+            WHERE season = %(s)s
+            ORDER BY player_id, CASE WHEN from_round <= %(next)s THEN from_round ELSE -1000 - from_round END DESC
+        ), club AS (
+            SELECT DISTINCT ON (player_id) player_id, team_id FROM club_lists WHERE season = %(s)s
+            ORDER BY player_id, team_id
+        )
+        SELECT c.player_id, p.given_name || ' ' || p.surname, t.name, coalesce(pos.positions, '{}'), c.price, b.price,
+               v.priced_at, v.breakeven, f.expected_rest_avg, f.expected_games_remaining
+        FROM fantasy_classic_prices c
+        JOIN players p ON p.id = c.player_id
+        LEFT JOIN fantasy_season_projections f ON f.player_id = c.player_id AND f.season = c.season
+            AND f.source = 'live' AND f.after_round = %(after)s
+        LEFT JOIN club ON club.player_id = c.player_id
+        JOIN teams t ON t.id = coalesce(f.team_id, club.team_id)
+        LEFT JOIN pos ON pos.player_id = c.player_id
+        LEFT JOIN fantasy_classic_prices b ON b.player_id = c.player_id AND b.season = c.season
+            AND b.round = c.round - 1
+        LEFT JOIN fantasy_classic_values v ON v.player_id = c.player_id AND v.season = c.season
+            AND v.after_round = %(after)s AND v.price = c.price
+        WHERE c.season = %(s)s AND c.round = %(r)s
+        ORDER BY p.surname, p.given_name, c.player_id
+    """, {"s": season, "r": price_round, "after": after_round, "next": after_round + 1})
+
+
+def classic_projected(conn, season: int, after_round: int, rounds: list[int]) -> dict[str, dict[int, tuple]]:
+    """player -> round -> (price, 10th, 90th percentile) once that round's games are played."""
+    out: dict[str, dict[int, tuple]] = {}
+    for player, r, *figures in _all(conn, """
+            SELECT player_id, round, price, price_p10, price_p90 FROM fantasy_classic_price_projections
+            WHERE season = %s AND after_round = %s AND round = ANY(%s)""", (season, after_round, rounds)):
+        out.setdefault(player, {})[r] = tuple(figures)
+    return out
+
+
+def remaining_rounds(conn, season: int, after_round: int) -> int:
+    """Rounds left to play at the season's live projection after `after_round`."""
+    return _all(conn, """SELECT coalesce(max(remaining_rounds), 0) FROM fantasy_season_projections
+                         WHERE season = %s AND source = 'live' AND after_round = %s""", (season, after_round))[0][0]

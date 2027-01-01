@@ -2,7 +2,7 @@
 
 Run (backend venv active, from backend/):  uvicorn app.main:app --reload
 """
-from datetime import date, timezone
+from datetime import date, datetime, timezone
 from itertools import groupby
 
 import psycopg2
@@ -13,6 +13,7 @@ from app import queries
 from app.brownlow import PlayerGame, sheet_cells
 from app.byes import TOP as BYE_TOP, ByeGame, build_byes
 from app.chances import build_chances
+from app.classic import AHEAD as CLASSIC_AHEAD, ClassicRow, build_classic, is_old, prices_fit
 from app.db import get_conn
 from app.dvp import MIN_TOG, DvpRow, build_dvp, match_ups, prepare
 from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
@@ -29,7 +30,7 @@ from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlay
                          RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
                          TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason, TrendBoard, TrendSeason,
                          RoleBoard, RoleSeason, DvpBoard, OutOfPositionBoard, OutOfPositionSeason,
-                         PositionUpdates, WithWithoutBoard, WithWithoutPlayers, ByeBoard)
+                         PositionUpdates, WithWithoutBoard, WithWithoutPlayers, ByeBoard, ClassicBoard)
 from app.role_reasons import Games, explain, swap
 from app.roles import FIRST_SEASON as ROLE_FIRST_SEASON, STATS as ROLE_STATS, RoleGame, build_board
 from app.security import api_key_middleware
@@ -558,6 +559,28 @@ def fantasy_player(season: int, player_id: str, round: int | None = Query(None, 
     injury = queries.fantasy_injuries(conn, season, source == "live", round).get(player_id)
     return {"season": season, "player_id": player_id, "rounds": rounds, "history": history, "games": games,
             "next_game": _estimate(nxt, with_player=False) if nxt else None, "injury": _injury(injury)}
+
+
+@app.get("/api/fantasy/classic", response_model=ClassicBoard)
+def fantasy_classic(conn=Depends(get_conn)):
+    """AFL Fantasy Classic's prices for the latest season beside our projections."""
+    seasons = queries.fantasy_seasons(conn)          # newest first
+    season, source, rounds = seasons[0] if seasons else (None, None, [])
+    state = queries.classic_state(conn, season) if source == "live" else None
+    if state is None:
+        raise HTTPException(status_code=404, detail="No AFL Fantasy Classic prices yet")
+    price_round, fetched = state
+    after = rounds[-1]
+    rows = [ClassicRow(*r) for r in queries.classic_players(conn, season, price_round, after)]
+    projected = {}
+    if prices_fit(price_round, after):
+        projected = queries.classic_projected(conn, season, after, [max(after, 0) + n for n in CLASSIC_AHEAD])
+    else:                                            # worked out from another round's prices
+        rows = [r._replace(priced_at=None, breakeven=None) for r in rows]
+    return {"season": season, "round": after, "price_round": price_round, "as_at": fetched,
+            "old": is_old(fetched, price_round, after, queries.remaining_rounds(conn, season, after),
+                          datetime.now(timezone.utc)),
+            **build_classic(rows, projected, after)}
 
 
 @app.get("/api/fantasy/round", response_model=FantasyRound)
