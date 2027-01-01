@@ -50,7 +50,7 @@ other tipping sites show a pick, this one shows the reasoning and the evidence b
 ## Evidence on Hand
 - Real model output in PostgreSQL: 2027 Round 1 live tips (9 games), 2022–2026 backtest (2026: 157/218, 72.0%,
   MAE 25.8, 0.216 bits per game), current Elo ratings for 18 clubs.
-- Method write-up in CLAUDE.md (tuned constants, VAI, Layer 2 evaluation verdicts).
+- Method write-up on the site's About pages (ratings, VAI, model evaluation verdicts).
 - No testimonials, users, press or leaderboard rankings exist; none may be invented.
 
 ## Product Principles

@@ -78,3 +78,6 @@ prod.env
 
 # Release steps already run on live (./prod.sh release)
 /release-steps.done
+
+# Project notes for Claude Code: local only
+/CLAUDE.md

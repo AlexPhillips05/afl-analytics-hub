@@ -75,8 +75,7 @@ simulation.
 **2022–2026 holdout:** per-game mean absolute error 16.5 points against 17.3 for a recent-form baseline, with 80% of
 scores inside the 10–90% range; rest-of-season average error 9.7 against 10.3 for the naive projection.
 
-The full write-ups, including what was tried and didn't make the cut, are on the site's About pages and in
-[CLAUDE.md](CLAUDE.md).
+The full write-ups are on the site's [About pages](https://www.behindtheposts.au/about).
 
 ## How it fits together
 
@@ -164,48 +163,11 @@ behind-the-posts/
 └── prod.sh          the PC's only route to the live database (asks for confirmation every time)
 ```
 
-## Running it locally
+## Testing
 
-Developed on WSL2 Ubuntu 24.04. You'll need **PostgreSQL 16**, **R 4.3**, **Python 3.12** and **Node 24**.
-
-1. **Database.** Create a user and two databases (the second is emptied by the test suites):
-   ```bash
-   sudo -u postgres createuser --createdb --pwprompt afl_user
-   sudo -u postgres createdb -O afl_user afl_analytics
-   sudo -u postgres createdb -O afl_user afl_analytics_test
-   cp data_pipeline/.env.example data_pipeline/.env   # then fill in the password: the one secrets file
-   ```
-2. **Schema.**
-   ```bash
-   cd database && npm ci && npm run migrate:deploy && npm run migrate:deploy:test && cd ..
-   ```
-3. **Dependencies.** R packages are installed system-wide; Python uses two separate virtual environments.
-   ```bash
-   Rscript data_pipeline/requirements.R
-   python3 -m venv data_pipeline/venv && data_pipeline/venv/bin/pip install -r data_pipeline/requirements.txt
-   python3 -m venv backend/venv && backend/venv/bin/pip install -r backend/requirements.txt
-   cd frontend && npm ci && cd ..
-   ```
-4. **Data and models.** Trained models aren't in the repo (`data_pipeline/data/` is gitignored). Fetch the data,
-   train each model once and seed the backtests; the full ordered list of commands is in
-   [CLAUDE.md](CLAUDE.md#running-the-data-pipeline). After that, one command brings everything up to date:
-   ```bash
-   ./update_round.sh --full     # every season of player stats and coaches votes; later runs: ./update_round.sh
-   ```
-5. **Run it.**
-   ```bash
-   ./dev.sh                     # PostgreSQL, the API on :8000 (docs at /docs) and the site on :3000
-   ```
-
-### Tests
-
-```bash
-cd data_pipeline && source venv/bin/activate && pytest     # models and pipeline (+ database integration tests)
-cd backend && source venv/bin/activate && pytest           # API, against the test database
-cd frontend && npm test && npm run lint && npm run typecheck
-cd frontend && npm run test:e2e                            # Playwright, with the API running (stop `npm run dev` first)
-bash deploy/tests/deploy_test.sh && bash deploy/tests/ssm_deploy_test.sh   # deploy scripts, with stand-ins
-```
+- **Models and pipeline, and the API:** pytest, including integration tests against a real PostgreSQL database.
+- **Website:** Vitest and React Testing Library, lint and type checks, plus Playwright on desktop and phone.
+- **Deploy scripts:** tested with stand-ins for the server, and checked with shellcheck and actionlint.
 
 CI runs all of these except Playwright (which needs the real data) on every pull request.
 
@@ -220,15 +182,21 @@ CI runs all of these except Playwright (which needs the real data) on every pull
 - **[Open-Meteo](https://open-meteo.com)** for rain and wind at each ground (CC BY 4.0).
 - The AFL modelling community, especially MatterOfStats, The Footycast, Waynealytics and the Betfair data
   scientists, whose published work shaped the ideas here. The constants and formulas in this project were derived
-  independently; [CLAUDE.md](CLAUDE.md#prior-art--differentiation) lists what was learned from whom and how this
-  project differs.
+  independently.
 
 ## Notes
 
 - Behind the Posts is an independent project and isn't affiliated with or endorsed by the AFL or any club. Clubs
   appear as names, codes and colours; there are no club logos.
 - The tips and projections are for interest and footy conversation, not betting advice.
-- Project documentation: [CLAUDE.md](CLAUDE.md) (the full technical record), [PRODUCT.md](PRODUCT.md) (who the
+- Project documentation: [PRODUCT.md](PRODUCT.md) (who the
   site is for), [frontend/DESIGN.md](frontend/DESIGN.md) (the design system) and
   [deploy/README.md](deploy/README.md) (the server runbook).
 - Contact: contact@behindtheposts.au
+
+## License
+
+Copyright © 2026–2027 Alex Phillips. All rights reserved. The code is public to read, including for anyone assessing my
+work, but it isn't open source: copying, running, modifying or redistributing it, or using it in another product, needs
+my written permission. The [tips feed](#tips-feed) is free to use with credit. Third-party software and data keep their
+own terms. Full terms: [LICENSE](LICENSE). To ask for permission: contact@behindtheposts.au.
