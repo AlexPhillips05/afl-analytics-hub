@@ -128,3 +128,14 @@ def test_level_flag_sets_the_target_from_games_before_the_as_of_date(world):
     inputs = projection_inputs(*args["pos"], **args["kw"], level=True)
     games, as_of = args["pos"][2], args["pos"][7]
     assert inputs.level_target == pytest.approx(target_average(games[games["date"] <= as_of], 2025))
+
+
+def test_rows_do_not_depend_on_the_order_players_are_read_in(world):
+    """Two databases can sort clubs differently; a player's row must not change with it."""
+    inputs = world.full
+    order = np.arange(len(inputs.players))[::-1]
+    turned = replace(inputs, players=inputs.players.iloc[order].reset_index(drop=True), expected=inputs.expected[order],
+                     sd=inputs.sd[order], chance=inputs.chance[order])
+    a, b = (summarise(i, 0.12, IDENTITY, n_sims=300, tau=2.0).set_index("player_id") for i in (inputs, turned))
+    assert len(a) > 1
+    pd.testing.assert_frame_equal(a, b.loc[a.index])

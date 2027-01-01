@@ -190,12 +190,17 @@ def adjusted_expected(inputs: SeasonInputs, adjust) -> tuple[np.ndarray, float]:
 def summarise(inputs: SeasonInputs, sigma: float, adjust, n_sims: int = 2000,
               seed: int = 0, tau: float = 0.0) -> pd.DataFrame:
     """Season rows (SEASON_ROW_COLUMNS) from the inputs, with the player adjustment (the between-season correction, the
-    development adjustment or the age curve: anything with for_players) applied to expected scores and SDs."""
+    development adjustment or the age curve: anything with for_players) applied to expected scores and SDs.
+    Players are simulated in id order, so their random draws don't depend on how the database sorts clubs (the local and
+    live ones differ: GWS comes before or after Geelong)."""
     p = inputs.players
     mult = adjust.for_players(p)[:, None]
     expected, _ = adjusted_expected(inputs, adjust)
-    sim = simulate_season(p["points_so_far"].to_numpy(), p["games_so_far"].to_numpy(), expected,
-                          inputs.sd * mult, inputs.chance, sigma, n_sims, seed, tau)
+    order = np.argsort(p["player_id"].to_numpy(str), kind="stable")
+    sim = simulate_season(p["points_so_far"].to_numpy()[order], p["games_so_far"].to_numpy()[order], expected[order],
+                          (inputs.sd * mult)[order], inputs.chance[order], sigma, n_sims, seed, tau)
+    back = np.argsort(order)
+    sim = {key: values[back] for key, values in sim.items()}
     games = p["games_so_far"].to_numpy()
     out = pd.DataFrame({
         "player_id": p["player_id"], "team": p["team"], "games_so_far": games,

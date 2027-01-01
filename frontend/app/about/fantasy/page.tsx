@@ -120,7 +120,7 @@ export default function AboutFantasyPage() {
         </p>
         <p>
           Before the 2022 to 2026 seasons, in backtest, the chances added up to 121 seasons of 100 or more, and 127
-          happened. Of the players given a 40 to 60% chance, 54% did it; of those given 60 to 80%, 72% did.
+          happened. Of the players given a 40 to 60% chance, 56% did it; of those given 60 to 80%, 71% did.
         </p>
       </Section>
 

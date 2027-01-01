@@ -57,3 +57,18 @@ def test_chance_of_averaging_100_counts_seasons_of_ten_games():
     assert out["p_avg_100"][0] == 1.0 and out["p_avg_100"][1] == 0.0
     assert out["p_avg_100"][2] == pytest.approx(0.5, abs=0.05)
     assert np.isnan(out["p_avg_100"][3])
+
+
+def test_season_average_has_no_score_noise():
+    """Every game expects 100, so the season average is exactly 100 whatever the draws; the range still has the noise."""
+    exp = np.full((3, 20), 100.0)
+    out = simulate_season(np.zeros(3), np.zeros(3), exp, np.full_like(exp, 25.0), np.full_like(exp, 0.8), sigma=0.12,
+                          n_sims=200, tau=2.5)
+    np.testing.assert_allclose(out["season_avg"], 100.0)
+    assert (out["avg_p90"] - out["avg_p10"] > 20).all()
+
+
+def test_season_average_still_weighs_points_so_far_by_games_played():
+    exp = np.full((1, 10), 80.0)
+    out = simulate_season(np.array([1000.0]), np.array([10]), exp, np.full_like(exp, 25.0), np.ones_like(exp), sigma=0.12)
+    np.testing.assert_allclose(out["season_avg"], 90.0)      # 10 games at 100 played, 10 at 80 to come
