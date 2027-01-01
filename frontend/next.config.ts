@@ -6,7 +6,7 @@ import type { NextConfig } from "next";
 // lives in the browser, so a shared copy is safe: never read cookies or headers in these pages. A deployment starts with
 // an empty cache. The About pages are static already and must not be listed.
 export const CACHED_PAGES = [
-  "/", "/ladder", "/ratings", "/brownlow", "/fantasy", "/fantasy/data", "/fantasy/trends", "/fantasy/list",
+  "/", "/ladder", "/ladder/chances", "/ratings", "/brownlow", "/fantasy", "/fantasy/data", "/fantasy/trends", "/fantasy/list",
   "/fantasy/dpp-watch", "/fantasy/with-without", "/fantasy/byes", "/fantasy/mock-draft", "/draft-room",
 ];
 const CDN = "s-maxage=300, stale-while-revalidate=60";

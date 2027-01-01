@@ -12,6 +12,8 @@ export type Result = {
   bits: number;
 };
 
+export type Highlight = "game_of_round" | "upset_watch";
+
 export type Game = {
   fixture_id: string;
   start_time: string; // ISO 8601, UTC
@@ -38,6 +40,7 @@ export type Game = {
   lineup_notes: LineupNote[];
   result: Result | null;
   market: MarketTip | null; // the betting market's tip (display only); null when it has none for the game
+  highlights?: Highlight[]; // marks on the tips page (backend/app/highlights.py)
   weather: FixtureWeather | null; // rain and wind at the ground on the day (the wet tag); null for a roof or no data
 };
 
@@ -63,10 +66,14 @@ export type Metrics = {
   mae: number | null;
 };
 
+/** The games where our tip and the bookmakers' differ: who was right (a draw is neither's). */
+export type Disagreed = { games: number; ours: number; market: number; draws: number };
+
 export type Accuracy = Metrics & {
   season: number;
   source: Source;
-  rounds: (Metrics & { round_number: number; round_name: string; market: Metrics | null })[];
+  rounds: (Metrics & { round_number: number; round_name: string; market: Metrics | null; disagreed?: Disagreed | null })[];
+  disagreed?: Disagreed | null; // null without market tips
   market: Metrics | null; // the market's record on the same scored games (those it tipped); null if none
 };
 
@@ -81,6 +88,7 @@ export type LadderProjection = {
   top4: number;
   first: number;
   positions: number[]; // share finishing in each place, 1st first
+  premier?: number | null; // share winning the flag; null when none is stored
 };
 
 export type LadderTeam = {
@@ -98,6 +106,19 @@ export type LadderTeam = {
   projection: LadderProjection | null;
   finished: number | null; // final place, once the season is over (replays of past seasons)
   rank_change: number | null; // places moved since the previous round (+ up); null until two rounds are played
+};
+
+export type ChanceKey = "finals" | "top4" | "last8" | "last6" | "prelim" | "grand_final" | "premier";
+
+/** Each club's chances of every finals stage after each round of a season (one point per slot). */
+export type LadderChances = {
+  season: number;
+  source: Source;
+  finals_spots: number;
+  simulations: number;
+  generated_at: string;
+  slots: { round: number; label: string; name: string }[];
+  teams: { team: string; points: ({ round: number } & Record<ChanceKey, number>)[] }[];
 };
 
 export type Ladder = {
@@ -172,6 +193,8 @@ export const getAccuracy = (p: { season?: number; source?: Source }) => get<Accu
 export const getLadderSeasons = () => get<number[]>("/api/ladder/seasons");
 export const getLadder = (p: { season?: number; round?: number }) => get<Ladder>("/api/ladder", p);
 export const getLadderRounds = (season: number) => get<number[]>("/api/ladder/rounds", { season });
+export const getChancesSeasons = () => get<number[]>("/api/ladder/chances/seasons");
+export const getChances = (p: { season?: number }) => get<LadderChances>("/api/ladder/chances", p);
 export const getRatingSeasons = () => get<number[]>("/api/ratings/seasons");
 export const getRatingHistory = (p: { season?: number }) => get<RatingHistory>("/api/ratings/history", p);
 
