@@ -1,0 +1,35 @@
+Behind the Posts
+Copyright (c) 2026-2027 Alex Phillips. All rights reserved.
+
+This repository is public so that people can read it. It is not open source.
+
+1. What you may do
+   You may view and read the contents of this repository, including to assess
+   the author's work, and you may link to it. You may also use GitHub's own
+   features, such as forking, to the extent GitHub's Terms of Service allow.
+
+2. What needs written permission
+   Except as section 1 or the law allows, you may not, without the author's
+   prior written permission, do any of the following with any part of this
+   repository, including its source code, model settings, documentation,
+   design and branding, or with container images built from it:
+   - copy, run, modify or make derivative works of it;
+   - publish, distribute, sublicense or sell it;
+   - use it in, or to provide, another product or service.
+
+3. The tips feed
+   The JSON served at https://www.behindtheposts.au/api/squiggle/tips may be
+   used and republished, with credit to Behind the Posts. This covers the
+   feed's output only, not the code that produces it.
+
+4. Third-party material
+   Third-party software, data, recordings, names and trade marks belong to
+   their owners and stay under their own terms. Nothing here limits rights you
+   have under those terms.
+
+5. No warranty
+   To the extent the law allows, this repository and the feed are provided "as
+   is", without warranty of any kind, and the author is not liable for any
+   loss or damage arising from them or their use.
+
+For permission, contact contact@behindtheposts.au.
