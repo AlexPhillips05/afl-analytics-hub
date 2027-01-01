@@ -102,6 +102,10 @@ forward again.
   fantasy models uploaded with it (`Can't get attribute 'RuckModels'`): the fantasy jobs fail until the old files are
   back. Copy the `*.joblib` and `fantasy_wet.json` files in the PC's `data_pipeline/data/before_absences/` over those in
   `data_pipeline/data/` (keep the new ones somewhere first), then `./prod.sh upload-models`.
+- The same for code from before `fantasy-new-players`: once its `./prod.sh release` has uploaded
+  `fantasy_projection_live.joblib`, older code can't read it (`No module named 'fantasy_projection.new_players'`) and
+  the fantasy steps of every update job fail. Copy that file from the PC's `data_pipeline/data/before_new_players/` over
+  the one in `data_pipeline/data/` (keep the new one somewhere first), then `./prod.sh upload-models`.
 - Rolling back to a commit from before stage 3 fails safely (it has no `deploy/deploy.sh` or ghcr images): nothing
   changes.
 - A successful dispatch from a branch leaves the server (and its local `main`) on that branch's commit: the next

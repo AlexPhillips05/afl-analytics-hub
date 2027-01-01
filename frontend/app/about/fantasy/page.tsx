@@ -10,13 +10,13 @@ export const metadata: Metadata = {
     "was tested.",
 };
 
-// Backtest replay of 2022 to 2026 (look 6, season-to-season model blended in), by stage of the season
+// Backtest replay of 2022 to 2026 (look 7, with the model for new players), by stage of the season
 // (fantasy projection report). Naive figures in brackets.
 const REPLAY = [
-  { stage: "Pre-season", avg: "10.2 (11.0)", games: "5.1 (5.1)", cover: "78%", total: "83%", rank: "0.78" },
-  { stage: "Rounds 0 to 6", avg: "9.7 (10.5)", games: "3.8 (4.0)", cover: "78%", total: "83%", rank: "0.85" },
-  { stage: "Rounds 7 to 15", avg: "9.3 (10.0)", games: "2.4 (2.3)", cover: "76%", total: "83%", rank: "0.94" },
-  { stage: "Round 16 on", avg: "9.8 (10.4)", games: "0.8 (0.9)", cover: "77%", total: "84%", rank: "0.99" },
+  { stage: "Pre-season", avg: "9.3 (11.0)", games: "4.7 (5.1)", cover: "78%", total: "81%", rank: "0.81" },
+  { stage: "Rounds 0 to 6", avg: "9.0 (10.5)", games: "3.8 (4.0)", cover: "79%", total: "82%", rank: "0.86" },
+  { stage: "Rounds 7 to 15", avg: "9.0 (10.0)", games: "2.3 (2.3)", cover: "77%", total: "82%", rank: "0.94" },
+  { stage: "Round 16 on", avg: "9.6 (10.4)", games: "0.8 (0.9)", cover: "77%", total: "84%", rank: "0.99" },
 ];
 
 const head = "pb-2 pr-4 text-right text-xs font-semibold tracking-wide text-muted uppercase";
@@ -97,7 +97,14 @@ export default function AboutFantasyPage() {
           played two games. His next-game projection takes
           half of the same correction: on 2022 to 2026 that helped slightly in the first six rounds. The two can still
           differ early in a season, as a single game also depends on the opponent and on it being his first game back.
-          Next-game projections for past seasons were made without it.
+        </p>
+        <p id="new-players">
+          Players with five or fewer AFL games have little or nothing to go on, so a third model starts them off. It
+          looks at how similar players went in their first seasons: where they were picked in the draft, their age
+          and position, how long they have been on a list, and how they scored in the state leagues or under-18s
+          the year before. Once practice matches have been played, those count too. His own games take over quickly as
+          he plays them, and his chance of playing follows his club&apos;s selections as the season goes on. His
+          next-game projections use it too, until he has played more than five AFL games.
         </p>
         <p>
           Players coming back score a little less than usual: in their first game of the season, after a long absence
@@ -129,9 +136,12 @@ export default function AboutFantasyPage() {
           The next-game model was fitted on 2012 to 2021 and then tested on 2022 to 2026, seasons it had not
           seen. These are backtest results. Across 49,160 player games, its average miss was 16.4 points, against
           17.3 for a simple recent-average baseline. Its 10th to 90th percentile ranges held the real score 80% of
-          the time, as they aim to (79 to 84% at every level of projected score). The ranges were first simulated
+          the time, as they aim to (79 to 83% at every level of projected score). The ranges were first simulated
           and held 76%, too narrow for middle-of-the-road players; they were refitted on 2015 to 2021 and checked
-          on 2019 and 2021 before this test.
+          on 2019 and 2021 before this test. These figures include the two models described above, for season averages and
+          for new players. They changed the average miss very little overall, but for players in their first six AFL games it
+          fell from 15.9 to 15.4 points. Both were settled after seeing some results from these seasons, so the real gain
+          may be a little smaller.
         </p>
         <p>
           Allowing for teammates was tested the same way before it was added. For rucks it lowered the average miss
@@ -186,7 +196,7 @@ export default function AboutFantasyPage() {
           more games matched the real order (1 is identical).
         </p>
         <p>
-          The projected season average beat the simple projection at every stage, by 0.7 to 0.8 points. Before the
+          The projected season average beat the simple projection at every stage, by 0.8 to 1.7 points. Before the
           season, the model&apos;s top 50 included on average 32 of the real top 50.
         </p>
         <p>
@@ -195,23 +205,30 @@ export default function AboutFantasyPage() {
           few rounds it makes almost no difference. The extra share for top players is less certain: it helped in three
           of the five seasons.
         </p>
+        <p>
+          The model for new players had its settings chosen on 2018, 2019 and 2021 and was scored once on 2022 to 2026
+          (state league and under-18 scores on 2023 to 2026). Before a season, with practice matches played, it lowered
+          the average miss on these players&apos; averages from 15.4 to 10.0 points, and on their games from 4.8 to 3.6.
+          They had been projected 11.7 points too high on average; now it is 2.4. The model was designed after looking at
+          those same seasons, so the real gain may be a little smaller.
+        </p>
       </Section>
 
       <Section id="weak-spots" title="Where it falls short">
         <p>
-          How many games a player will play is only a little better than the simple projection: 2.39 games off
-          against 2.43 overall and 5.06 against 5.13 before the season, but slightly worse mid-season (2.36 against
+          How many games a player will play is only a little better than the simple projection: 2.34 games off
+          against 2.43 overall and 4.70 against 5.13 before the season, but slightly worse mid-season (2.35 against
           2.30). Injuries and selection are hard to see from results alone;
           the injury list helps most once a player is on it.
         </p>
         <p>
           Season-total ranges were far too narrow before the games-played nudge (38% of real totals inside before the
-          season); they now hold 83 to 84%. Season average ranges sit a little under target (76 to 78%), while
-          next-game ranges now hold 80%. This replay is the sixth look at 2022 to 2026, after
-          the season-to-season model was added; the earlier ones are in the project&apos;s records.
+          season); they now hold 81 to 84%. Season average ranges sit a little under target (77 to 79%), while
+          next-game ranges now hold 80%. This replay is the seventh look at 2022 to 2026, after
+          the model for new players was added; the earlier ones are in the project&apos;s records.
         </p>
         <p>
-          In 2025 the projected average was only a little better than the simple projection (10.1 points off against 10.3). The
+          2025 was the weakest season against the simple projection (9.5 points off against 10.3). The
           replay also began each season with the clubs&apos; lists as they ended it, a small hindsight in who was
           included.
         </p>
@@ -589,8 +606,8 @@ export default function AboutFantasyPage() {
           score&apos;s tooltip, and the season rankings aren&apos;t adjusted.
         </p>
         <p>
-          The adjustment was fitted on 2012 to 2021 and tested once on the 2022 to 2026 projections, using the rain
-          that fell: in the 113 wet games it lowered the average miss from 16.01 to 15.89 points. Part of that comes
+          The adjustment was fitted on 2012 to 2021 and tested on the 2022 to 2026 projections as they stood
+          before the models for season averages and new players were added, using the rain that fell: in the 113 wet games it lowered the average miss from 16.01 to 15.89 points. Part of that comes
           from those seasons&apos; projections running a little high everywhere; giving dry games the same adjustment
           helps about a third as much, so most of the gain is the rain. Forecasts come from Open-Meteo and are only
           as good as the forecast: rain a few days out is uncertain, and the tag updates as the game gets closer.

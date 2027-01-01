@@ -27,6 +27,15 @@ export const CHANGELOG: ChangeDay[] = [
     date: "2027-01-01",
     changes: [
       {
+        kind: "model",
+        title: "Better projections for new players",
+        text: "Players with five or fewer AFL games are now projected from their draft pick, age and position, and how "
+          + "they went in the state leagues, the under-18s and practice matches, instead of all getting much the same number. "
+          + "Before the 2022 to 2026 seasons, in backtest and once practice matches had been played, that cut the average "
+          + "miss on their season averages from 15.4 to 10.0 points, and on their games from 4.8 to 3.6.",
+        link: { href: "/about/fantasy#new-players", label: "How it works" },
+      },
+      {
         kind: "new",
         title: "Premiership chances",
         text: "The projected ladder now plays out the finals too, from the Wildcard round to the Grand Final, and gives every "
