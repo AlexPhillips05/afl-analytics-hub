@@ -1,6 +1,7 @@
 import copy
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
 import pandas as pd
 
@@ -12,9 +13,18 @@ from elo.scoring import adjusted_score, conversion_rate
 from elo.vai import VenueAdjustment
 
 
+@dataclass(frozen=True)
+class SeasonStart:
+    """How ratings start a season: rating = target + carryover x (rating - target). A club without a target gets
+    the average (initial_rating)."""
+    carryover: float
+    targets: Mapping[str, float]
+
+
 class EloEngine:
-    def __init__(self, config: EloConfig | None = None):
+    def __init__(self, config: EloConfig | None = None, season_starts: Mapping[int, SeasonStart] | None = None):
         self.config = config or EloConfig()
+        self.season_starts = dict(season_starts or {})   # seasons without an entry: config.carryover towards 1500
         self.ratings: dict[str, float] = {}
         self._current_season: int | None = None
         self._last_date = None
@@ -45,9 +55,13 @@ class EloEngine:
         self._season_shots = 0
         # Season carryover: keep `carryover` of each team's deviation from the mean,
         # regress the rest — applied before the new season's first pre-game rating is read.
+        start = self.season_starts.get(season)
+        carryover = start.carryover if start else self.config.carryover
         for team, rating in list(self.ratings.items()):
-            deviation = rating - self.config.initial_rating
-            self.ratings[team] = self.config.initial_rating + self.config.carryover * deviation
+            mean = self.config.initial_rating
+            if start:
+                mean = start.targets.get(team, mean)
+            self.ratings[team] = mean + carryover * (rating - mean)
         self.vai.start_new_season()
 
     def _pre_game(self, home_team: str, away_team: str, venue: str | None) -> tuple[float, ...]:
