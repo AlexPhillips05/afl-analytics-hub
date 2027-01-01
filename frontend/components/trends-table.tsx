@@ -31,7 +31,7 @@ function Driver({ d }: { d: TrendRow["drivers"][number] }) {
 }
 
 /** The whole name from 640px; phones show the short form ("J. De Goey") when it won't fit. Never an ellipsis. */
-function PlayerName({ name }: { name: string }) {
+export function PlayerName({ name }: { name: string }) {
   const short = shortName(name);
   if (short === name) return <>{name}</>;
   return (

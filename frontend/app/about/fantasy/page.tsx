@@ -543,6 +543,50 @@ export default function AboutFantasyPage() {
         </p>
       </Section>
 
+      <Section id="classic" title="Classic prices">
+        <p>
+          <strong>What is shown.</strong>{" "}
+          Every player&apos;s price in AFL Fantasy Classic, the salary cap game, beside what we project for him. The
+          prices are AFL Fantasy&apos;s. Everything else on the page is our own working, and none of it is AFL
+          Fantasy&apos;s projections or breakevens.
+        </p>
+        <p>
+          <strong>Priced at and Value.</strong>{" "}
+          A price stands for an average: divide it by how many dollars one point is worth, known as the magic number.
+          Value is our projected average less that. It says nothing about how often he plays, so read it beside Games.
+          Many of the biggest values are cheap players we expect to play only a few games, and those are also the
+          averages we are least sure of.
+        </p>
+        <p>
+          <strong>How a price moves.</strong>{" "}
+          AFL Fantasy doesn&apos;t publish its formula, so we worked it out from every price and score of 2025. After
+          each game a price moves a quarter of the way towards what his last five scores are worth, with the latest
+          counted most. A player who doesn&apos;t play keeps his price. Given each round&apos;s real magic number, the
+          formula is typically within about $330.
+        </p>
+        <p>
+          <strong>The magic number.</strong>{" "}
+          It changes each round so that prices as a whole don&apos;t grow. When cheap players score well, they take
+          money from everyone else, and it usually falls early in a season. So a player who scores exactly what he was
+          priced at can still lose value. Our breakevens allow for that: they use the magic number of the last round
+          played, or our projected one before Round 1.
+        </p>
+        <p>
+          <strong>Projected prices.</strong>{" "}
+          These put the same simulated seasons as the rankings through the formula. They are a rough guide. We tested
+          them on 2025, the only season we have every price for and the one the formula came from, starting before its
+          first game. Among players whose price had moved, they were about 15% closer than assuming no change, both after
+          Round 6 and after Round 12, and 77% of prices landed inside the range, which is meant to hold 80%.
+        </p>
+        <p>
+          <strong>What didn&apos;t pass.</strong>{" "}
+          In the same test, breakevens based on a magic number projected for the whole season were too far out after
+          Round 5, which is why they use the last real one. We haven&apos;t tested that change on a second season.
+          Every round of 2027 is checked against the real prices, and if the formula stops matching them, the page
+          shows prices and averages only.
+        </p>
+      </Section>
+
       <Section id="fantasy-data" title="Fantasy data">
         <p>
           <strong>What is shown.</strong>{" "}

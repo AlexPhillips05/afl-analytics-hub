@@ -4,6 +4,7 @@ import { ClubSwatch } from "@/components/club-swatch";
 import { FinishStrip, finishStripWidth } from "@/components/finish-strip";
 import { PIN_EDGE } from "@/components/pin-edge";
 import { LadderRating } from "@/components/ladder-rating";
+import { SortArrow } from "@/components/sort-arrow";
 import type { Ladder, LadderTeam } from "@/lib/api";
 import {
   chance, defaultSortKey, ladderHref, nextLadderSort, ordinal, type LadderSort, type LadderSortKey,
@@ -89,7 +90,7 @@ function SortHead({ label, sortKey, sort, ladder, round, left = false, sticky = 
       <Link href={href} scroll={false} className="underline-offset-2 hover:text-ink hover:underline">
         {children ?? label}
       </Link>
-      {active ? <span aria-hidden="true" className="ml-0.5">{sort.dir === "desc" ? "▼" : "▲"}</span> : null}
+      {active ? <SortArrow dir={sort.dir} /> : null}
     </th>
   );
 }

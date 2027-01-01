@@ -22,15 +22,18 @@ describe("sub-navs", () => {
     expect(screen.getByRole("link", { name: "Rankings" })).not.toHaveAttribute("aria-current");
   });
 
-  test("the Fantasy pages run Rankings, Fantasy data, Player trends, DPP watch, With / without, Pre-draft list, Mock draft, Bye planner", () => {
+  test("the Fantasy pages run in order, Classic after Rankings", () => {
     path = "/fantasy/list";
     render(<FantasyNav />);
     expect(screen.getAllByRole("link").map((a) => a.textContent))
-      .toEqual(["Rankings", "Fantasy data", "Player trends", "DPP watch", "With / without", "Pre-draft list", "Mock draft", "Bye planner"]);
+      .toEqual([
+        "Rankings", "Classic", "Fantasy data", "Player trends", "DPP watch", "With / without", "Pre-draft list",
+        "Mock draft", "Bye planner",
+      ]);
     expect(screen.getByRole("link", { name: "Pre-draft list" })).toHaveAttribute("aria-current", "page");
   });
 
-  test("phones: the eight Fantasy pages fold under the current one, which opens them; four pages stay one row", async () => {
+  test("phones: nine Fantasy pages fold under the current one, which opens them; four stay one row", async () => {
     path = "/fantasy/dpp-watch";
     const { unmount } = render(<FantasyNav />);
     const button = screen.getByRole("button", { name: "DPP watch Fantasy pages" });

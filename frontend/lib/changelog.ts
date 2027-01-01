@@ -24,6 +24,19 @@ export const SITE_LIVE = "2026-12-26";
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: "2027-01-02",
+    changes: [
+      {
+        kind: "new",
+        title: "Classic prices",
+        text: "Every AFL Fantasy Classic price, the average it stands for and the average we project, with breakevens "
+          + "and where we think each price is heading. The projected prices are a rough guide: in a test on 2025 they "
+          + "were about 15% closer than assuming a price stays put, among players whose price moved.",
+        link: { href: "/fantasy/classic", label: "Classic prices" },
+      },
+    ],
+  },
+  {
     date: "2027-01-01",
     changes: [
       {

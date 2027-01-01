@@ -4,6 +4,7 @@ import { linkClass } from "@/components/fantasy-board";
 import { ClubChip } from "@/components/club-swatch";
 import { Notice } from "@/components/notice";
 import { PIN_EDGE } from "@/components/pin-edge";
+import { SortArrow } from "@/components/sort-arrow";
 import { TopScrollbar } from "@/components/top-scrollbar";
 import type { RoleBoard, RoleCell, RolePlayer } from "@/lib/api";
 import { PHONE_NAME_BUDGET, shortName } from "@/lib/fantasy";
@@ -52,7 +53,7 @@ export function SortHead({ label, sort, params, className = "", tight = false }:
     <th scope="col" aria-sort={current ? (params.dir === "asc" ? "ascending" : "descending") : undefined}
         className={`${head} ${className}`}>
       <Link href={href} scroll={false} className="hover:text-ink focus-visible:outline-2 focus-visible:outline-focus">
-        {label}{current ? `${tight ? "" : " "}${params.dir === "asc" ? "↑" : "↓"}` : ""}
+        {label}{current ? <SortArrow dir={params.dir} tight={tight} /> : null}
       </Link>
     </th>
   );

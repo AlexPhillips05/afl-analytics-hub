@@ -616,3 +616,27 @@ export type WithWithoutBoard = {
 export const getWithWithoutPlayers = () => get<WithWithoutPlayers>("/api/fantasy/with-without/players");
 export const getWithWithout = (p: { view?: string; player: string; back?: string }) =>
   get<WithWithoutBoard>("/api/fantasy/with-without", p);
+
+/** AFL Fantasy Classic: prices are AFL Fantasy's, every other figure ours. */
+export type ClassicAhead = { price: number; change: number; low: number; high: number };
+export type ClassicPlayer = {
+  player_id: string; name: string; team: string; positions: string[];
+  price: number;
+  last_change: number | null; // since the round before; null pre-season
+  priced_at: number | null; // the average his price stands for
+  avg: number | null; // projected average over the games left
+  value: number | null; // avg - priced_at
+  games: number | null;
+  breakeven: number | null;
+  ahead: (ClassicAhead | null)[]; // one per ClassicBoard.ahead
+};
+export type ClassicBoard = {
+  season: number;
+  round: number; // the projection: after this round (-1 = pre-season)
+  price_round: number;
+  as_at: string;
+  old: boolean; // the prices have missed a round
+  ahead: number[]; // the projected prices are after these rounds
+  players: ClassicPlayer[];
+};
+export const getClassic = () => get<ClassicBoard>("/api/fantasy/classic", {});

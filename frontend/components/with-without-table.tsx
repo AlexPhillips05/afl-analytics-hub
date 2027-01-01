@@ -6,6 +6,7 @@ import { FantasyPositionTags } from "@/components/fantasy-position-tags";
 import { ChevronIcon } from "@/components/icons";
 import Link from "@/components/link";
 import { PIN_EDGE } from "@/components/pin-edge";
+import { SortArrow } from "@/components/sort-arrow";
 import { TopScrollbar } from "@/components/top-scrollbar";
 import type { WithWithoutBoard, WithWithoutRow } from "@/lib/api";
 import { shortName } from "@/lib/fantasy";
@@ -32,7 +33,7 @@ function SortHead({ sort, text, params, className }: {
     <th scope="col" aria-sort={on ? (dir === "asc" ? "ascending" : "descending") : undefined} className={`${head} ${className}`}>
       <Link href={withWithoutHref(params, { sort, dir: next })} scroll={false}
             className="hover:text-ink focus-visible:outline-2 focus-visible:outline-focus">
-        {text}{on ? (dir === "asc" ? "\u00a0↑" : "\u00a0↓") : ""}
+        {text}{on ? <SortArrow dir={dir} /> : null}
       </Link>
     </th>
   );

@@ -9,6 +9,7 @@ const measure = { href: "/about#how-we-measure", label: "How we measure accuracy
 const tips = { href: "/about#what-tips-mean", label: "What the tips mean" };
 const ranks = { href: "/about/fantasy#rankings", label: "Tiers, VORP and league settings" };
 const data = { href: "/about/fantasy#fantasy-data", label: "Fantasy data" };
+const classic = { href: "/about/fantasy#classic", label: "Classic prices" };
 
 export const GLOSSARY: GlossaryGroup[] = [
   {
@@ -85,6 +86,8 @@ export const GLOSSARY: GlossaryGroup[] = [
       { term: "10–90% range", link: { href: "/about/fantasy#next-game", label: "How a next game is projected" },
         text: "The score should land inside it 8 times in 10, above it once and below it once." },
       { term: "ADP", text: "Average draft position: where a player is usually taken in real drafts on a fantasy platform." },
+      { term: "Breakeven", link: classic,
+        text: "The score a player needs in his next game to keep his AFL Fantasy Classic price the same." },
       { term: "CBA share", link: data,
         text: "Centre bounce attendances: the share of his club's centre bounces a player was at. The best sign of a real "
           + "midfield role." },
@@ -96,10 +99,18 @@ export const GLOSSARY: GlossaryGroup[] = [
       { term: "HO%", link: data, text: "The share of his ruck contests a ruckman won as a hitout." },
       { term: "INT", link: ranks, text: "The interchange: your bench in a draft league, or a player named on the bench on a team sheet." },
       { term: "Kick-in share", link: data, text: "The share of his club's kick-ins after a behind that a player took." },
+      { term: "Magic number", link: classic,
+        text: "How many dollars one fantasy point is worth in AFL Fantasy Classic. It moves each round so that prices "
+          + "as a whole don't grow." },
       { term: "Market order", link: { href: "/about/fantasy#mock-draft", label: "Mock draft" },
         text: "The order the computer teams in the mock draft start from." },
+      { term: "Priced at", link: classic,
+        text: "The average a player's AFL Fantasy Classic price stands for: his price divided by the magic number." },
       { term: "Ruck share", link: data, text: "The share of his club's ruck contests a player contested." },
       { term: "TOG", text: "Time on ground: the share of a game a player was on the field for." },
+      { term: "Value", link: classic,
+        text: "On the Classic page, our projected average less the average a player is priced at. A plus means he looks "
+          + "cheap for the games he plays." },
       { term: "VORP", link: ranks,
         text: "Value over replacement player: how many more points a player is worth than the best one likely to be left at his "
           + "position once every team in your league is full." },
