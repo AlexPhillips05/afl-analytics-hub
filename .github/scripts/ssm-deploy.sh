@@ -3,7 +3,7 @@
 # port) and wait for it. Needs AWS credentials (the btp-deploy role) and env INSTANCE_ID, SHA (full commit sha),
 # ROLLBACK (1 = --rollback). On the server, as root: fetch as the deploy user, then run deploy.sh as it is in the
 # commit being deployed. Exit 0 only if the command's status is Success. Actions logs are public: deploy.sh prints
-# nothing secret.
+# nothing secret. Its WARNING lines become warnings on the run's page.
 set -euo pipefail
 : "${INSTANCE_ID:?}" "${SHA:?}"
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "SHA must be a full 40-character commit sha" >&2; exit 2; }
@@ -58,7 +58,7 @@ while :; do
 done
 
 aws ssm get-command-invocation --command-id "$cmd_id" --instance-id "$INSTANCE_ID" \
-  --query StandardOutputContent --output text
+  --query StandardOutputContent --output text | sed 's/^WARNING: /::warning title=Live needs a release::/'
 err="$(aws ssm get-command-invocation --command-id "$cmd_id" --instance-id "$INSTANCE_ID" \
   --query StandardErrorContent --output text)"
 if [[ -n "${err//[[:space:]]/}" ]]; then printf -- '--- stderr ---\n%s\n' "$err"; fi

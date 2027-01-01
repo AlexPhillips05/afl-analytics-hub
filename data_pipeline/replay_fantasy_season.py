@@ -10,12 +10,15 @@ on top of the age curve. Saves data/fantasy_projection_fit.joblib.
 data/fantasy_projection_report.json; then refits the availability model on 2013-2026 for live use
 and the injury table on every snapshot (data/fantasy_projection_live.joblib). Each mode takes a long time (tens of
 minutes).
+--rows: the same replay, writing only the backtest rows: the report and the live model file stay as they are. For
+releases, so live gets the model file that was checked locally.
 --final: only each replay season's point after its last home-and-away round (the season as it finished: actual
 averages and totals, nothing left to project), replacing those backtest rows; the replay also writes them. Seconds.
 
 Usage (from the repo root, data_pipeline venv active):
     python data_pipeline/replay_fantasy_season.py --fit
     python data_pipeline/replay_fantasy_season.py
+    python data_pipeline/replay_fantasy_season.py --rows
     python data_pipeline/replay_fantasy_season.py --final
 """
 import json
@@ -196,7 +199,7 @@ def fit(games, lists, dob, elo, reports) -> int:
     return 0
 
 
-def replay(games, lists, dob, elo, team_ids, reports) -> int:
+def replay(games, lists, dob, elo, team_ids, reports, rows_only: bool = False) -> int:
     model = load_model(HOLDOUT_MODEL_PATH)
     cal = load(FIT_PATH)
     level, low_minutes = getattr(cal, "level", False), getattr(cal, "low_minutes", False)
@@ -222,14 +225,17 @@ def replay(games, lists, dob, elo, team_ids, reports) -> int:
               "level": level, "low_minutes": low_minutes, "season_model": season_model, "chance_100": chance_100_check(rows),
               "metrics": metrics(rows),
               "per_season": {int(s): metrics(g)["all"] for s, g in rows.groupby("season")}}
-    REPORT_PATH.write_text(json.dumps(report, indent=2, default=float))
+    if not rows_only:
+        REPORT_PATH.write_text(json.dumps(report, indent=2, default=float))
     version = f"fantasy-season:replay-{date.today().isoformat()}"
     # The season as it finished (after its last round) is stored too, for the page; it isn't scored.
     stored = pd.concat([rows, _final_rows(model, cal, games, lists, dob, REPLAY_SEASONS)], ignore_index=True)
     with closing(connect()) as conn:
         written = replace_backtest_projections(conn, stored, team_ids, SIMULATIONS, version)
     print(json.dumps({"chance_100": report["chance_100"], **report["metrics"]}, indent=2, default=float))
-    print(f"Wrote {written} backtest rows and {REPORT_PATH.name}")
+    print(f"Wrote {written} backtest rows" + ("" if rows_only else f" and {REPORT_PATH.name}"))
+    if rows_only:
+        return 0
     # live refit keeps the fit's half-life and terms: only the coefficients are refitted, on 2013-2026; the injury
     # table is refitted on every snapshot
     half_life, terms = cal.availability.half_life, getattr(cal.availability, "terms", "v1")
@@ -263,7 +269,7 @@ def main() -> int:
         return final(games, lists, dob, team_ids)
     if "--fit" in sys.argv:
         return fit(games, lists, dob, elo, reports)
-    return replay(games, lists, dob, elo, team_ids, reports)
+    return replay(games, lists, dob, elo, team_ids, reports, rows_only="--rows" in sys.argv)
 
 
 if __name__ == "__main__":
