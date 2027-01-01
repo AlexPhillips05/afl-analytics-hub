@@ -61,10 +61,9 @@ STEPS=(
   "Estimate Brownlow votes|python data_pipeline/estimate_brownlow.py"
   "Project Brownlow count|python data_pipeline/project_brownlow.py"
   "Fetch club lists (AFL API)|Rscript data_pipeline/fetch_squads.R"
-  # The AFL Fantasy player file is treated as dead (not updated at all in 2026); kept here, commented, in case it
-  # returns:
-  # "Fetch AFL Fantasy players|Rscript data_pipeline/fetch_fantasy_players.R"
-  "Load lists, positions and benchmarks|python data_pipeline/load_fantasy_lists.py"
+  "Fetch AFL Fantasy players and prices|Rscript data_pipeline/fetch_fantasy_players.R"
+  "Load lists and positions|python data_pipeline/load_fantasy_lists.py"
+  "Load Classic prices|python data_pipeline/load_classic_prices.py"
   "Fetch the injury list (AFL.com.au)|Rscript data_pipeline/fetch_injury_list.R"
   "Load injury reports|python data_pipeline/load_injury_list.py"
   "Project fantasy (pre-lineups)|python data_pipeline/project_fantasy.py"

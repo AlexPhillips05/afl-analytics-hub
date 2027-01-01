@@ -547,6 +547,9 @@ model Player {
   fantasyAdp               FantasyAdp[]
   fantasyMarketRanks       FantasyMarketRank[]
   drafts                   PlayerDraft[]
+  fantasyClassicPrices           FantasyClassicPrice[]
+  fantasyClassicValues           FantasyClassicValue[]
+  fantasyClassicPriceProjections FantasyClassicPriceProjection[]
 
   @@map("players")
 }
@@ -773,7 +776,8 @@ model RawAflSquad {
   @@map("raw_afl_squads")
 }
 
-// The AFL Fantasy player file (fantasy.afl.com.au/data/afl/players.json), fully replaced each fetch; no FKs.
+// The AFL Fantasy player file at its old address, last fetched for 2026. Nothing writes or reads it any more: prices come
+// from raw_fantasy_classic_players.
 model RawAflFantasyPlayer {
   id          Int      @id @default(autoincrement())
   fantasyId   Int      @map("fantasy_id") // AFL API numeric id: our player id is "CD_I" + fantasy_id
@@ -1000,4 +1004,69 @@ model PlayerTrend {
   @@id([season, afterRound, windowGames, source, playerId])
   @@index([season, source, afterRound, windowGames])
   @@map("player_trends")
+}
+
+// AFL Fantasy's player file (fetch_fantasy_players.R), one row per player per round priced; fully replaced each fetch.
+// No FKs. Ownership is for our own use: never published.
+model RawFantasyClassicPlayer {
+  id        Int      @id @default(autoincrement())
+  season    Int // the year of the file's Round 1
+  fantasyId Int      @map("fantasy_id") // our player id is "CD_I" + fantasy_id
+  givenName String   @map("given_name")
+  surname   String
+  club      String?
+  positions String // "MID,FWD"
+  status    String?
+  round     Int // the round the price is for
+  price     Int
+  ownedBy   Float?   @map("owned_by")
+  fetchedAt DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@map("raw_fantasy_classic_players")
+}
+
+// Classic prices for each round. The latest round's rows are replaced each load; earlier rounds are never changed.
+// owned_by is for our own use: never published.
+model FantasyClassicPrice {
+  season    Int
+  round     Int
+  playerId  String   @map("player_id")
+  price     Int
+  status    String?
+  ownedBy   Float?   @map("owned_by")
+  fetchedAt DateTime @map("fetched_at") @db.Timestamptz(6)
+  player    Player   @relation(fields: [playerId], references: [id])
+
+  @@id([season, round, playerId])
+  @@map("fantasy_classic_prices")
+}
+
+// Our figures on a player's current price, per projection (after_round -1 = pre-season).
+model FantasyClassicValue {
+  season      Int
+  afterRound  Int      @map("after_round")
+  playerId    String   @map("player_id")
+  price       Int // the price the figures are for
+  pricedAt    Float    @map("priced_at") // the average his price stands for
+  breakeven   Float?
+  generatedAt DateTime @default(now()) @map("generated_at") @db.Timestamptz(6)
+  player      Player   @relation(fields: [playerId], references: [id])
+
+  @@id([season, afterRound, playerId])
+  @@map("fantasy_classic_values")
+}
+
+// Projected Classic price after each remaining round's games.
+model FantasyClassicPriceProjection {
+  season      Int
+  afterRound  Int      @map("after_round")
+  playerId    String   @map("player_id")
+  round       Int // the price once this round's games are played
+  price       Float
+  priceP10    Float    @map("price_p10")
+  priceP90    Float    @map("price_p90")
+  player      Player   @relation(fields: [playerId], references: [id])
+
+  @@id([season, afterRound, playerId, round])
+  @@map("fantasy_classic_price_projections")
 }

@@ -2,10 +2,10 @@ from datetime import date, datetime, timezone
 
 import pandas as pd
 
-from db.fantasy_lists import (fetch_times, insert_positions, last_on_field_positions, latest_positions, positions_before, read_benchmark_averages, read_club_lists,
-                              read_dates_of_birth, read_latest_position_map, read_position_lists, replace_benchmarks,
-                              replace_club_lists, replace_season_positions, season_start_date, seasons_without_positions,
-                              upsert_player_details)
+from db.fantasy_lists import (insert_positions, last_on_field_positions, latest_positions, positions_before,
+                              read_benchmark_averages, read_club_lists, read_dates_of_birth, read_latest_position_map,
+                              read_position_lists, replace_club_lists, replace_season_positions, season_start_date,
+                              seasons_without_positions, upsert_player_details)
 from db.reference import sync_reference_data
 from tests.db.helpers import rows
 
@@ -41,12 +41,10 @@ def test_position_history_and_benchmarks(db_conn):
     assert latest_positions(db_conn, 2027) == {"a": (["MID", "FWD"], False), "b": (["RUC"], True)}
     assert read_latest_position_map(db_conn, 2027) == {"a": ["MID", "FWD"], "b": ["RUC"]}
     assert rows(db_conn, "SELECT count(*) FROM fantasy_positions")[0][0] == 3
-    bench = pd.DataFrame({"player_id": ["a", "b"], "proj_avg": [100.0, 55.0], "status": ["playing", "injured"],
-                          "cost": [900000, 200000], "adp": [2.0, 150.0], "owned_by": [90.0, 1.0]})
-    replace_benchmarks(db_conn, 2027, 1, bench)
-    replace_benchmarks(db_conn, 2027, 1, bench.iloc[[1]])
+    with db_conn, db_conn.cursor() as cur:                       # stored snapshots are still read
+        cur.execute("""INSERT INTO fantasy_benchmarks (season, round, player_id, proj_avg, status)
+                       VALUES (2027, 0, 'a', 100.0, 'playing'), (2027, 1, 'b', 55.0, 'injured')""")
     assert read_benchmark_averages(db_conn, 2027) == {"b": 55.0}
-    assert rows(db_conn, "SELECT count(*) FROM fantasy_benchmarks")[0][0] == 1
 
 
 def test_last_on_field_positions_date_cut(db_conn):
@@ -90,10 +88,6 @@ def test_upsert_player_details_keeps_known_values(db_conn):
     blank = _lists().assign(date_of_birth=None, draft_year=None, debut_year=None)
     upsert_player_details(db_conn, blank)
     assert read_dates_of_birth(db_conn)["a"] == date(2000, 1, 1)
-
-
-def test_fetch_times(db_conn):
-    assert fetch_times(db_conn, 2027) == (None, None)
 
 
 def test_position_lists_and_season_replace(db_conn):

@@ -3,6 +3,8 @@ import pytest
 from db.connection import connect, database_url
 
 TABLES = (
+    "raw_fantasy_classic_players, fantasy_classic_prices, fantasy_classic_values, "
+    "fantasy_classic_price_projections, "
     "player_drafts, raw_draft_picks, raw_other_competition_stats, fantasy_market_ranks, player_trends, fantasy_round_projections, fantasy_season_projections, fantasy_benchmarks, fantasy_positions, club_lists, "
     "raw_afl_fantasy_players, raw_afl_squads, raw_fantasy_position_lists, raw_afl_injury_list, injury_reports, "
     "fantasy_estimates, raw_afl_lineups, brownlow_projections, brownlow_estimates, player_matches, players, raw_afl_player_stats, raw_coaches_votes, "
