@@ -38,3 +38,16 @@ def test_a_projection_replaces_only_its_own_round(db_conn):
         assert cur.fetchall() == [(-1,)]
         cur.execute("SELECT count(*), count(breakeven) FROM fantasy_classic_values")
         assert cur.fetchone() == (2, 0)
+
+
+def test_magic_numbers_go_with_their_projection(db_conn):
+    with db_conn, db_conn.cursor() as cur:
+        cur.execute("INSERT INTO players (id, given_name, surname) VALUES ('a', 'A', 'A')")
+    values = pd.DataFrame([("a", 500_000, 47.1, None)], columns=["player_id", "price", "priced_at", "breakeven"])
+    prices = pd.DataFrame(columns=["player_id", "round", "price", "price_p10", "price_p90"])
+    replace_projection(db_conn, 2027, -1, values, prices, {1: 10_600.0})
+    replace_projection(db_conn, 2027, 1, values, prices, {2: 10_500.0, 3: 10_400.5})
+    replace_projection(db_conn, 2027, 1, values, prices, {2: 10_450.0})
+    with db_conn.cursor() as cur:
+        cur.execute("SELECT after_round, round, magic FROM fantasy_classic_magic ORDER BY 1, 2")
+        assert cur.fetchall() == [(-1, 1, 10_600.0), (1, 2, 10_450.0)]

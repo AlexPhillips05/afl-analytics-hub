@@ -55,12 +55,17 @@ def read_all_prices(conn, season: int) -> dict[int, dict[str, int]]:
     return out
 
 
-def replace_projection(conn, season: int, after_round: int, values: pd.DataFrame, prices: pd.DataFrame) -> int:
-    """Replace our values and projected prices as at this round (either may be empty). Returns the players written."""
+def replace_projection(conn, season: int, after_round: int, values: pd.DataFrame, prices: pd.DataFrame,
+                       magic: dict[int, float] | None = None) -> int:
+    """Replace our values, projected prices and magic numbers (round -> dollars per point) as at this round (any may be
+    empty). Returns the players written."""
     key = (season, after_round)
     with conn, conn.cursor() as cur:
-        for table in ("fantasy_classic_values", "fantasy_classic_price_projections"):
+        for table in ("fantasy_classic_values", "fantasy_classic_price_projections", "fantasy_classic_magic"):
             cur.execute(f"DELETE FROM {table} WHERE season = %s AND after_round = %s", key)
+        if magic:
+            execute_values(cur, "INSERT INTO fantasy_classic_magic (season, after_round, round, magic) VALUES %s",
+                           [(*key, int(r), float(m)) for r, m in magic.items()])
         if len(values):
             execute_values(cur, "INSERT INTO fantasy_classic_values (season, after_round, player_id, price, priced_at, "
                                 "breakeven) VALUES %s",

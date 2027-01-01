@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from fantasy.roster import (BENCH_STATUS, EMERGENCY_STATUS, EXPECTED, SELECTED, build_roster, lineup_frame,
-                            recent_players)
+                            named_chances, recent_players)
 from tests.fantasy.helpers import synthetic_games
 
 FIXTURE = pd.DataFrame([{"fixture_id": "f7", "season": 2025, "round_number": 7, "is_final": False,
@@ -84,3 +84,23 @@ def test_a_final_team_counts_every_interchange_name_in_full():
                           "position": ["RK", "C", *["INT"] * 8], "team_status": "FINAL_TEAM"})
     weights = build_roster(_history(), FIXTURE, sheet).query("team == 'A'")["named_weight"].tolist()
     assert weights == [1.0] * 10
+
+
+def test_named_chances_are_for_clubs_with_a_sheet_only():
+    sheet = pd.DataFrame([("f7", "A", "A0", "RK", "FINAL_TEAM"), ("f7", "A", "A1", "INT", "FINAL_TEAM"),
+                          ("f7", "A", "A2", "EMERG", "FINAL_TEAM")],
+                         columns=["fixture_id", "team", "player_id", "position", "team_status"])
+    got = named_chances(build_roster(_history(), FIXTURE, sheet), sheet)
+    assert list(got.columns) == ["season", "round_number", "team", "player_id", "chance"]
+    assert got.values.tolist() == [[2025, 7, "A", "A0", 1.0], [2025, 7, "A", "A1", 1.0], [2025, 7, "A", "A2", 0.0]]
+    assert named_chances(build_roster(_history(), FIXTURE, sheet.iloc[:0]), sheet.iloc[:0]).empty
+
+
+def test_only_a_players_first_game_of_a_round_counts():
+    fixtures = pd.concat([FIXTURE, FIXTURE.assign(fixture_id="f7b", date=pd.Timestamp(2025, 4, 23))])
+    sheet = pd.DataFrame([("f7", "A", "A0", "RK", "FINAL_TEAM"), ("f7b", "A", "A0", "EMERG", "FINAL_TEAM"),
+                          ("f7b", "A", "A1", "C", "FINAL_TEAM")],
+                         columns=["fixture_id", "team", "player_id", "position", "team_status"])
+    got = named_chances(build_roster(_history(), fixtures, sheet), sheet)
+    assert got[["player_id", "chance"]].values.tolist() == [["A0", 1.0], ["A1", 1.0]]
+    assert got.index.tolist() == [0, 1]

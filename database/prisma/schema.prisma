@@ -29,6 +29,7 @@ model Team {
   fantasySeasonProjections FantasySeasonProjection[]
   fantasyRoundProjections  FantasyRoundProjection[]
   injuryReports            InjuryReport[]
+  namedChances             FantasyNamedChance[]
 
   @@map("teams")
 }
@@ -550,6 +551,7 @@ model Player {
   fantasyClassicPrices           FantasyClassicPrice[]
   fantasyClassicValues           FantasyClassicValue[]
   fantasyClassicPriceProjections FantasyClassicPriceProjection[]
+  namedChances                   FantasyNamedChance[]
 
   @@map("players")
 }
@@ -1069,4 +1071,30 @@ model FantasyClassicPriceProjection {
 
   @@id([season, afterRound, playerId, round])
   @@map("fantasy_classic_price_projections")
+}
+
+// Projected magic number (dollars per point) per round, with the price projections.
+model FantasyClassicMagic {
+  season     Int
+  afterRound Int   @map("after_round")
+  round      Int
+  magic      Float
+
+  @@id([season, afterRound, round])
+  @@map("fantasy_classic_magic")
+}
+
+// Chance of playing from a club's team sheet (project_fantasy.py). A club has rows for a round only once its
+// sheet is out; a listed player without one isn't named.
+model FantasyNamedChance {
+  season   Int
+  round    Int
+  playerId String @map("player_id")
+  teamId   Int    @map("team_id")
+  chance   Float
+  player   Player @relation(fields: [playerId], references: [id])
+  team     Team   @relation(fields: [teamId], references: [id])
+
+  @@id([season, round, playerId])
+  @@map("fantasy_named_chances")
 }

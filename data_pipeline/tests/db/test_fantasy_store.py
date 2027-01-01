@@ -3,7 +3,8 @@ from datetime import date, datetime, timedelta, timezone
 import pandas as pd
 
 from db.fantasy import (read_fixture_ids, read_next_round_fixtures, read_raw_lineups, read_top_estimates,
-                        replace_backtest_estimates, upsert_players, write_live_estimates)
+                        replace_backtest_estimates, upsert_players, write_live_estimates,
+                        write_named_chances)
 from db.matches import replace_matches
 from fantasy.estimates import BACKTEST, LIVE, FantasyEstimate
 from tests.db.helpers import fixture_game, load_fixtures, played_match, rows
@@ -100,3 +101,16 @@ def test_raw_lineups_are_read_back(db_conn):
     raw = read_raw_lineups(db_conn)
     assert raw[["provider_id", "team", "position", "team_status"]].values.tolist() == [
         ["f1", "Sydney Swans", "C", "FINAL_TEAM"]]
+
+
+def test_a_clubs_named_chances_are_replaced_and_other_clubs_kept(db_conn):
+    _setup(db_conn)
+    upsert_players(db_conn, pd.DataFrame({"player_id": ["c"], "given_name": ["Max"], "surname": ["Holmes"]}))
+    def named(*items):
+        return pd.DataFrame([(2027, 1, team, player, chance) for team, player, chance in items],
+                            columns=["season", "round_number", "team", "player_id", "chance"])
+    first = named(("Sydney", "a", 1.0), ("Geelong", "b", 0.6), ("Geelong", "c", 1.0))
+    assert write_named_chances(db_conn, first) == 3
+    write_named_chances(db_conn, named(("Geelong", "b", 1.0)))
+    assert write_named_chances(db_conn, named()) == 0
+    assert rows(db_conn, "SELECT player_id, chance FROM fantasy_named_chances ORDER BY 1") == [("a", 1.0), ("b", 1.0)]

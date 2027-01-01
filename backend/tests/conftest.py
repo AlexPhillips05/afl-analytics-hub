@@ -6,6 +6,7 @@ from app.db import database_url, get_conn
 from app.main import app
 
 TABLES = (
+    "fantasy_named_chances, fantasy_classic_magic, "
     "raw_fantasy_classic_players, fantasy_classic_prices, fantasy_classic_values, "
     "fantasy_classic_price_projections, "
     "player_drafts, raw_draft_picks, raw_other_competition_stats, fantasy_market_ranks, player_trends, fantasy_adp, fantasy_round_projections, fantasy_season_projections, fantasy_benchmarks, fantasy_positions, club_lists, "

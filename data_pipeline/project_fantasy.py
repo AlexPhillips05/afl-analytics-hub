@@ -22,7 +22,8 @@ from db.connection import connect
 from db.fantasy_lists import read_club_lists, read_dates_of_birth, read_latest_position_map
 from db.injuries import read_injury_reports
 from db.fantasy import (read_fixture_ids, read_next_round_fixtures, read_raw_lineups, read_top_estimates,
-                        upsert_players, write_live_estimates)
+                        upsert_players, write_live_estimates,
+                        write_named_chances)
 from db.player_matches import read_player_matches
 from fantasy.artifact import load
 from fantasy.estimates import LIVE, build_estimates
@@ -30,7 +31,7 @@ from fantasy.features import build_features
 from fantasy.load import combine, games_frame, upcoming_frame
 from fantasy.ramp import RAMP_PATH, apply_ramp, load_ramp, ramp_buckets
 from fantasy.ranges import apply_ranges, load_ranges
-from fantasy.roster import build_roster, lineup_frame
+from fantasy.roster import build_roster, lineup_frame, named_chances
 from fantasy_projection.calibration import LIVE_PATH, adjustment, load as load_calibration
 from fantasy_projection.expected import expected_players
 from fantasy_projection.injury_effect import injury_input
@@ -109,6 +110,7 @@ def main() -> int:
                    + ("+new" if new is not None else "")
                    + ("+ranges" if ranges is not None and ranges.adopted else ""))
         written, deleted = write_live_estimates(conn, build_estimates(rows, preds, LIVE, version), open_ids, now)
+        write_named_chances(conn, named_chances(roster, lineups))
         top = read_top_estimates(conn, open_ids)
     named = sorted(set(lineups["team"])) if len(lineups) else []
     first = fixtures.iloc[0]

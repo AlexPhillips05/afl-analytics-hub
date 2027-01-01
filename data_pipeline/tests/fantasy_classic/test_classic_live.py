@@ -77,3 +77,11 @@ def test_breakevens_use_the_last_rounds_real_magic_number(stored, monkeypatch):
     assert "real one 8,000" in run()[0]
     values = stored.calls[0][3]
     assert values["priced_at"].tolist() == [62.5] and values["breakeven"].iloc[0] == pytest.approx(62.5)
+
+
+def test_magic_numbers_are_stored_only_with_prices(stored, monkeypatch):
+    run()
+    assert list(stored.calls[0][5]) == [7]
+    monkeypatch.setattr(live, "compare", lambda *a: Real(10_000.0, 2_500.0, 900.0, 4))
+    run()
+    assert stored.calls[1][5] == {}

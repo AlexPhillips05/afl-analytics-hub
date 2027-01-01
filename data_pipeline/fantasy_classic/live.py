@@ -35,11 +35,11 @@ def _project(conn, inputs, sim, games) -> str:
     recent = recent_scores(games, inputs.season, round_, ids)
     out = project_prices(inputs, sim, prices, recent, inputs.season, round_, real.magic)
     if real.problem:
-        replace_projection(conn, inputs.season, inputs.after_round, out.values.iloc[:0], out.prices.iloc[:0])
+        replace_projection(conn, inputs.season, inputs.after_round, out.values.iloc[:0], out.prices.iloc[:0], {})
         print(f"Warning: Classic breakevens and projected prices are off: {real.problem}", file=sys.stderr)
         return "Classic: prices only (see the warning)"
     written = replace_projection(conn, inputs.season, inputs.after_round, out.values,
-                                 out.prices if SHOW_PRICES else out.prices.iloc[:0])
+                                 out.prices if SHOW_PRICES else out.prices.iloc[:0], out.magic if SHOW_PRICES else {})
     left = inputs.rounds[inputs.rounds["game_key"].notna() & inputs.rounds["round_number"].between(1, round_ - 1)]
     magic = ", ".join(f"{m:,.0f}" for m in list(out.magic.values())[:6])
     if real.magic is not None:
