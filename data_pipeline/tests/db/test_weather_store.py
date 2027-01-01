@@ -51,3 +51,15 @@ def test_wet_scores_touch_backtest_rows_and_live_rows_still_to_start_only(db_con
     assert got[("past", "live")] == 50.0           # started: locked, never touched
     assert got[("next", "live")] == 93.0
     assert got[("past", "backtest")] is None
+
+
+def test_fixture_rain_with_and_without_forecasts(db_conn):
+    from db.weather import read_fixture_rain
+
+    load_fixtures(db_conn, [fixture_game(f, datetime(2026, 4, d, 9, 0, tzinfo=timezone.utc))
+                            for f, d in (("seen", 1), ("coming", 8), ("unknown", 15))])
+    with db_conn, db_conn.cursor() as cur:
+        cur.execute("""INSERT INTO fixture_weather (fixture_id, kind, rain_mm) VALUES
+                       ('seen', 'observed', 12.5), ('coming', 'forecast', 6), ('unknown', 'forecast', NULL)""")
+    assert read_fixture_rain(db_conn) == {"seen": 12.5, "coming": 6.0}
+    assert read_fixture_rain(db_conn, observed_only=True) == {"seen": 12.5}

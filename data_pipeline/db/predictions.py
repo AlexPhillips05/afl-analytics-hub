@@ -7,6 +7,7 @@ from predictions.build import BACKTEST, LIVE, Prediction
 PREDICTION_COLUMNS = (
     "fixture_id", "source", "model_version", "home_elo", "away_elo", "home_vai", "away_vai", "tip_team_id",
     "home_win_prob", "pred_home_margin", "home_lineup", "away_lineup", "lineup_source", "lineup_notes",
+    "pred_total", "margin_spread", "rain_points",
     "predicted_at", "locked_at",
 )
 
@@ -14,7 +15,8 @@ PREDICTION_COLUMNS = (
 def _row(p: Prediction, team_ids: dict[str, int], predicted_at: datetime, locked_at: datetime | None) -> tuple:
     return (p.fixture_id, p.source, p.model_version, p.home_elo, p.away_elo, p.home_vai, p.away_vai,
             team_ids[p.tip_team], p.home_win_prob, p.pred_home_margin, p.home_lineup, p.away_lineup,
-            p.lineup_source, None if p.lineup_notes is None else Json(p.lineup_notes), predicted_at, locked_at)
+            p.lineup_source, None if p.lineup_notes is None else Json(p.lineup_notes),
+            p.pred_total, p.margin_spread, p.rain_points, predicted_at, locked_at)
 
 
 def read_upcoming_fixtures(conn, now: datetime) -> list[tuple]:

@@ -23,3 +23,5 @@ class OffDefConfig:
     initial_league_avg: float = 90.0
     fallback_conversion: float = 0.50   # until one season is complete
     fallback_pts_per_i50: float = 1.6   # until one season with inside 50s is complete
+    # ((season, factor), ...): that season's scores, shots and inside 50s count x factor (2020's short quarters). Off.
+    season_scale: tuple[tuple[int, float], ...] = ()

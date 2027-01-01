@@ -1,3 +1,4 @@
+import copy
 import math
 from collections.abc import Mapping, Sequence
 
@@ -45,6 +46,25 @@ class OffDefEngine:
             pts += self.config.state_pts * ((team_state(home) == state) - (team_state(away) == state))
         return pts
 
+    def _expected(self, home: str, away: str, venue: str | None) -> tuple[float, float, float]:
+        """(home points, expected home score, expected away score) before a match."""
+        home_pts = self._home_pts(home, away, venue)
+        exp_home = self.league_avg + self.att.get(home, 0.0) - self.dfn.get(away, 0.0) + home_pts / 2
+        exp_away = self.league_avg + self.att.get(away, 0.0) - self.dfn.get(home, 0.0) - home_pts / 2
+        return home_pts, exp_home, exp_away
+
+    def predict(self, home: str, away: str, venue: str | None, season: int) -> dict[str, float]:
+        """Expected scores for an unplayed match, as process_matches would compute them (a later season's carryover is
+        applied on a copy). Changes no state; an earlier season raises."""
+        engine = self
+        if self._current_season is not None and season < self._current_season:
+            raise ValueError(f"Can't predict season {season}: the engine has already processed {self._current_season}")
+        if self._current_season is not None and season > self._current_season:
+            engine = copy.deepcopy(self)
+            engine._start_season(season)
+        _, exp_home, exp_away = engine._expected(home, away, venue)
+        return {"exp_home": exp_home, "exp_away": exp_away, "league_avg": engine.league_avg}
+
     def _k(self, round_number: int, is_final: bool) -> float:
         c = self.config
         if is_final:
@@ -61,6 +81,7 @@ class OffDefEngine:
         c = self.config
         if c.w_i50 > 0 and stats is None:
             raise ValueError("Variant B (w_i50 > 0) needs inside 50s: run load_team_stats.py and pass stats")
+        scale = dict(c.season_scale)
         rows = []
         for m in matches:
             if self._current_season is not None and m.season < self._current_season:
@@ -74,10 +95,10 @@ class OffDefEngine:
 
             h, a = m.home_team, m.away_team
             ha, hd, aa, ad = self.att.get(h, 0.0), self.dfn.get(h, 0.0), self.att.get(a, 0.0), self.dfn.get(a, 0.0)
-            home_pts = self._home_pts(h, a, m.venue)
             avg = self.league_avg
-            exp_home = avg + ha - ad + home_pts / 2
-            exp_away = avg + aa - hd - home_pts / 2
+            home_pts, exp_home, exp_away = self._expected(h, a, m.venue)
+            x = scale.get(m.season, 1)
+            home_score, away_score = m.home_score * x, m.away_score * x
 
             pps = expected_points_per_shot(conversion_rate(int(self._prior[0]), int(self._prior[1]),
                                                            c.fallback_conversion))
@@ -85,8 +106,8 @@ class OffDefEngine:
             hi, ai = (stats or {}).get(m.match_id, (None, None))
             have_i50 = hi is not None and ai is not None and not (math.isnan(hi) or math.isnan(ai))
             used_fallback = c.w_i50 > 0 and not have_i50
-            obs_home = self._observed(m.home_scoring_shots, m.home_score, hi if have_i50 else None, pps, ppi)
-            obs_away = self._observed(m.away_scoring_shots, m.away_score, ai if have_i50 else None, pps, ppi)
+            obs_home = self._observed(m.home_scoring_shots * x, home_score, hi * x if have_i50 else None, pps, ppi)
+            obs_away = self._observed(m.away_scoring_shots * x, away_score, ai * x if have_i50 else None, pps, ppi)
 
             k = self._k(m.round_number, m.is_final)
             err_home, err_away = obs_home - exp_home, obs_away - exp_away
@@ -94,7 +115,7 @@ class OffDefEngine:
             self.dfn[a] = ad - k * err_home
             self.att[a] = aa + k * err_away
             self.dfn[h] = hd - k * err_away
-            self.league_avg = avg + self._alpha * ((m.home_score + m.away_score) / 2 - avg)
+            self.league_avg = avg + self._alpha * ((home_score + away_score) / 2 - avg)
 
             self._season[0] += m.home_goals + m.away_goals
             self._season[1] += m.home_scoring_shots + m.away_scoring_shots

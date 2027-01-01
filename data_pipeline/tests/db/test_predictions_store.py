@@ -1,3 +1,4 @@
+import dataclasses
 from datetime import date, datetime, timedelta, timezone
 
 from db.fixtures import link_matches
@@ -97,3 +98,14 @@ def test_a_locked_rows_lineup_columns_are_untouched_by_upsert_live(db_conn):
     assert upsert_live(db_conn, [later], team_ids, NOW) == 0
     assert rows(db_conn, "SELECT home_lineup, away_lineup, lineup_source, lineup_notes, model_version FROM predictions") \
         == [(-12.5, 3.0, "sheet", [], "v")]
+
+
+def test_predicted_scores_are_stored_and_a_locked_tip_keeps_its_own(db_conn):
+    team_ids, _ = load_fixtures(db_conn, [fixture_game("f1", NOW - timedelta(hours=1)),
+                                          fixture_game("f2", NOW + timedelta(days=1))])
+    first = [dataclasses.replace(_pred(f), pred_total=170.5, margin_spread=42.5, rain_points=11.5) for f in ("f1", "f2")]
+    upsert_live(db_conn, first, team_ids, NOW - timedelta(days=1))
+    lock_started(db_conn, NOW)
+    upsert_live(db_conn, [dataclasses.replace(p, pred_total=150.0) for p in first], team_ids, NOW)
+    assert rows(db_conn, "SELECT fixture_id, pred_total, margin_spread, rain_points FROM predictions ORDER BY 1") == [
+        ("f1", 170.5, 42.5, 11.5), ("f2", 150.0, 42.5, 11.5)]
