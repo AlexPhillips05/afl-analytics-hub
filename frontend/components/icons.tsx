@@ -180,3 +180,18 @@ export const ExportIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M8 10V2M5 4.5l3-3 3 3M2 10.5V14h12v-3.5" />
   </Icon>
 );
+
+/** Hot: a solid flame with an open heart. */
+export const FlameIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path fill="currentColor" stroke="none" fillRule="evenodd"
+          d="M8.6 0.6C9 3.4 13.2 5.4 13.2 9.9C13.2 13.2 11 15.4 8 15.4C5 15.4 2.8 13.2 2.8 10.2C2.8 8 4 6.6 4.8 5.2C5.2 6.2 5.7 6.9 6.5 7.4C6.6 4.9 7 2.6 8.6 0.6ZM8.1 9C7.4 10.3 6.2 10.9 6.2 12.2C6.2 13.3 7 14 8 14C9 14 9.8 13.3 9.8 12.2C9.8 10.9 8.8 10.2 8.1 9Z" />
+  </Icon>
+);
+
+/** Cold: a six-armed snowflake. */
+export const SnowflakeIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon strokeWidth="1.5" {...p}>
+    <path d="M8 1.5V14.5M2.4 4.75 13.6 11.25M13.6 4.75 2.4 11.25M6.2 2.6 8 4.3 9.8 2.6M6.2 13.4 8 11.7 9.8 13.4M2.3 7.1 4.7 6.1 4.4 3.6M13.7 8.9 11.3 9.9 11.6 12.4M13.7 7.1 11.3 6.1 11.6 3.6M2.3 8.9 4.7 9.9 4.4 12.4" />
+  </Icon>
+);

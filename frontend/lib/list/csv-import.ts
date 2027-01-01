@@ -5,21 +5,23 @@
 import type { FantasyPlayerRow } from "@/lib/api";
 import { parseCsv } from "@/lib/draft/csv";
 import { normaliseName, teamKey } from "@/lib/draft/csv-import";
+import { isMark } from "@/lib/list/marks";
 import type { ListEntry } from "@/lib/list/types";
 
 export type ListSkipped = { line: number; player: string; reason: string };
 export type ListImport =
-  | { ok: true; entries: ListEntry[]; matched: number; skipped: ListSkipped[] }
+  /** `hasMarks`: the file has a mark column (hot / cold), so its marks replace the list's. */
+  | { ok: true; entries: ListEntry[]; matched: number; skipped: ListSkipped[]; hasMarks: boolean }
   | { ok: false; error: string };
 
-const HEADERS = { player: ["player", "name", "player name"], team: ["team", "club"], tier: ["tier"] };
+const HEADERS = { player: ["player", "name", "player name"], team: ["team", "club"], tier: ["tier"], mark: ["mark"] };
 
 export function importList(text: string, board: Pick<FantasyPlayerRow, "player_id" | "name" | "team">[]): ListImport {
   const table = parseCsv(text);
   if (table.length === 0) return { ok: false, error: "The file is empty." };
   const head = table[0].map(normaliseName);
   const col = (names: string[]) => head.findIndex((h) => names.includes(h));
-  const at = { player: col(HEADERS.player), team: col(HEADERS.team), tier: col(HEADERS.tier) };
+  const at = { player: col(HEADERS.player), team: col(HEADERS.team), tier: col(HEADERS.tier), mark: col(HEADERS.mark) };
   if (at.player < 0) return { ok: false, error: "The file needs a player (or name) column." };
 
   const byName = new Map<string, typeof board>();
@@ -49,8 +51,9 @@ export function importList(text: string, board: Pick<FantasyPlayerRow, "player_i
       if (lastTier !== null && tier > lastTier && entries.length > 0) entries.push({ kind: "tier", key: `t-import-${line}` });
       lastTier = tier;
     }
-    entries.push({ kind: "player", id: match.player_id, name: match.name });
+    const mark = at.mark >= 0 ? (cells[at.mark] ?? "").trim().toLowerCase() : "";
+    entries.push({ kind: "player", id: match.player_id, name: match.name, ...(isMark(mark) ? { mark } : {}) });
   });
   if (lineOf.size === 0) return { ok: false, error: "No players in the file match this season's board." };
-  return { ok: true, entries, matched: lineOf.size, skipped };
+  return { ok: true, entries, matched: lineOf.size, skipped, hasMarks: at.mark >= 0 };
 }

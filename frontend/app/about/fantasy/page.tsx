@@ -269,9 +269,15 @@ export default function AboutFantasyPage() {
           <strong>What it is.</strong>{" "}
           A page for ranking players your own way before the draft. It is saved in this browser, one list per
           season, so it needs no account and nothing is sent to the site. Drag a player to a new place (by mouse, or
-          press and hold on a phone), or type a rank in his box. Add tier breaks where you see a drop, start from the
-          model&apos;s order, the mock draft&apos;s market rank or a platform&apos;s ADP, and export the list as a CSV. Import that file again to
+          press and hold on a phone), or type a rank in his box. Add tier breaks where you see a drop, and start from the
+          model&apos;s order, the mock draft&apos;s market rank or a platform&apos;s ADP. Export the list as a CSV, and import that file again to
           bring the list back, here or in another browser.
+        </p>
+        <p>
+          <strong>Hot and cold.</strong>{" "}
+          Mark the players you like more with a flame and the ones you like less with a snowflake. Point at a row to find
+          both; on a phone, hold the player and let go. The marks are only notes: your order, your tiers and our
+          projections stay as they are. They show in draft mode too when you draft from My list.
         </p>
         <p>
           <strong>In draft mode.</strong>{" "}

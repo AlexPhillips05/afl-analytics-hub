@@ -87,10 +87,60 @@ const moveToTop = async (page: Page, id: string) => {
 };
 const tierRules = (page: Page) => page.locator("table td[data-tier]").filter({ hasText: "Tier 2" });
 
-test("tier break: add, persist, export, remove", async ({ page }) => {
+/** A player's options on a phone: hold the row, let go without moving. */
+async function holdRow(page: Page, id: string) {
+  const source = row(page, id);
+  await expect(source).toHaveClass(/select-none/);
+  await source.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const box = (await source.locator("th[scope=row]").boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + 100, y: box.y + box.height / 2 }] });
+  await page.waitForTimeout(450);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(page.getByRole("dialog")).toBeVisible();
+}
+async function addTierAfter(page: Page, id: string, isMobile: boolean) {
+  if (isMobile) {
+    await holdRow(page, id);
+    await page.getByRole("button", { name: "Add tier break below" }).click();
+  } else await row(page, id).getByRole("button", { name: /^Add tier break after / }).click();
+}
+
+test("hot and cold: marked, saved, and shown in draft mode's My list", async ({ page, isMobile }) => {
+  const before = await order(page);
+  const name = (await row(page, before[1]).getAttribute("aria-label"))!;
+  if (isMobile) {
+    await holdRow(page, before[1]);
+    await page.getByRole("button", { name: "Hot", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  } else {
+    await row(page, before[1]).hover();
+    await page.getByRole("button", { name: `Hot: ${name}` }).click();
+  }
+  await expect(row(page, before[1]).getByRole("img", { name: "Marked hot" })).toBeVisible();
+  expect(await order(page)).toEqual(before);
+  await page.reload();
+  await expect(row(page, before[1]).getByRole("img", { name: "Marked hot" })).toBeVisible();
+  await page.goto("/fantasy?draft=1");
+  await expect(async () => {
+    await page.getByRole("button", { name: "My list" }).first().click({ timeout: 2000 });
+    await expect(page.getByRole("img", { name: "Marked hot" })).toHaveCount(1, { timeout: 2000 });
+  }).toPass();
+});
+
+test("phones: the projected average shows without scrolling sideways", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phones only");
+  for (const width of [360, 375, 390, 412]) {
+    await page.setViewportSize({ width, height: 800 });
+    const head = (await page.getByRole("columnheader", { name: "Proj avg" }).boundingBox())!;
+    expect(head.x + head.width, `at ${width}px`).toBeLessThanOrEqual(width);
+  }
+});
+
+test("tier break: add, persist, export, remove", async ({ page, isMobile }) => {
   const before = await order(page);
   await expect(tierRules(page)).toHaveCount(0);
-  await row(page, before[1]).getByRole("button", { name: /^Add tier break after / }).click();
+  await addTierAfter(page, before[1], isMobile);
   await expect(tierRules(page)).toHaveCount(1);
   // A fixed Tier 1 head above the first row once there is a break.
   await expect(page.locator("tbody tr").first()).toHaveText("Tier 1");
@@ -140,10 +190,10 @@ test("Start from asks before replacing the list", async ({ page, isMobile }) => 
   await expect.poll(() => order(page)).toEqual(reseeded);
 });
 
-test("Import CSV: an exported list comes back, order and tier breaks included", async ({ page }) => {
+test("Import CSV: an exported list comes back, order and tier breaks included", async ({ page, isMobile }) => {
   const before = await order(page);
   await moveToTop(page, before[3]);
-  await row(page, before[3]).getByRole("button", { name: /^Add tier break after / }).click();
+  await addTierAfter(page, before[3], isMobile);
   await expect(tierRules(page)).toHaveCount(1);
   const saved = await order(page);
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export CSV" }).click()]);
