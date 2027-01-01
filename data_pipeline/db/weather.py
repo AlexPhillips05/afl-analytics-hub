@@ -19,6 +19,14 @@ def read_fixture_days(conn) -> pd.DataFrame:
                   ["fixture_id", "venue", "local_date"])
 
 
+def read_fixture_rain(conn, observed_only: bool = False) -> dict[str, float]:
+    """Rain on the day (mm) by fixture id: observed, else (unless `observed_only`) the latest forecast."""
+    with conn, conn.cursor() as cur:      # its own transaction: a failure here leaves the connection usable
+        cur.execute("SELECT fixture_id, rain_mm FROM fixture_weather WHERE rain_mm IS NOT NULL"
+                    + (" AND kind = 'observed'" if observed_only else ""))
+        return {fixture_id: float(mm) for fixture_id, mm in cur.fetchall()}
+
+
 def read_match_weather(conn, first_season: int) -> pd.DataFrame:
     """Played matches from `first_season` with their observed daily weather (NaN: roofed ground or no data)."""
     return _frame(conn, """

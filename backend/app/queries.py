@@ -9,7 +9,7 @@ _GAMES = """
            ht.name, at.name, tt.name, p.home_win_prob, p.pred_home_margin, p.locked_at IS NOT NULL,
            p.home_elo, p.away_elo, p.home_vai, p.away_vai, p.home_lineup, p.away_lineup, p.lineup_source, p.lineup_notes,
            m.home_goals * 6 + m.home_behinds, m.away_goals * 6 + m.away_behinds,
-           mt.home_win_prob, mt.pred_home_margin, w.kind, w.rain_mm, w.wind_kmh
+           mt.home_win_prob, mt.pred_home_margin, w.kind, w.rain_mm, w.wind_kmh, p.pred_total, p.margin_spread, p.rain_points
     FROM predictions p
     JOIN fixtures f ON f.id = p.fixture_id
     JOIN teams ht ON ht.id = f.home_team_id
@@ -26,6 +26,7 @@ GAME_FIELDS = (
     "away_team", "tip", "home_win_prob", "pred_home_margin", "locked", "home_elo", "away_elo",
     "home_vai", "away_vai", "home_lineup", "away_lineup", "lineup_source", "lineup_notes", "home_score", "away_score",
     "market_home_win_prob", "market_pred_home_margin", "weather_kind", "weather_rain_mm", "weather_wind_kmh",
+    "pred_total", "margin_spread", "rain_points",
 )
 
 

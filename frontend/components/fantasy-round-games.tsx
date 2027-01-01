@@ -12,7 +12,7 @@ import { TeamFields } from "@/components/team-fields";
 import { WetKeyItem, WetTag } from "@/components/wet-tag";
 import type { FantasyEstimate, FantasyFixture, FantasyRound, InjuryNote, Source } from "@/lib/api";
 import { InjuryKeyItem, InjuryTag } from "@/components/fantasy-injury-tag";
-import { capitalise, percent, tipMarginText } from "@/lib/format";
+import { capitalise, percent, resultScore, tipMarginText } from "@/lib/format";
 import {
   groupRound, roundGrid, roundLabel, roundScale, statusTag, type FantasyParams, type RoundGroup,
   type Scale,
@@ -92,11 +92,11 @@ function PlayerRow({ estimate, club, params, open, status, scale, positions, inj
   );
 }
 
-/** "CAR won 92–80", winner's score first; "Drawn 80–80" (as on the tips and Brownlow pages); null until played. */
+/** "CAR won 92–80", home score first; "Drawn 80–80" (as on the tips and Brownlow pages); null until played. */
 export function roundResultText(fixture: FantasyFixture, home: Team, away: Team): string | null {
   const { home_score: h, away_score: a } = fixture;
   if (h === null || a === null) return null;
-  return h === a ? `Drawn ${h}–${a}` : h > a ? `${home.code} won ${h}–${a}` : `${away.code} won ${a}–${h}`;
+  return resultScore(h, a, home.code, away.code);
 }
 
 type Outcome = "pending" | "correct" | "wrong" | "draw";

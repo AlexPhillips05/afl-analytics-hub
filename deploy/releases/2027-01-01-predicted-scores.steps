@@ -1,0 +1,3 @@
+# Predicted scores and margin ranges on the 2022-2026 backtest tips, then on this season's live tips
+pc python data_pipeline/seed_backtest.py
+pc python data_pipeline/predict_round.py

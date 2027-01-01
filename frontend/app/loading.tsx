@@ -13,12 +13,12 @@ export default function Loading() {
         {Array.from({ length: 9 }, (_, i) => (
           <div
             key={i}
-            className="breathe grid grid-cols-1 gap-2.5 border-t py-3 md:grid-cols-[11.5rem_minmax(0,1fr)_24rem] md:gap-x-4 md:py-2.5"
+            className="breathe grid grid-cols-1 gap-2.5 border-t py-3 lg:grid-cols-[11.5rem_minmax(0,1fr)_24rem] lg:gap-x-4 lg:py-2.5"
             style={{ animationDelay: `${i * 60}ms` }}
           >
-            <div className="h-5 w-32 bg-rule md:self-center" />
-            <div className="h-12 bg-rule md:h-11" />
-            <div className="h-9 w-28 bg-rule md:ml-2 md:self-center" />
+            <div className="h-5 w-32 bg-rule lg:self-center" />
+            <div className="h-12 bg-rule lg:h-11" />
+            <div className="h-9 w-28 bg-rule lg:ml-2 lg:self-center" />
           </div>
         ))}
       </div>

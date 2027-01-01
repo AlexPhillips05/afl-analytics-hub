@@ -19,6 +19,7 @@ import { buildPool, type DraftPool, leagueFrom } from "@/lib/draft/pool";
 import { type BestAvailable, bestAvailable, bestByOrder, bestTags, type DraftTeam, placeTeam } from "@/lib/draft/team";
 import type { DraftState } from "@/lib/draft/types";
 import { boardGroups, type BoardGroup, type FantasyParams, listHref, matchesSearch, mergeTaken, sortRows } from "@/lib/fantasy";
+import { marksOf } from "@/lib/list/marks";
 import { listGroups, orderedPlayers } from "@/lib/list/ranks";
 import { readList } from "@/lib/list/storage";
 import type { PreDraftList } from "@/lib/list/types";
@@ -120,6 +121,7 @@ export function DraftBoard({ board, params, detail, byes }: {
   const boardDraft: BoardDraft = {
     taken: new Set(view.shown.filter((r) => view.pool.status.get(r.player_id) === "taken").map((r) => r.player_id)),
     tags: bestTags(view.best),
+    marks: view.groups && list !== null ? marksOf(list.entries) : undefined,
     actions: (row) => view.pool.status.get(row.player_id) === "taken" ? (
       <button type="button" className={ROW_BUTTON} aria-label={`Undo taken: ${row.name}`}
               onClick={() => dispatch({ type: "unmark", playerId: row.player_id })}>Undo</button>

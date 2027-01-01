@@ -81,6 +81,10 @@
   --up: light-dark(#0b5d2b, #5bd283);
   --down: light-dark(#981b10, #ff8a7a);
 
+  /* The pre-draft list's hot and cold marks: the user's own notes, so never fluoro. The shapes differ too. */
+  --hot: light-dark(#c23a00, #ff8b4a);
+  --cold: light-dark(#0a6ea6, #7fcdf5);
+
   /* AFL Fantasy position chips (fantasy board): pastel fills, the same in both modes, with marker-ink type. The
      mid's pale yellow sits well off the fluoro marker, which stays the model's voice. In light mode an ink edge holds
      the pale fills against chalk (as pale club fields); on the dark ground they need none. */
@@ -130,6 +134,8 @@
   --color-focus: var(--focus);
   --color-up: var(--up);
   --color-down: var(--down);
+  --color-hot: var(--hot);
+  --color-cold: var(--cold);
   --color-pos-def: var(--pos-def);
   --color-pos-mid: var(--pos-mid);
   --color-pos-ruc: var(--pos-ruc);

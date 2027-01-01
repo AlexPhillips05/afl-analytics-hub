@@ -11,6 +11,9 @@ season's ladder (ladder/run.py, the same as project_ladder.py).
 When data/lineup_model.joblib (train_lineup.py) passed its gates, each game's Elo gap is shifted by the lineup adjustment (team sheets for the next round, expected
 lineups from the fantasy round projections for every other game).
 
+The predicted total and the margin range come from data/scores_model.joblib (train_scores.py); without it the tips are
+stored with neither. A game with 5mm+ of rain forecast has its total cut (train_scores_rain.py); the tip never changes.
+
 Usage (from the repo root, data_pipeline venv active; after load_matches.py and load_fixture.py):
     python data_pipeline/predict_round.py
 """
@@ -26,6 +29,7 @@ from db.matches import read_matches
 from db.predictions import lock_started, read_upcoming_fixtures, replace_elo_current, upsert_live
 from db.ratings import replace_rating_scale, replace_season_ratings
 from db.reference import sync_reference_data
+from db.weather import read_fixture_rain
 from elo.engine import EloEngine
 from elo.tuned import TUNED_CONFIG
 from layer2.artifact import load
@@ -33,6 +37,7 @@ from ladder.run import describe, project_season
 from lineups.run import tip_lineups
 from predictions.build import LIVE, MARGIN_INPUTS, apply_lineup, make_prediction, margin_inputs
 from predictions.rating_scale import points_per_elo
+from scores.live import ScoreFiller, add_scores, rain_or_none
 
 MODEL_PATH = Path(__file__).resolve().parent / "data" / "layer2_model.joblib"
 ELO_CONFIG_NAME = "TUNED_CONFIG"
@@ -70,6 +75,10 @@ def main() -> int:
                             lineup_notes=lineups[fid].notes if fid in lineups else None)
             for (fid, _, home, away, _), pre, margin in zip(upcoming, pres, margins["pred_home_margin"])
         ]
+        rain = rain_or_none(lambda: read_fixture_rain(conn))
+        predictions = add_scores(predictions, lambda m: [
+            filler.with_rain(filler.upcoming(home, away, venue, season), rain.get(fid))
+            for filler in [ScoreFiller(m.live, matches)] for fid, season, home, away, venue in upcoming])
         written = upsert_live(conn, predictions, team_ids, now)
         rated = replace_elo_current(conn, engine.ratings, team_ids, matches[-1].date, ELO_CONFIG_NAME)
         scale, scale_source = points_per_elo(model, TUNED_CONFIG)

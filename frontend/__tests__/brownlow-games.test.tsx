@@ -85,7 +85,7 @@ describe("BrownlowGames", () => {
 
   test("an upset names the winner, not the tipped club", () => {
     render(<BrownlowGames data={data([game("G1", { home_score: 70, away_score: 91 })])} asOf={16} />);
-    expect(screen.getByText("SYD won 91–70")).toBeInTheDocument();
+    expect(screen.getByText("SYD won 70–91")).toBeInTheDocument();
     expect(screen.getByText(/Tip BRI 62%/)).toBeInTheDocument();
     expect(screen.getByText("Wrong tip")).toBeInTheDocument();
   });
@@ -100,7 +100,8 @@ describe("BrownlowGames", () => {
   test("a club whose short name is its code shows it once", () => {
     render(<BrownlowGames data={data([game("G1", { home_team: "GWS" })])} asOf={16} />);
     const band = screen.getByRole("img", { name: /^GWS Giants/ });
-    expect(band.textContent?.match(/GWS/g)).toHaveLength(2); // the code, and its step-out copy; no short name
+    expect(band.textContent?.match(/GWS/g)).toHaveLength(2); // the code, and its step-out copy
+    expect(band).toHaveTextContent("Giants"); // the name, not the code a third time
   });
 
   test("column heads name the numbers once per grid column, Actual only once counted", () => {

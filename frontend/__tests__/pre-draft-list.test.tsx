@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -138,6 +138,65 @@ describe("PreDraftList", () => {
       handle.focus();
       await userEvent.keyboard(" ");
       expect(document.body.textContent).toMatch(/Bravo Two is over/);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+  test("hot and cold: marked from the row, one at a time, cleared by the same one, saved, undone, kept by a new order", async () => {
+    const { unmount } = render(<PreDraftList board={board} params={parseFantasyParams({})} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Hot: Bravo Two" }));
+    const bravo = () => within(screen.getByRole("row", { name: /Bravo Two/ }));
+    expect(bravo().getByRole("img", { name: "Marked hot" })).toBeInTheDocument();
+    expect(names()).toEqual(["a", "b", "c"]);
+    await userEvent.click(screen.getByRole("button", { name: "Cold: Bravo Two" }));
+    expect(bravo().queryByRole("img", { name: "Marked hot" })).toBeNull();
+    expect(bravo().getByRole("img", { name: "Marked cold" })).toBeInTheDocument();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await userEvent.click(screen.getByRole("button", { name: "Start from" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "2026 average" }));
+    expect(bravo().getByRole("img", { name: "Marked cold" })).toBeInTheDocument();
+    unmount();
+    render(<PreDraftList board={board} params={parseFantasyParams({})} />);
+    await screen.findByRole("row", { name: /Alpha One/ });
+    expect(bravo().getByRole("img", { name: "Marked cold" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cold: Bravo Two" }));
+    expect(bravo().queryByRole("img")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(bravo().getByRole("img", { name: "Marked cold" })).toBeInTheDocument();
+  });
+  test("touch screens: no hover buttons; hold and let go opens the options, a tap or a moved finger doesn't", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes("coarse"), media: q, addEventListener: () => {},
+      removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+      onchange: null })) as unknown as typeof window.matchMedia;
+    const wait = (ms: number) => act(() => new Promise<void>((done) => { setTimeout(done, ms); }));
+    try {
+      render(<PreDraftList board={board} params={parseFantasyParams({})} />);
+      const row = await screen.findByRole("row", { name: /Bravo Two/ });
+      expect(screen.queryByRole("button", { name: /^Hot: / })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Add tier break after / })).toBeNull();
+      const target = within(row).getByRole("rowheader");
+      const at = (x: number, y: number) => ({ touches: [{ clientX: x, clientY: y }] });
+      fireEvent.touchStart(target, at(100, 100));
+      fireEvent.touchEnd(target, { touches: [] });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      fireEvent.touchStart(target, at(100, 100));
+      fireEvent.touchMove(target, at(100, 140));
+      await wait(350);
+      fireEvent.touchEnd(target, { touches: [] });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      fireEvent.touchStart(target, at(100, 100));
+      await wait(350);
+      fireEvent.touchEnd(target, { touches: [] });
+      const sheet = within(screen.getByRole("dialog", { name: "Options for Bravo Two" }));
+      await wait(80); // dnd-kit swallows clicks for 50 ms after a lifted row is let go
+      await userEvent.click(sheet.getByRole("button", { name: "Cold" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(within(row).getByRole("img", { name: "Marked cold" })).toBeInTheDocument();
+      await userEvent.click(within(row).getByRole("button", { name: "Options for Bravo Two" }));
+      expect(screen.getByRole("button", { name: "Clear cold" })).toHaveAttribute("aria-pressed", "true");
+      await userEvent.click(screen.getByRole("button", { name: "Add tier break below" }));
+      expect(screen.getByText("Tier 2")).toBeInTheDocument();
     } finally {
       window.matchMedia = original;
     }

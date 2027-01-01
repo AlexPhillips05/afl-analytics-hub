@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { capitalise, gameTime, longDate, percent, percentOneDp, signedBits, tipMarginText } from "@/lib/format";
+import { capitalise, gameTime, longDate, marginRangeText, percent, percentOneDp, predictedScore, signedBits, tipMarginText } from "@/lib/format";
 
 test("percentages", () => {
   expect(percent(0.6151)).toBe("62%");
@@ -47,4 +47,29 @@ test("capitalise starts a phrase with a capital: the tip marker's margin line", 
   expect(capitalise("by 9 pts")).toBe("By 9 pts");
   expect(capitalise("a point either way")).toBe("A point either way");
   expect(capitalise("")).toBe("");
+});
+
+test("a predicted score is always the printed margin apart", () => {
+  expect(predictedScore(170, 14, true)).toEqual({ home: 92, away: 78 });
+  expect(predictedScore(170, -14, false)).toEqual({ home: 78, away: 92 });   // away tipped: its score on the right
+  for (let total = 140; total < 200; total += 0.7) {
+    for (let margin = 0.5; margin < 90; margin += 3.3) {
+      const s = predictedScore(total, -margin, false);
+      if ("each" in s) throw new Error("expected two scores");
+      expect(tipMarginText(-margin, false)).toMatch(new RegExp(`^by ${s.away - s.home} pts?$`));
+      expect(Math.abs(s.home + s.away - total)).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test("a near coin-flip has the same score each", () => {
+  expect(predictedScore(170.4, 0.3, true)).toEqual({ each: 85 });
+  expect(predictedScore(170.4, -1.2, true)).toEqual({ each: 85 });
+});
+
+test("the margin range reads from the other club to the tipped one", () => {
+  expect(marginRangeText(14, 43, "Geelong", "Collingwood", true)).toBe("Collingwood by 29 and Geelong by 57");
+  expect(marginRangeText(-14, 43, "Geelong", "Collingwood", false)).toBe("Collingwood by 29 and Geelong by 57");
+  expect(marginRangeText(50, 43, "Geelong", "Collingwood", true)).toBe("Geelong by 7 and Geelong by 93");
+  expect(marginRangeText(43, 43, "Geelong", "Collingwood", true)).toBe("a draw and Geelong by 86");
 });

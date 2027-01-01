@@ -278,6 +278,9 @@ model Prediction {
   tipTeamId      Int       @map("tip_team_id")
   homeWinProb    Float     @map("home_win_prob")
   predHomeMargin Float     @map("pred_home_margin")
+  predTotal      Float?    @map("pred_total") // predicted total points, both sides; null = no scores model
+  marginSpread   Float?    @map("margin_spread") // 10-90% margin range: points either side of pred_home_margin
+  rainPoints     Float?    @map("rain_points") // points already taken off pred_total for rain; null = none
   homeLineup     Float?    @map("home_lineup") // lineup adjustment in Elo points (beta x lineup delta); null = none
   awayLineup     Float?    @map("away_lineup")
   lineupSource   String?   @map("lineup_source") // "sheet", "expected" or "none"; null before the lineup model

@@ -82,8 +82,12 @@ export default async function PreDraftListPage({ searchParams }: { searchParams:
         <div className="flex min-w-0 grow basis-full flex-col gap-2 lg:basis-0">
           <h1 className="cond text-[1.75rem] leading-none sm:text-[2rem]">Pre-draft list · {board.season}</h1>
           <p className="max-w-[72ch] text-sm leading-6 text-muted">
-            Drag players into your order, or type a rank. Add tier breaks where you&apos;d change plans. Saved in this
-            browser; use it in draft mode as &ldquo;My list&rdquo;.
+            Drag players into your order, or type a rank. Add tier breaks where you&apos;d change plans, and mark the players
+            you&apos;re hot or cold on. Saved in this browser; use it in draft mode as &ldquo;My list&rdquo;.
+          </p>
+          {/* Touch screens have no hover, so say where the options are. */}
+          <p className="hidden max-w-[72ch] text-sm leading-6 font-semibold pointer-coarse:block">
+            Hold a player and drag to move them. Hold and let go to mark them hot or cold, or add a tier break.
           </p>
         </div>
       </div>

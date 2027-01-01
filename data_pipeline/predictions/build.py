@@ -21,6 +21,9 @@ class Prediction:
     away_lineup: float | None = None
     lineup_source: str | None = None     # "sheet", "expected", "none"; None without the lineup model
     lineup_notes: list[dict] | None = None
+    pred_total: float | None = None       # both sides' points (None: no scores model)
+    margin_spread: float | None = None    # 10-90% margin range: points either side of pred_home_margin
+    rain_points: float | None = None      # points already taken off pred_total for rain (None: none)
 
 
 def apply_lineup(pre: dict[str, float], home_lineup: float | None, away_lineup: float | None) -> dict:

@@ -30,7 +30,7 @@ test("shows the season's record, labelled as a backtest, with a link to the defi
 test("shows total bits as well as bits per game", () => {
   render(<RecordBar accuracy={BACKTEST_2026} />);
 
-  expect(screen.getByText("Total bits").previousElementSibling).toHaveTextContent("47.2"); // 0.2164 x 218
+  expect(screen.getByText("Total bits").previousElementSibling).toHaveTextContent("47.18"); // 0.2164 x 218
   expect(screen.getByText("Bits per game").previousElementSibling).toHaveTextContent("0.216");
 });
 
@@ -81,8 +81,8 @@ test("the bookmakers' record is hidden until its button is pressed, then sits be
   const group = screen.getAllByRole("group", { name: "Bookmakers" })[0];
   expect(group).toHaveTextContent("162/218");
   expect(group).toHaveTextContent("74.3%");    // 162 / 218
-  expect(group).toHaveTextContent("25.0");     // MAE
-  expect(group).toHaveTextContent("53.6");     // total bits: 0.2459 x 218
+  expect(group).toHaveTextContent("24.96");     // MAE
+  expect(group).toHaveTextContent("53.61");     // total bits: 0.2459 x 218
   expect(group).toHaveTextContent("0.246");    // bits per game: the same five figures as ours
   expect(screen.getByText("157/218")).toBeInTheDocument();    // ours unchanged
   expect(localStorage.getItem("btp-record-bookmakers")).toBe("show");

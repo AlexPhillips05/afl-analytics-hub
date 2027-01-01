@@ -8,15 +8,15 @@ const one = (v: number | null | undefined) => (v === null || v === undefined ? "
 
 export function listCsv(lines: ListLine[]): string {
   const head = ["rank", "player", "team", "positions", "pos_rank", "tier", "avg", "games", "total", "vorp", "last_avg",
-    ...ADP_PLATFORMS.map((p) => `adp_${p.id}`)];
+    ...ADP_PLATFORMS.map((p) => `adp_${p.id}`), "mark"];
   const body = lines.flatMap((l) => {
     if (l.kind === "tier") return [];
     const r = l.row;
-    if (r === null) return [["", l.entry.name, "", "", "", l.tier, "", "", "", "", "", ...ADP_PLATFORMS.map(() => "")]];
+    if (r === null) return [["", l.entry.name, "", "", "", l.tier, "", "", "", "", "", ...ADP_PLATFORMS.map(() => ""), l.entry.mark ?? ""]];
     return [[l.rank ?? "", r.name, team(r.team).name, r.positions.join("/"),
       l.posRanks.map(posRankLabel).join("/"), l.tier, one(r.expected_season_avg),
       one(r.expected_games_remaining), Math.round(r.expected_season_total), one(r.vorp), one(r.last_season_avg),
-      ...ADP_PLATFORMS.map((p) => one(r.adp?.[p.id]))]];
+      ...ADP_PLATFORMS.map((p) => one(r.adp?.[p.id])), l.entry.mark ?? ""]];
   });
   return toCsv([head, ...body]);
 }

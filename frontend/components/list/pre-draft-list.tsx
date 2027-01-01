@@ -10,9 +10,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ClubChip } from "@/components/club-swatch";
 import { headBase, linkClass, ruled } from "@/components/fantasy-board";
-import { ListRow, NewTag, PLAYER_CELL, RANK_CELL, useCoarsePointer } from "@/components/list/list-row";
+import { ListRow, NewTag, PLAYER_CELL, RANK_CELL, TIGHT, useCoarsePointer } from "@/components/list/list-row";
 import { ListToolbar, nextLimit, useAdpPlatform, useShowByes, useShowLimit } from "@/components/list/list-toolbar";
 import { FirstTierRule, LIST_COLUMNS, TierRule } from "@/components/list/tier-rule";
+import { PlayerSheet } from "@/components/list/player-sheet";
+import { HOLD_TOLERANCE, LIFT_MS, useHold } from "@/components/list/use-hold";
 import { usePreDraftList } from "@/components/list/use-pre-draft-list";
 import { Notice } from "@/components/notice";
 import { TopScrollbar } from "@/components/top-scrollbar";
@@ -23,9 +25,10 @@ import { download } from "@/lib/download";
 import { type FantasyParams, listHref, matchesSearch } from "@/lib/fantasy";
 import { listCsv, listFileName } from "@/lib/list/csv";
 import { importList, type ListSkipped } from "@/lib/list/csv-import";
+import { marksOf, withMarks } from "@/lib/list/marks";
 import { listLines } from "@/lib/list/ranks";
 import { type ListSort, type ListSortKey, nextSort, SORT_LABELS, sortLines } from "@/lib/list/sort";
-import { entryId } from "@/lib/list/types";
+import { entryId, type ListEntry, type Mark } from "@/lib/list/types";
 import { team } from "@/lib/teams";
 
 const HEAD = `${ruled} ${headBase} px-2 text-muted`;
@@ -57,6 +60,9 @@ export function PreDraftList({ board, params, byes = {} }: {
   const [showByes, setShowByes] = useShowByes();
   const coarse = useCoarsePointer();
   const [active, setActive] = useState<string | null>(null);
+  // The player whose options are open (touch screens).
+  const [options, setOptions] = useState<string | null>(null);
+  const hold = useHold(setOptions);
   const [flash, setFlash] = useState<string | null>(null);
   // A view-only sort by a column (null = the list's own order).
   const [sort, setSort] = useState<ListSort>(null);
@@ -94,7 +100,7 @@ export function PreDraftList({ board, params, byes = {} }: {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     // A short press lifts the row, so a swipe still scrolls the page.
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: LIFT_MS, tolerance: HOLD_TOLERANCE } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const onDragEnd = ({ active: a, over }: DragEndEvent) => {
@@ -107,10 +113,12 @@ export function PreDraftList({ board, params, byes = {} }: {
     // A rank past the rows drawn would move him out of sight: draw enough rows to show where he went.
     if (limit !== null && !params.q && rank > limit) setLimit(nextLimit(rank));
     setFlash(playerId);
-    requestAnimationFrame(() => document.querySelector(`[data-player="${CSS.escape(playerId)}"]`)
+    // His pinned cell, not the row: a row wider than the screen would scroll the table sideways as well.
+    requestAnimationFrame(() => document.querySelector(`[data-player="${CSS.escape(playerId)}"] th`)
       ?.scrollIntoView?.({ block: "center", behavior: "smooth" }));
   }, [dispatch, rowOf, limit, params.q, setLimit]);
   const onAddTier = useCallback((id: string) => dispatch({ type: "addTier", afterId: id, key: tierKey() }), [dispatch]);
+  const onMark = useCallback((id: string, mark: Mark) => dispatch({ type: "mark", id, mark }), [dispatch]);
   const onRemove = useCallback((id: string) => dispatch({ type: "remove", id }), [dispatch]);
   const onSort = useCallback((key: ListSortKey) => setSort((s) => nextSort(s, key)), []);
   // Copies the sorted order (every player, whatever the filter) into the list; tier breaks go, as with Start from.
@@ -127,6 +135,7 @@ export function PreDraftList({ board, params, byes = {} }: {
   // Filtered views hide tier breaks, so the fixed "Tier 1" head goes with them.
   const hasTiers = !filtered && sort === null && lines.some((l) => l.kind === "tier");
   const noAdp = board.players.every((r) => ADP_PLATFORMS.every((p) => adpOf(r, p.id) === null));
+  const option = state.entries.find((e) => e.kind === "player" && e.id === options) as Extract<ListEntry, { kind: "player" }> | undefined;
   const lifted = active === null ? undefined : rowOf.get(active);
   return (
     <div className="flex flex-col gap-3">
@@ -152,7 +161,9 @@ export function PreDraftList({ board, params, byes = {} }: {
                      const out = importList(await file.text(), board.players);
                      if (!out.ok) { setImported({ error: out.error }); return; }
                      if (!window.confirm(`Replace your list with the ${out.matched} players in ${file.name}? You can undo this.`)) return;
-                     dispatch({ type: "import", entries: out.entries, rows: board.players });
+                     // A file without a mark column only sets the order: the marks stay.
+                     const entries = out.hasMarks ? out.entries : withMarks(out.entries, marksOf(state.entries));
+                     dispatch({ type: "import", entries, rows: board.players });
                      setImported({ fileName: file.name, matched: out.matched, skipped: out.skipped });
                    }} />
       {imported ? <ImportNote result={imported} onClose={() => setImported(null)} /> : null}
@@ -186,11 +197,11 @@ export function PreDraftList({ board, params, byes = {} }: {
                 <tr>
                   <th scope="col" className={`${HEAD} ${RANK_CELL} pl-0 text-right`}>Rank</th>
                   <th scope="col" className={`${HEAD} ${PLAYER_CELL} pl-7 text-left`}>Player</th>
-                  <th scope="col" className={`${HEAD} px-0`}><span className="sr-only">Add a tier break</span></th>
-                  <th scope="col" className={`${HEAD} text-left`}>Pos</th>
+                  {coarse ? null : <th scope="col" className={`${HEAD} px-0`}><span className="sr-only">Mark hot or cold, or add a tier break</span></th>}
+                  <th scope="col" className={`${ruled} ${headBase} ${TIGHT} text-left text-muted`}>Pos</th>
+                  <SortHead column="avg" label="Proj avg" sort={sort} onSort={onSort} tight />
                   <th scope="col" title="Place at each of his positions by projected average, whatever your order"
                       className={`${HEAD} text-left`}>Pos rank</th>
-                  <SortHead column="avg" label="Proj avg" sort={sort} onSort={onSort} />
                   <SortHead column="games" label={"Games"} sort={sort} onSort={onSort} />
                   <SortHead column="total" label={"Total"} sort={sort} onSort={onSort} />
                   <SortHead column="vorp" label={"VORP"} sort={sort} onSort={onSort} />
@@ -201,7 +212,7 @@ export function PreDraftList({ board, params, byes = {} }: {
                   </SortHead>
                 </tr>
               </thead>
-              <tbody>
+              <tbody {...(coarse ? hold : {})}>
                 {hasTiers ? <FirstTierRule /> : null}
                 {shownLines.map((l) => (l.kind === "tier" ? (
                   <TierRule key={l.key} id={l.key} tier={l.tier} onRemove={() => dispatch({ type: "remove", id: l.key })} />
@@ -209,7 +220,7 @@ export function PreDraftList({ board, params, byes = {} }: {
                   <ListRow key={l.entry.id} line={l} platform={platform} isNew={state.added.includes(l.entry.id)}
                            flash={flash === l.entry.id} onRank={toRank} lastSeason={lastSeason} coarse={coarse} fixed={sort !== null}
                            bye={showByes && l.row ? byeLabel(byes[l.row.team]) : null}
-                           onAddTier={onAddTier} onRemove={onRemove} />
+                           onAddTier={onAddTier} onMark={onMark} onOptions={setOptions} onRemove={onRemove} />
                 )))}
                 {visible.length === 0 ? (
                   <tr>
@@ -246,6 +257,11 @@ export function PreDraftList({ board, params, byes = {} }: {
           ) : null}
         </DragOverlay>
       </DndContext>
+      {option ? (
+        <PlayerSheet key={option.id} name={option.name} club={rowOf.get(option.id)?.team} mark={option.mark}
+                     onMark={(mark) => onMark(option.id, mark)} onAddTier={sort === null ? () => onAddTier(option.id) : undefined}
+                     onClose={() => setOptions(null)} />
+      ) : null}
       <p id="list-how-to" className="sr-only">Drag a row by its handle, or focus the handle and press Space, the arrow keys, then Space. Or type a rank.</p>
     </div>
   );
@@ -284,19 +300,21 @@ function ImportNote({ result, onClose }: {
 
 /** A sortable column head: a button (the list's own order is the default, so these sort the view, not the URL),
  * inked with ▼ / ▲ while it sorts; the board's sort heads in look. */
-function SortHead({ column, label, sort, onSort, title, children }: {
+function SortHead({ column, label, sort, onSort, title, tight = false, children }: {
   column: ListSortKey; label: string; sort: ListSort; onSort: (key: ListSortKey) => void; title?: string;
+  /** Two lines and little padding on phones, for the column that must show without scrolling. */
+  tight?: boolean;
   children?: React.ReactNode;
 }) {
   const active = sort?.key === column ? sort.dir : null;
   return (
     <th scope="col" title={title} aria-sort={active === null ? undefined : active === "desc" ? "descending" : "ascending"}
-        className={`${HEAD} text-right ${active ? "text-ink" : ""}`}>
+        className={`${ruled} ${headBase} ${tight ? TIGHT : "px-2"} text-right ${active ? "text-ink" : "text-muted"}`}>
       <button type="button" onClick={() => onSort(column)}
               className="inline-flex items-end justify-end gap-0.5 uppercase
                 transition-colors duration-150 hover:text-ink
                 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-        <span>{label}{children ? <> {children}</> : null}</span>
+        <span className={tight ? "max-sm:w-min max-sm:text-right max-sm:whitespace-normal" : ""}>{label}{children ? <> {children}</> : null}</span>
         {active ? <span aria-hidden="true" className="pb-px text-[0.625rem]">{active === "desc" ? "▼" : "▲"}</span> : null}
       </button>
     </th>

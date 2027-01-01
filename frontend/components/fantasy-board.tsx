@@ -9,6 +9,8 @@ import { FantasyPlayerToggle } from "@/components/fantasy-player-toggle";
 import { PIN_EDGE } from "@/components/pin-edge";
 import { InjuryKeyItem, InjuryTag } from "@/components/fantasy-injury-tag";
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";
+import { MarkIcon } from "@/components/list/mark-icon";
+import type { Mark } from "@/lib/list/types";
 import { FantasyRangeBar } from "@/components/fantasy-range-bar";
 import { TopScrollbar } from "@/components/top-scrollbar";
 import { FantasyPeriod } from "@/components/fantasy-settings";
@@ -156,6 +158,8 @@ export type BoardDraft = {
   taken: ReadonlySet<string>;
   /** "Best DEF" and the like, per player. */
   tags: ReadonlyMap<string, string[]>;
+  /** The user's hot and cold marks, when the board is their own list. */
+  marks?: ReadonlyMap<string, Mark>;
   /** The Taken / Draft buttons, at the start of the pinned cell. */
   actions: (row: FantasyPlayerRow) => ReactNode;
 };
@@ -181,8 +185,8 @@ function BestTags({ tags }: { tags: string[] }) {
   );
 }
 
-function PlayerCell({ row, rank, taken, tags, actions, params, open }: {
-  row: FantasyPlayerRow; rank: number | null; taken: boolean; tags: string[]; actions?: ReactNode;
+function PlayerCell({ row, rank, taken, tags, mark, actions, params, open }: {
+  row: FantasyPlayerRow; rank: number | null; taken: boolean; tags: string[]; mark?: Mark; actions?: ReactNode;
   params: FantasyParams; open: boolean;
 }) {
   const club = clubFor(row.team);
@@ -224,6 +228,7 @@ function PlayerCell({ row, rank, taken, tags, actions, params, open }: {
             {taken ? <span className="sr-only">, taken</span> : null}
             {row.injury ? <InjuryTag note={row.injury} /> : null}
           </span>
+          {mark ? <span className="self-center"><MarkIcon mark={mark} /></span> : null}
         </span>
         <BestTags tags={tags} />
         {/* The details toggle, at the pinned cell's right so it stays on screen when phones scroll the board. */}
@@ -248,8 +253,8 @@ function LastSeasonCell({ row, season }: { row: FantasyPlayerRow; season: number
   );
 }
 
-function PlayerRow({ row, rank, taken, tags, actions, index, scale, params, marks, bye, open, rangeWidth, season, hundred }: {
-  row: FantasyPlayerRow; rank: number | null; taken: boolean; tags: string[]; actions?: ReactNode; index: number; scale: Scale; params: FantasyParams; marks: boolean; bye: string | null;
+function PlayerRow({ row, rank, taken, tags, mark, actions, index, scale, params, marks, bye, open, rangeWidth, season, hundred }: {
+  row: FantasyPlayerRow; rank: number | null; taken: boolean; tags: string[]; mark?: Mark; actions?: ReactNode; index: number; scale: Scale; params: FantasyParams; marks: boolean; bye: string | null;
   open: boolean; rangeWidth: string; season: number; hundred: boolean;
 }) {
   const totalRange = row.season_total_p10 === row.season_total_p90
@@ -263,7 +268,7 @@ function PlayerRow({ row, rank, taken, tags, actions, index, scale, params, mark
           taken ? "[&>td]:text-muted" : "",
           // Two-line draft rows (below 1024px): the figures sit level with the name, not between the lines.
           actions ? "max-lg:[&>td]:pt-2.5 max-lg:[&>td]:align-top" : ""].join(" ").trim() || undefined}>
-      <PlayerCell row={row} rank={rank} taken={taken} tags={tags} actions={actions} params={params} open={open} />
+      <PlayerCell row={row} rank={rank} taken={taken} tags={tags} mark={mark} actions={actions} params={params} open={open} />
       <td className={`${ruled} px-2 py-1`}><PositionTags row={row} marks={marks} bye={bye} /></td>
       <td className={`${num} pl-2 sm:pl-3`}>
         <span className="cond text-lg leading-none">
@@ -452,7 +457,7 @@ export function FantasyBoardTable({ board, params, detail, rows, draft, groups, 
                   <Fragment key={row.player_id}>
                     <PlayerRow row={row} rank={rankOf.get(row.player_id) ?? null}
                                taken={takenIds.has(row.player_id)} tags={draft?.tags.get(row.player_id) ?? []}
-                               actions={draft?.actions(row)} index={g.start + i} scale={scale} params={params}
+                               mark={draft?.marks?.get(row.player_id)} actions={draft?.actions(row)} index={g.start + i} scale={scale} params={params}
                                marks={marks} bye={byeLabel(byes[row.team])} open={open} rangeWidth={rangeWidth} season={board.season}
                                hundred={hundred} />
                     {/* Renders only while he is open, opening (a placeholder until his details arrive) or closing. */}

@@ -9,21 +9,26 @@ import { ClubChip } from "@/components/club-swatch";
 import { ruled, num } from "@/components/fantasy-board";
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";
 import { GripIcon } from "@/components/list/grip-icon";
+import { MarkGlyph, MarkIcon } from "@/components/list/mark-icon";
 import { PIN_EDGE } from "@/components/pin-edge";
 import { adpOf, type AdpPlatform } from "@/lib/adp";
 import { formatVorp, PHONE_NAME_BUDGET, positionTags, shortName } from "@/lib/fantasy";
+import { MARK_LABELS } from "@/lib/list/marks";
 import { type ListLine, posRankLabel } from "@/lib/list/ranks";
+import type { Mark } from "@/lib/list/types";
 import { team } from "@/lib/teams";
 
 const DASH = "–";
 
-/** The rank cell: pinned at the left on phones (with the strip to its left painted): 48px there, 56px from 640px. */
-export const RANK_CELL = `w-12 min-w-12 pr-2 sm:w-14 sm:min-w-14 sm:pr-1 max-sm:sticky max-sm:left-0 max-sm:z-[2] max-sm:bg-ground ${PIN_EDGE}`;
-/** The player cell: pinned beside the rank box on phones (offset by its 48px), at the left edge from 640px. */
+/** The rank cell: pinned at the left on phones (with the strip to its left painted): 44px there, 56px from 640px. */
+export const RANK_CELL = `w-11 min-w-11 pr-1 sm:w-14 sm:min-w-14 sm:pr-1 max-sm:sticky max-sm:left-0 max-sm:z-[2] max-sm:bg-ground ${PIN_EDGE}`;
 /** A row under the pointer: every cell (the pinned ones too) on an opaque 5% ink tint over the ground, so the row
  * reads as one thing to grab. Hover-capable pointers only (Tailwind's hover); the handle inks with it. */
 const ROW_HOVER = "hover:[&>*]:bg-[color-mix(in_srgb,var(--ink)_5%,var(--ground))]";
-export const PLAYER_CELL = "sticky left-0 z-[2] bg-ground max-sm:left-12";
+/** The player cell: pinned beside the rank box on phones (offset by its 44px), at the left edge from 640px. */
+export const PLAYER_CELL = "sticky left-0 z-[2] bg-ground max-sm:left-11";
+/** Side padding of the position and projected average cells: tight on phones, so the average shows without scrolling. */
+export const TIGHT = "px-1 sm:px-2";
 const one = (v: number | null | undefined) => (v === null || v === undefined ? DASH : v.toFixed(1));
 
 /** Whether the main pointer is a finger: then press-and-hold anywhere on the row lifts it. Read once by the list (not
@@ -92,7 +97,9 @@ function Name({ name }: { name: string }) {
 type RowProps = {
   line: Extract<ListLine, { kind: "player" }>; platform: AdpPlatform; isNew: boolean; flash: boolean; lastSeason: number;
   coarse: boolean; onRank: (id: string, rank: number) => void; onAddTier: (id: string) => void;
-  onRemove: (id: string) => void;
+  onMark: (id: string, mark: Mark) => void; onRemove: (id: string) => void;
+  /** Opens the player's options (touch screens: also by holding the row, components/list/use-hold.ts). */
+  onOptions: (id: string) => void;
   /** The list is shown sorted by a column: no drag handle and no "+ Tier" (the order shown isn't the list's). */
   fixed: boolean;
   /** His club's bye ("Bye 14"), when the list shows byes. */
@@ -100,7 +107,8 @@ type RowProps = {
 };
 
 /**
- * One player on the list: rank box, then the pinned cell (drag handle, chip, name), then "+ Tier" and his figures.
+ * One player on the list: rank box, then the pinned cell (drag handle, chip, name), then (with a mouse) hot, cold and "+ Tier" on the hovered
+ * row, and his figures. Touch screens have no such column: holding the row opens the same choices.
  * Memoised, with callbacks that take his id, so a change elsewhere in the list doesn't re-render every row. dnd-kit
  * re-renders every sortable row when a drag starts, so the row is split: this thin part takes the drag state and the
  * memoised cells below skip that re-render.
@@ -120,7 +128,7 @@ export const ListRow = memo(function ListRow(props: RowProps) {
   );
 }, (a, b) => a.platform === b.platform && a.isNew === b.isNew && a.flash === b.flash && a.lastSeason === b.lastSeason
   && a.coarse === b.coarse && a.fixed === b.fixed && a.bye === b.bye && a.onRank === b.onRank && a.onAddTier === b.onAddTier
-  && a.onRemove === b.onRemove && sameLine(a.line, b.line));
+  && a.onMark === b.onMark && a.onOptions === b.onOptions && a.onRemove === b.onRemove && sameLine(a.line, b.line));
 
 type CellProps = RowProps & {
   handleRef: (el: HTMLElement | null) => void;
@@ -128,11 +136,12 @@ type CellProps = RowProps & {
 };
 
 /** A row's cells. dnd-kit keeps the handle's ref, attributes and listeners stable for rows not being dragged. */
-const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onRank, onAddTier, onRemove, handleRef,
-  handle, listeners, fixed, bye }: CellProps) {
+const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onRank, onAddTier, onMark, onOptions, onRemove, handleRef,
+  handle, listeners, fixed, bye, coarse }: CellProps) {
   const { id, name } = line.entry;
   const row = line.row;
   const off = row === null;
+  const mark = line.entry.mark;
   return (
     <>
       {/* Phones pin the rank box with the player cell, so the user's rank stays in view as the row scrolls to ADP. */}
@@ -140,7 +149,7 @@ const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onR
       <th scope="row" className={`${ruled} ${PLAYER_CELL} py-1 pr-2 pl-0 text-left font-normal`}>
         <span className="flex w-[10rem] items-center gap-1.5 sm:w-auto sm:min-w-[11.5rem] sm:gap-2 lg:min-w-[13.5rem]">
           {/* The handle leads the pinned cell, so it stays in reach when the row scrolls sideways. */}
-          <button type="button" ref={handleRef} aria-label={`Move ${name}`} {...handle} {...listeners}
+          <button type="button" ref={handleRef} data-grip="" aria-label={`Move ${name}`} {...handle} {...listeners}
                   // While sorted the handle keeps its room (names stay in one column) but can't be used or reached.
                   disabled={fixed} tabIndex={fixed ? -1 : handle.tabIndex} aria-hidden={fixed || undefined}
                   className={`${fixed ? "invisible" : ""} -mr-1 flex size-6 shrink-0 pointer-coarse:-ml-2 pointer-coarse:h-10 pointer-coarse:w-8 cursor-grab touch-none items-center justify-center text-muted
@@ -155,24 +164,38 @@ const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onR
             {isNew ? <NewTag /> : null}
             {off ? <span className="text-xs text-muted">Not on the board</span> : null}
           </span>
+          {mark ? <span className="shrink-0 max-sm:-mr-2 max-sm:-ml-1"><MarkIcon mark={mark} /></span> : null}
+          {/* Holding a row isn't possible with a screen reader, so the same options have a button there. */}
+          {coarse ? <button type="button" className="sr-only" onClick={() => onOptions(id)}>Options for {name}</button> : null}
         </span>
       </th>
-      {/* Straight after the pinned name but not pinned, so on phones it scrolls away and leaves room for the figures.
-          Shown on the hovered or focused row (always on touch screens, which can't hover), so it doesn't repeat down
-          every row. */}
-      <td className={`${ruled} py-1`}>
-        {fixed ? null : (
-          <button type="button" aria-label={`Add tier break after ${name}`} title="Add a tier break after this player"
-                  onClick={() => onAddTier(id)}
-                  className="flex h-6 items-center px-1.5 pointer-coarse:h-10 text-xs font-semibold whitespace-nowrap text-muted
-                    opacity-0 transition-[color,opacity] duration-150 group-hover:opacity-100 group-focus-within:opacity-100
-                    pointer-coarse:opacity-100 hover:text-ink
-                    focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
-            + Tier
-          </button>
-        )}
-      </td>
-      <td className={`${ruled} px-2 py-1`}>
+      {/* Shown on the hovered or focused row, so it doesn't repeat down every row. */}
+      {coarse ? null : (
+        <td className={`${ruled} py-1`}>
+          <span className="flex items-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+            {(["hot", "cold"] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={mark === m} aria-label={`${MARK_LABELS[m]}: ${name}`}
+                      title={mark === m ? `Clear ${MARK_LABELS[m].toLowerCase()}` : `Mark ${MARK_LABELS[m].toLowerCase()}`}
+                      onClick={() => onMark(id, m)}
+                      className="flex size-6 items-center justify-center aria-pressed:ring-[1.5px] aria-pressed:ring-ink aria-pressed:ring-inset
+                        hover:bg-[color-mix(in_srgb,var(--ink)_10%,transparent)]
+                        focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
+                <MarkGlyph mark={m} />
+              </button>
+            ))}
+            {fixed ? null : (
+              <button type="button" aria-label={`Add tier break after ${name}`} title="Add a tier break after this player"
+                      onClick={() => onAddTier(id)}
+                      className="flex h-6 items-center px-1.5 text-xs font-semibold whitespace-nowrap text-muted
+                        transition-colors duration-150 hover:text-ink
+                        focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
+                + Tier
+              </button>
+            )}
+          </span>
+        </td>
+      )}
+      <td className={`${ruled} ${TIGHT} py-1`}>
         {row ? (
           <span className="flex items-center gap-1.5"><FantasyPositionTags positions={positionTags(row)} /><ByeTag label={bye} /></span>
         ) : (
@@ -184,10 +207,10 @@ const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onR
           </button>
         )}
       </td>
+      <td className={`${ruled} ${TIGHT} py-1 text-right whitespace-nowrap tabular-nums`}>{row ? <span className="cond text-lg leading-none">{one(row.expected_season_avg)}</span> : ""}</td>
       <td className={`${ruled} px-2 py-1 text-sm whitespace-nowrap`}>
         {line.posRanks.length > 0 ? <span>{line.posRanks.map(posRankLabel).join(" · ")}</span> : null}
       </td>
-      <td className={num}>{row ? <span className="cond text-lg leading-none">{one(row.expected_season_avg)}</span> : ""}</td>
       <td className={num}>{row ? row.expected_games_remaining.toFixed(1) : ""}</td>
       <td className={num}>{row ? Math.round(row.expected_season_total).toLocaleString("en-AU") : ""}</td>
       <td className={num}>{row ? formatVorp(row.vorp) : ""}</td>
@@ -196,7 +219,7 @@ const RowCells = memo(function RowCells({ line, platform, isNew, lastSeason, onR
     </>
   );
 }, (a, b) => a.platform === b.platform && a.isNew === b.isNew && a.lastSeason === b.lastSeason && a.fixed === b.fixed && a.bye === b.bye
-  && a.onRank === b.onRank
+  && a.coarse === b.coarse && a.onMark === b.onMark && a.onOptions === b.onOptions && a.onRank === b.onRank
   && a.onAddTier === b.onAddTier && a.onRemove === b.onRemove && a.handleRef === b.handleRef && a.handle === b.handle
   && a.listeners === b.listeners && sameLine(a.line, b.line));
 

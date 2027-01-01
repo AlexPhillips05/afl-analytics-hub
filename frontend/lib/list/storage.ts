@@ -1,5 +1,6 @@
 // The pre-draft list in localStorage, one key per season, validated on read like the draft state (lib/draft/storage.ts).
 import { type DraftNotice, type KeyValueStore } from "@/lib/draft/storage";
+import { isMark } from "@/lib/list/marks";
 import { LIST_SOURCES } from "@/lib/list/seed";
 import type { ListEntry, PreDraftList } from "@/lib/list/types";
 
@@ -28,7 +29,12 @@ export function parseList(value: unknown, season?: number): PreDraftList | null 
   }
   const ids = (value.entries as ListEntry[]).map((e) => (e.kind === "player" ? e.id : `tier:${e.key}`));
   if (new Set(ids).size !== ids.length) return null;
-  return value as PreDraftList;
+  // An unknown mark is dropped, never a reason to lose the list.
+  const entries = (value.entries as ListEntry[]).map((e) => {
+    if (e.kind === "tier" || e.mark === undefined || isMark(e.mark)) return e;
+    return { kind: e.kind, id: e.id, name: e.name };
+  });
+  return { ...(value as PreDraftList), entries };
 }
 
 export function readList(season: number, store: KeyValueStore | null = browserStore()):

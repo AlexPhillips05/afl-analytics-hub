@@ -44,6 +44,9 @@ class Game(BaseModel):
     tip: str
     home_win_prob: float
     pred_home_margin: float
+    pred_total: float | None = None      # predicted points, both sides; null: none stored
+    margin_spread: float | None = None   # 10-90% margin range: points either side of pred_home_margin; null: none
+    rain_points: float | None = None     # points already taken off pred_total for rain; null: none
     locked: bool                  # frozen at first bounce; never changes after
     home_elo: float               # the working behind the tip: pre-game Elo ratings and Venue Adjustment Index values
     away_elo: float               # (home_win_prob = 1 / (1 + 10^(-((home_elo + home_vai + home_lineup) - (away_elo + away_vai + away_lineup)) / 400)))

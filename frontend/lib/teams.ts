@@ -7,6 +7,7 @@ import { deltaE } from "@/lib/color";
 export type Team = {
   name: string; // full display name, e.g. "Western Bulldogs"
   short: string; // for tight spaces, e.g. "Bulldogs"
+  barName?: string; // the name in the tip bars, where `short` would only repeat the code ("Giants")
   code: string; // three letters, e.g. "WBD"
   colour: string; // primary club colour, "#rrggbb"
   clash: string; // the club's second colour, worn when its primary is too close to the other club's (see fieldColours)
@@ -22,7 +23,7 @@ export const TEAMS: Record<string, Team> = {
   Fremantle: { name: "Fremantle", short: "Fremantle", code: "FRE", colour: "#2A1053", clash: "#FFFFFF" },
   Geelong: { name: "Geelong Cats", short: "Geelong", code: "GEE", colour: "#002244", clash: "#FFFFFF" },
   "Gold Coast": { name: "Gold Coast Suns", short: "Gold Coast", code: "GCS", colour: "#BB0000", clash: "#FFDD5E" },
-  GWS: { name: "GWS Giants", short: "GWS", code: "GWS", colour: "#FF6C01", clash: "#313B43", third: "#FFFFFF" },
+  GWS: { name: "GWS Giants", short: "GWS", barName: "Giants", code: "GWS", colour: "#FF6C01", clash: "#313B43", third: "#FFFFFF" },
   Hawthorn: { name: "Hawthorn", short: "Hawthorn", code: "HAW", colour: "#512B1B", clash: "#FFC400" },
   Melbourne: { name: "Melbourne", short: "Melbourne", code: "MEL", colour: "#061A33", clash: "#DE0316" },
   "North Melbourne": { name: "North Melbourne", short: "North", code: "NTH", colour: "#003CA0", clash: "#FFFFFF" },
