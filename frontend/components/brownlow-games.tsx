@@ -4,6 +4,7 @@ import { TeamFields } from "@/components/team-fields";
 import { CrossIcon, EqualsIcon, TickIcon } from "@/components/icons";
 import type { BrownlowGame, BrownlowGames as Games, GamePlayerVotes } from "@/lib/api";
 import { formatChance, roundName } from "@/lib/brownlow";
+import { resultScore } from "@/lib/format";
 import { team, type Team } from "@/lib/teams";
 
 // The player rows' number columns, shared with the column heads.
@@ -91,11 +92,11 @@ function scoreText(game: BrownlowGame, home: Team, away: Team): string | null {
   return `${home.code} ${game.home_score} – ${game.away_score} ${away.code}`;
 }
 
-/** The result in words, as on the tips page: "CAR won 92–80", winner's score first; "Drawn 80–80". */
+/** The result in words, as on the tips page: "CAR won 92–80", home score first; "Drawn 80–80". */
 export function resultText(game: BrownlowGame, home: Team, away: Team): string | null {
   const { home_score: h, away_score: a } = game;
   if (h === null || a === null) return null;
-  return h === a ? `Drawn ${h}–${a}` : h > a ? `${home.code} won ${h}–${a}` : `${away.code} won ${a}–${h}`;
+  return resultScore(h, a, home.code, away.code);
 }
 
 /** The stored tip the club fields are sized by: "Tip FRE 64%". */

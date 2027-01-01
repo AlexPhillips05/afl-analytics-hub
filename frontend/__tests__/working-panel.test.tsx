@@ -17,10 +17,12 @@ test("no lineup row without an adjustment", () => {
   expect(screen.queryByText("Lineup")).toBeNull();
 });
 
-test("an expected-lineup game explains the average club and Friday's final teams; a sheet game does not", () => {
+test("an expected-lineup game says teams aren't named yet and what 0 means; a sheet game does not", () => {
   const { unmount } = render(<WorkingPanel game={{ ...LINEUP, lineup_source: "expected" }} />);
   const line = screen.getByText(/average club/);
-  expect(line).toHaveTextContent(/Friday/);
+  expect(line).toHaveTextContent(
+    "Teams aren't named yet, so Lineup uses each club's likely 23, based on injuries and recent selection. "
+    + "Above 0 is better than the average club this round. It updates when final teams are named.");
   unmount();
   render(<WorkingPanel game={LINEUP} />);
   expect(screen.queryByText(/average club/)).toBeNull();
@@ -62,4 +64,19 @@ test("the working shows the bookmakers' tip whether or not they agree", () => {
   const market = { tip: "Sydney", home_win_prob: 0.66, pred_home_margin: 12.4, tip_correct: null, margin_error: null, bits: null };
   render(<WorkingPanel game={{ ...UPCOMING, market }} />);
   expect(screen.getByText(/Bookmakers/).closest("p")).toHaveTextContent("Bookmakers (Squiggle's consensus of the odds): Sydney 66%, by 12 pts");
+});
+
+test("the predicted score and margin range", () => {
+  render(<WorkingPanel game={UPCOMING} />);
+  expect(screen.getByText(/Predicted score/)).toHaveTextContent("Predicted score: Sydney 101, Geelong 92");
+  expect(screen.getByText(/8 times in 10/)).toHaveTextContent("between Geelong by 34 and Sydney by 52");
+});
+
+test("rain: the points taken off the total are named, and nothing is said without any", () => {
+  const { unmount } = render(<WorkingPanel game={{ ...UPCOMING, rain_points: 11.6 }} />);
+  expect(screen.getByText(/Predicted score/)).toHaveTextContent(
+    "Predicted score: Sydney 101, Geelong 92. Includes 12 points off the total for rain.");
+  unmount();
+  render(<WorkingPanel game={UPCOMING} />);
+  expect(screen.queryByText(/for rain/)).toBeNull();
 });

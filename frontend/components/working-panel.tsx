@@ -2,7 +2,7 @@ import Link from "@/components/link";
 
 import type { Game, LineupNote } from "@/lib/api";
 import { isPale } from "@/lib/color";
-import { percent, percentOneDp, signedBits, tipMarginText } from "@/lib/format";
+import { marginRangeText, percent, percentOneDp, predictedScore, signedBits, tipMarginText } from "@/lib/format";
 import { marketView } from "@/lib/market";
 import { fieldColours, team, venueName, type Team } from "@/lib/teams";
 import { eloPoints, working } from "@/lib/working";
@@ -78,6 +78,38 @@ function MarketLine({ game }: { game: Game }) {
   );
 }
 
+/** The predicted score (the total split around the margin) and the range the margin lands in 8 times in 10. */
+function ScoreLines({ game }: { game: Game }) {
+  const tipIsHome = game.tip === game.home_team;
+  const [home, away] = [team(game.home_team), team(game.away_team)];
+  const [tipped, other] = tipIsHome ? [home, away] : [away, home];
+  const score = game.pred_total == null ? null : predictedScore(game.pred_total, game.pred_home_margin, tipIsHome);
+  const rain = Math.round(game.rain_points ?? 0);
+  return (
+    <>
+      {score ? (
+        <p className="text-muted">
+          Predicted score:{" "}
+          <span className="font-semibold text-ink">
+            {"each" in score
+              ? `about ${score.each} each`
+              : `${home.short} ${score.home}, ${away.short} ${score.away}`}
+          </span>
+          {rain >= 1 ? `. Includes ${rain} ${rain === 1 ? "point" : "points"} off the total for rain.` : null}
+        </p>
+      ) : null}
+      {game.margin_spread != null ? (
+        <p className="text-muted">
+          8 times in 10 the margin lands between{" "}
+          <span className="font-semibold text-ink">
+            {marginRangeText(game.pred_home_margin, game.margin_spread, tipped.short, other.short, tipIsHome)}
+          </span>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export function WorkingPanel({ game }: { game: Game }) {
   const home = team(game.home_team);
   const away = team(game.away_team);
@@ -110,6 +142,7 @@ export function WorkingPanel({ game }: { game: Game }) {
         <p className="text-muted">
           Margin model, from the same gap: <span className="font-semibold text-ink">{tipIsHome ? home.short : away.short} {tipMarginText(game.pred_home_margin, tipIsHome)}</span>
         </p>
+        <ScoreLines game={game} />
         <MarketLine game={game} />
         {game.result ? (
           <p className="text-muted">
@@ -118,7 +151,10 @@ export function WorkingPanel({ game }: { game: Game }) {
           </p>
         ) : null}
         {game.lineup_source === "expected" ? (
-          <p className="text-muted">Expected lineups (injuries and selection), against the average club this round. Friday&apos;s final teams replace them.</p>
+          <p className="text-muted">
+            Teams aren&apos;t named yet, so Lineup uses each club&apos;s likely 23, based on injuries and recent selection.
+            Above 0 is better than the average club this round. It updates when final teams are named.
+          </p>
         ) : null}
         <p className="text-muted">
           <Link href="/about#the-working" className="font-semibold text-ink underline">

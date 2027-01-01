@@ -18,9 +18,42 @@ export function percentOneDp(fraction: number): string {
  * "a point either way" rather than a negative margin.
  */
 export function tipMarginText(predHomeMargin: number, tipIsHome: boolean): string {
-  const points = Math.round(tipIsHome ? predHomeMargin : -predHomeMargin);
+  const points = tipPoints(predHomeMargin, tipIsHome);
   if (points <= 0) return "a point either way";
   return `by ${points} ${points === 1 ? "pt" : "pts"}`;
+}
+
+/** The predicted margin towards the tipped club, as printed (whole points; 0 or less in a near coin-flip). */
+function tipPoints(predHomeMargin: number, tipIsHome: boolean): number {
+  return Math.round(tipIsHome ? predHomeMargin : -predHomeMargin);
+}
+
+/** A result, from the home and away scores and club codes: "SYD won 71–83", home first as on the bar; "Drawn 80–80". */
+export function resultScore(h: number, a: number, homeCode: string, awayCode: string): string {
+  return `${h === a ? "Drawn" : `${h > a ? homeCode : awayCode} won`} ${h}–${a}`;
+}
+
+export type PredictedScore = { home: number; away: number } | { each: number };
+
+/**
+ * The predicted score: the predicted total split around the printed margin, so "by 14 pts" always goes with two scores
+ * 14 apart. Home first, as the clubs sit on the bar. A near coin-flip ("a point either way"): about the same score each.
+ */
+export function predictedScore(total: number, predHomeMargin: number, tipIsHome: boolean): PredictedScore {
+  const points = tipPoints(predHomeMargin, tipIsHome);
+  if (points <= 0) return { each: Math.round(total / 2) };
+  const loser = Math.round((total - points) / 2);
+  const winner = loser + points;
+  return tipIsHome ? { home: winner, away: loser } : { home: loser, away: winner };
+}
+
+/** The 10-90% margin range in words, from the tipped club's side: "Geelong by 29 and Sydney by 57" (after "between"). */
+export function marginRangeText(predHomeMargin: number, spread: number, tipped: string, other: string, tipIsHome: boolean): string {
+  const margin = tipIsHome ? predHomeMargin : -predHomeMargin;
+  const low = Math.round(margin - spread);
+  const high = Math.round(margin + spread);
+  if (low > 0) return `${tipped} by ${low} and ${tipped} by ${high}`;
+  return `${low === 0 ? "a draw" : `${other} by ${-low}`} and ${tipped} by ${high}`;
 }
 
 /** "2026-09-26" -> "26 September 2026". A calendar date: formatted in UTC so no time zone can shift the day. */

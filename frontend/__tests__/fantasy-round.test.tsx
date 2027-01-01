@@ -179,7 +179,7 @@ describe("FantasyRoundGames", () => {
     expect(within(won).getByText(/^Correct tip: Sydney Swans/)).toBeInTheDocument();
     expect(won.querySelector("[data-outcome]")).toHaveClass("bg-marker");
     const lost = screen.getByRole("article", { name: /^Fremantle v/ });
-    expect(within(lost).getByText("WBD won 95–60")).toBeInTheDocument();
+    expect(within(lost).getByText("WBD won 60–95")).toBeInTheDocument();
     expect(within(lost).getByText(/^Wrong tip: Fremantle/)).toBeInTheDocument();
     expect(lost.querySelector("[data-outcome]")).not.toHaveClass("bg-marker");
     const drawn = screen.getByRole("article", { name: /^Adelaide Crows v/ });

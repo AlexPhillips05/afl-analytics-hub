@@ -22,6 +22,9 @@ export type Game = {
   tip: string;
   home_win_prob: number;
   pred_home_margin: number;
+  pred_total: number | null; // predicted points, both sides (null: none stored)
+  margin_spread: number | null; // 10-90% margin range: points either side of pred_home_margin
+  rain_points: number | null; // points already taken off pred_total for rain (null: none)
   locked: boolean;
   // The working behind the tip: pre-game Elo ratings and Venue Adjustment Index values (see lib/working.ts).
   home_elo: number;

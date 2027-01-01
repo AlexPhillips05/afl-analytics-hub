@@ -1,6 +1,6 @@
 import { CrossIcon, EqualsIcon, LockIcon, TickIcon } from "@/components/icons";
 import type { Game } from "@/lib/api";
-import { capitalise, percent, signedBits, tipMarginText } from "@/lib/format";
+import { capitalise, percent, predictedScore, resultScore, signedBits, tipMarginText } from "@/lib/format";
 import { marketView } from "@/lib/market";
 import { team } from "@/lib/teams";
 
@@ -85,6 +85,17 @@ function MarketFlag({ game }: { game: Game }) {
   );
 }
 
+/** The predicted score after the margin: "101–92", home first as on the bar, or "about 85 each" in a near coin-flip. */
+function PredictedScoreText({ game, tipIsHome }: { game: Game; tipIsHome: boolean }) {
+  const score = predictedScore(game.pred_total!, game.pred_home_margin, tipIsHome);
+  return (
+    <>
+      <span className="sr-only">predicted score{" "}</span>
+      {"each" in score ? `about ${score.each} each` : `${score.home}–${score.away}`}
+    </>
+  );
+}
+
 /** The line under the marker: the margin before the game, the result after it; a market flag when it disagrees. */
 export function TipDetail({ game }: { game: Game }) {
   const { tipIsHome } = tipOf(game);
@@ -93,7 +104,7 @@ export function TipDetail({ game }: { game: Game }) {
     const home = team(game.home_team);
     const away = team(game.away_team);
     const { home_score: h, away_score: a } = result;
-    const score = h === a ? `Drawn ${h}–${a}` : h > a ? `${home.code} won ${h}–${a}` : `${away.code} won ${a}–${h}`;
+    const score = resultScore(h, a, home.code, away.code);
     return (
       <div className="flex min-w-0 flex-col text-[0.8125rem] leading-5 whitespace-nowrap">
         <span className="font-semibold">{score}</span>
@@ -107,18 +118,30 @@ export function TipDetail({ game }: { game: Game }) {
   const margin = capitalise(tipMarginText(game.pred_home_margin, tipIsHome));   // starts its own item: "By 9 pts"
   return (
     <div className="flex min-w-0 flex-col whitespace-nowrap">
-      <p className="flex items-center gap-1.5 text-[0.8125rem] leading-5 whitespace-nowrap text-muted">
-        {game.locked ? (
-          <>
-            <LockIcon className="size-3.5" />
-            <span>
-              Locked{" "}<span className="sr-only">at first bounce{" "}</span>· {margin}
+      {/* The score wraps under the margin when the column is too narrow. Its dot sits in a 12px lane at its left that the
+          clip hides at the start of a line, so a wrapped line never starts with a dot. */}
+      <div className="overflow-hidden text-[0.8125rem] leading-5 text-muted">
+        <p className="-ml-3 flex flex-wrap">
+          <span className="flex items-center gap-1.5 pl-3">
+            {game.locked ? (
+              <>
+                <LockIcon className="size-3.5" />
+                <span>
+                  Locked{" "}<span className="sr-only">at first bounce{" "}</span>· {margin}
+                </span>
+              </>
+            ) : (
+              <span className="font-semibold text-ink">{margin}</span>
+            )}
+          </span>
+          {game.pred_total != null ? (
+            <span className="pl-3">
+              <span aria-hidden="true" className="-ml-3 inline-block w-3 text-center">·</span>
+              <PredictedScoreText game={game} tipIsHome={tipIsHome} />
             </span>
-          </>
-        ) : (
-          <span className="font-semibold text-ink">{margin}</span>
-        )}
-      </p>
+          ) : null}
+        </p>
+      </div>
       <MarketFlag game={game} />
     </div>
   );

@@ -114,6 +114,19 @@ export default function AboutPage() {
             How much it expects to win by (&ldquo;By 9 pts&rdquo;). When a game is very close the margin can round to
             nothing, shown as &ldquo;A point either way&rdquo;.
           </Term>
+          <Term term="The predicted score">
+            The points the model expects in the game, split so the two scores are exactly the predicted margin apart. The
+            total comes from how many points each club has been scoring and giving up, and how high scoring the league has
+            been lately. Over 2022 to 2026 it missed the real total by <strong>22.7</strong>{" "}points a game on average,
+            against 23.5 for simply guessing the league&apos;s recent average. That is a small gain: how many points a game
+            will have is hard to pick, so treat the score as a guide. When 5mm or more of rain is forecast at the ground,
+            about 7% comes off the total (8% from 15mm); on wet games that cut the miss from 23.6 points to 22.2. Those
+            figures use the rain that fell, so a forecast will do a little worse. Rain never changes the tip or its margin.
+          </Term>
+          <Term term="The margin range">
+            In Working: the real margin should land inside it 8 times in 10. It is wide, more than 40 points either side,
+            because football is that unpredictable. Over 2022 to 2026, <strong>82%</strong>{" "}of margins did.
+          </Term>
           <Term term="Locked">
             Tips can change during the week as other results come in, but once a game starts its tip is frozen and
             never changed, so the record is a true record.
@@ -159,7 +172,7 @@ export default function AboutPage() {
           Until the 2027 season starts, the record shown is a <strong>backtest</strong>{" "}of 2022 to 2026: the tips the
           model would have made each week. The model&apos;s settings, including how much each lineup is worth, were
           chosen using 2021 and earlier only, so it never saw these seasons before tipping them. Over those five
-          seasons it tipped <strong>70.8%</strong> of winners (1,073 games), with an MAE of <strong>25.8</strong>{" "}
+          seasons it tipped <strong>70.8%</strong> of winners (1,073 games), with an MAE of <strong>25.80</strong>{" "}
           points and <strong>0.187</strong> bits per game. Each backtest tip uses the lineups that actually took the
           field, which were named before each game.
         </p>
