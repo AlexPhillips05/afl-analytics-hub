@@ -9,7 +9,8 @@ _GAMES = """
            ht.name, at.name, tt.name, p.home_win_prob, p.pred_home_margin, p.locked_at IS NOT NULL,
            p.home_elo, p.away_elo, p.home_vai, p.away_vai, p.home_lineup, p.away_lineup, p.lineup_source, p.lineup_notes,
            m.home_goals * 6 + m.home_behinds, m.away_goals * 6 + m.away_behinds,
-           mt.home_win_prob, mt.pred_home_margin, w.kind, w.rain_mm, w.wind_kmh, p.pred_total, p.margin_spread, p.rain_points
+           mt.home_win_prob, mt.pred_home_margin, w.kind, w.rain_mm, w.wind_kmh, p.pred_total, p.margin_spread, p.rain_points,
+           f.is_final
     FROM predictions p
     JOIN fixtures f ON f.id = p.fixture_id
     JOIN teams ht ON ht.id = f.home_team_id
@@ -26,7 +27,7 @@ GAME_FIELDS = (
     "away_team", "tip", "home_win_prob", "pred_home_margin", "locked", "home_elo", "away_elo",
     "home_vai", "away_vai", "home_lineup", "away_lineup", "lineup_source", "lineup_notes", "home_score", "away_score",
     "market_home_win_prob", "market_pred_home_margin", "weather_kind", "weather_rain_mm", "weather_wind_kmh",
-    "pred_total", "margin_spread", "rain_points",
+    "pred_total", "margin_spread", "rain_points", "is_final",
 )
 
 
@@ -177,6 +178,32 @@ def ladder_projection_rows(conn, season: int, after_round: int, source: str) -> 
         FROM ladder_projections p JOIN teams t ON t.id = p.team_id
         WHERE p.season = %s AND p.after_round = %s AND p.source = %s
     """, (season, after_round, source))
+
+
+def chances_seasons(conn) -> list[int]:
+    """Seasons with stored finals chances, newest first."""
+    return [s for (s,) in _all(conn, "SELECT DISTINCT season FROM finals_projections ORDER BY 1 DESC")]
+
+
+def chances_rows(conn, season: int) -> list[tuple]:
+    """(source, after_round, team, p_finals, p_top4, p_last8, p_last6, p_prelim, p_grand_final, p_premier, simulations,
+    generated_at) in round order: the live rows if the season has any, else the backtest's."""
+    return _all(conn, """
+        SELECT p.source, p.after_round, t.name, p.p_finals, p.p_top4, p.p_last8, p.p_last6, p.p_prelim, p.p_grand_final,
+               p.p_premier, p.simulations, p.generated_at
+        FROM finals_projections p JOIN teams t ON t.id = p.team_id
+        WHERE p.season = %(s)s
+          AND p.source = (SELECT max(source) FROM finals_projections WHERE season = %(s)s)   -- 'live' > 'backtest'
+        ORDER BY p.after_round, t.name
+    """, {"s": season})
+
+
+def premier_chances(conn, season: int, after_round: int, source: str) -> dict[str, float]:
+    """Each club's chance of the flag at one stored ladder projection (empty: none stored)."""
+    return dict(_all(conn, """
+        SELECT t.name, p.p_premier FROM finals_projections p JOIN teams t ON t.id = p.team_id
+        WHERE p.season = %s AND p.after_round = %s AND p.source = %s
+    """, (season, after_round, source)))
 
 
 RATINGS_RUN = "tuned"   # run_elo_history.py's TUNED_CONFIG run: the ratings the tips use

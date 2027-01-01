@@ -24,7 +24,7 @@ def test_live_season_actual_standings_with_projection(client):
     sydney = body["teams"][1]
     assert sydney["percentage"] == pytest.approx(100.0)
     assert sydney["projection"] == {"expected_wins": 1.6, "expected_points": 8.4, "expected_percentage": 104.2,
-                                    "finals": 1.0, "top4": 1.0, "first": 0.45, "positions": [0.45, 0.3, 0.15, 0.1]}
+                                    "finals": 1.0, "top4": 1.0, "first": 0.45, "positions": [0.45, 0.3, 0.15, 0.1], "premier": None}
 
 
 def test_past_season_final_ladder_without_projection(client):
