@@ -81,6 +81,7 @@ nothing_called() { [[ ! -s "$CALLS" ]]; }
 env_unchanged() { cmp -s "$ROOT/deploy/.env" "$SCRATCH.env"; }
 no_temp_left() { [[ -z "$(ls -A "$SCRATCH")" ]]; }
 said() { grep -qF -- "$1" <<< "$OUT"; }
+not_said() { ! said "$1"; }
 in_order() {   # each pattern first appears in $CALLS after the previous one
   local last=0 n p
   for p in "$@"; do
@@ -136,6 +137,36 @@ echo "standby website on: moved to the new commit after the API"
 setup webon; run WEB_ID=abc123 -- "$B"
 check "exits 0" rc_is 0
 check "website restarted after the API" in_order "up -d --no-build api" "up -d --no-build web"
+
+# release_setup: commit B expects one model and has one release step
+release_setup() {
+  setup "$1"
+  git -C "$ROOT" reset -q --hard "$B"
+  mkdir -p "$ROOT/deploy/releases" "$ROOT/models"
+  cp "$HERE/../release_lib.sh" "$ROOT/deploy/"
+  echo model > "$ROOT/models/a.joblib"
+  echo "$(sha256sum < "$ROOT/models/a.joblib" | cut -d' ' -f1)  a.joblib" > "$ROOT/deploy/models.sha256"
+  echo "server update-injuries" > "$ROOT/deploy/releases/2027-01-01-a.steps"
+  printf 'models/\n*.done\n' >> "$ROOT/.gitignore"
+  git -C "$ROOT" add -A
+  git -C "$ROOT" -c user.name=t -c user.email=t@example.com commit -qm "B with a release"
+  B="$(git -C "$ROOT" rev-parse HEAD)"
+  git -C "$ROOT" reset -q --hard "$A"
+}
+echo "live's models and release steps are checked after the deploy"
+release_setup reldone; printf '2027-01-01-a\tserver update-injuries\n' > "$ROOT/release-steps.done"; run -- "$B"
+check "up to date: exits 0" rc_is 0
+check "up to date: no warning" not_said "WARNING"
+release_setup relneeded; echo old > "$ROOT/models/a.joblib"; run -- "$B"
+check "behind: still exits 0" rc_is 0
+check "behind: still deployed" head_is "$B"
+check "behind: names the model" said "WARNING: live's models don't match this code (a.joblib)"
+check "behind: counts the steps" said "WARNING: 1 release step(s) not run"
+release_setup relbroken; git -C "$ROOT" reset -q --hard "$B"; echo "nonsense" > "$ROOT/deploy/releases/2027-01-01-a.steps"
+git -C "$ROOT" -c user.name=t -c user.email=t@example.com commit -qam "bad step"; B="$(git -C "$ROOT" rev-parse HEAD)"
+git -C "$ROOT" reset -q --hard "$A"; run -- "$B"
+check "the check itself fails: still exits 0" rc_is 0
+check "the check itself fails: says so" said "WARNING: could not check"
 
 echo "migration fails"
 setup migrate; run FAIL_ON="run --rm migrate" -- "$B"

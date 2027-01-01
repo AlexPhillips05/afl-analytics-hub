@@ -83,8 +83,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Deploy script tests (stand-ins, no server)
-        run: bash deploy/tests/deploy_test.sh && bash deploy/tests/ssm_deploy_test.sh && bash deploy/tests/standby_test.sh
+        run: bash deploy/tests/deploy_test.sh && bash deploy/tests/ssm_deploy_test.sh && bash deploy/tests/standby_test.sh && bash deploy/tests/release_test.sh
       - name: shellcheck
-        run: shellcheck deploy/deploy.sh deploy/standby.sh deploy/tests/standby_test.sh deploy/tests/deploy_test.sh deploy/tests/ssm_deploy_test.sh .github/scripts/ssm-deploy.sh
+        run: shellcheck -x prod.sh deploy/release_lib.sh deploy/tests/release_test.sh deploy/deploy.sh deploy/standby.sh deploy/tests/standby_test.sh deploy/tests/deploy_test.sh deploy/tests/ssm_deploy_test.sh .github/scripts/ssm-deploy.sh
       - name: actionlint (workflow files)
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color

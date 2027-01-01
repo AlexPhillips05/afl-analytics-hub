@@ -25,7 +25,7 @@ case "$*" in
     fi
     (( n -= e * (1 + again) )) || true
     if [[ "$n" -lt 2 ]]; then echo InProgress; else echo "${FINAL:-Success}"; fi ;;
-  *StandardOutputContent*) echo "[10:00:00] Deployed 0123456789ab" ;;
+  *StandardOutputContent*) echo "WARNING: live's models don't match"; echo "[10:00:00] Deployed 0123456789ab" ;;
   *StandardErrorContent*) echo "" ;;
   *) echo "unexpected aws call: $*" >&2; exit 1 ;;
 esac
@@ -58,6 +58,7 @@ check "removes the temp file on any exit" sent "trap 'rm -f \\\"\$f\\\"' EXIT"
 check "3-hour execution timeout" sent '"executionTimeout": ["10800"]'
 check "not a rollback" not_sent "--rollback"
 check "prints the server's output" said "Deployed 0123456789ab"
+check "a WARNING line becomes a warning on the run" said "::warning title=Live needs a release::live's models don't match"
 
 echo "rollback"
 run rollback ROLLBACK=1

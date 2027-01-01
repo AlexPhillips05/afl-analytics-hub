@@ -119,6 +119,21 @@ if [[ -n "$(dc ps -q web 2> /dev/null || true)" ]]; then
   if dc up -d --no-build web; then log "Standby website restarted"; else log "Standby website NOT restarted: see standby.sh"; fi
 fi
 
+# A deploy moves code only. Say so when live still needs model files or release steps (./prod.sh release, from the PC).
+# ssm-deploy.sh turns the WARNING lines into warnings on the GitHub run. Never fails a deploy.
+release_warnings() {
+  [[ -f "$DEPLOY/release_lib.sh" ]] || return 0   # a commit from before the release command
+  local status models steps
+  # shellcheck source=deploy/release_lib.sh
+  source "$DEPLOY/release_lib.sh" || return 1
+  status="$(release_status "$ROOT")" || return 1
+  models="$(sed -n 's/^model\t//p' <<< "$status" | paste -sd ' ')"
+  steps="$(grep -c '^step' <<< "$status" || true)"
+  if [[ -n "$models" ]]; then echo "WARNING: live's models don't match this code ($models): run ./prod.sh release"; fi
+  if [[ "$steps" != 0 ]]; then echo "WARNING: $steps release step(s) not run on live yet: run ./prod.sh release"; fi
+}
+release_warnings || echo "WARNING: could not check live's models and release steps (the deploy itself is fine)"
+
 # Keep the newest KEEP_IMAGES tags of each image (images in use can't be removed: skipped), then dangling layers.
 # The deployed tag is always kept: after a long rollback it isn't among the newest, and no container holds the
 # pipeline image between jobs.
