@@ -19,6 +19,7 @@ test("lists the About pages", () => {
     ["Ladder", "/about/ladder"],
     ["Brownlow", "/about/brownlow"],
     ["Fantasy", "/about/fantasy"],
+    ["Glossary", "/about/glossary"],
     ["Changelog", "/about/changelog"],
     ["Support", "/about/support"],
   ]);
