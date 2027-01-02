@@ -1,5 +1,5 @@
 """AFL Fantasy Classic: each player's price beside what we project for him. Prices are AFL Fantasy's; everything else is
-ours (data_pipeline/fantasy_classic). Who owns him is stored but never served."""
+ours (data_pipeline/fantasy_classic)."""
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
@@ -18,6 +18,7 @@ class ClassicRow(NamedTuple):
     breakeven: float | None
     avg: float | None                # projected average over the games left
     games: float | None
+    owned: float | None = None       # % of AFL Fantasy's teams with him
 
 
 def is_old(fetched: datetime, price_round: int, after_round: int, remaining_rounds: int, now: datetime) -> bool:
@@ -44,6 +45,7 @@ def _player(r: ClassicRow, rounds: dict[int, tuple], ahead: list[int]) -> dict:
         "last_change": None if r.last_price is None else r.price - r.last_price,
         "priced_at": r.priced_at, "breakeven": r.breakeven, "avg": r.avg, "games": r.games,
         "value": None if r.avg is None or r.priced_at is None else r.avg - r.priced_at,
+        "owned": r.owned,
         "ahead": [{"price": rounds[n][0], "change": rounds[n][0] - r.price, "low": rounds[n][1], "high": rounds[n][2]}
                   if n in rounds else None for n in ahead],
     }

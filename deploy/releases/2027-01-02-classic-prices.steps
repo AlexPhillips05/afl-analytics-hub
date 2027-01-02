@@ -1,2 +1,2 @@
-# Classic prices: fetch them, then breakevens and projected prices (the season projections don't change).
+# Classic prices and squad: fetch the prices, then breakevens, projected prices and magic numbers.
 server update-round

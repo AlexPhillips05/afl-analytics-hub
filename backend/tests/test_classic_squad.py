@@ -4,14 +4,13 @@ import psycopg2
 import pytest
 
 from app.classic import ClassicRow
-from app.classic_squad import RoundGames, build_squad, rounds_left
+from app.classic_squad import RoundGames, build_past, build_squad, rounds_gone, rounds_left, season_averages
 from tests.test_classic_api import classic_client  # noqa: F401  (fixture)
 from tests.test_fantasy_api import fantasy_client  # noqa: F401  (fixture)
 
 NOW = datetime(2027, 4, 1, tzinfo=timezone.utc)
-CLUBS = {f"t{i}" for i in range(18)}
-GAMES = [RoundGames(r, NOW + timedelta(days=7 * (r - 3) + 1), CLUBS - ({"t1"} if r == 5 else set()))
-         for r in range(1, 12)]
+PAIRS = [(f"t{i}", f"t{i + 1}") for i in range(0, 18, 2)]      # (home, away); t0 v t1 is off in Round 5
+GAMES = [RoundGames(r, NOW + timedelta(days=7 * (r - 3) + 1), PAIRS[1:] if r == 5 else PAIRS) for r in range(1, 12)]
 
 
 def row(player, team="t1", positions=("MID",), priced_at=50.0):
@@ -35,6 +34,21 @@ def test_games_byes_and_a_round_he_has_no_projection_for():
     assert board["players"][0]["games"][:4] == [(0.912, 80.2), (0.8, 70.0), None, (0.0, 0.0)]
 
 
+def test_fixtures_give_each_clubs_opponent_per_round():
+    games = [RoundGames(3, NOW + timedelta(days=1), [("t1", "t2")]),
+             RoundGames(4, NOW + timedelta(days=8), [("t3", "t1"), ("t1", "t2")]),      # t1 twice: its first counts
+             RoundGames(5, NOW + timedelta(days=15), [("t2", "t3")])]
+    board = build_squad([row("a")], games, {}, {}, {}, {}, {})
+    assert board["fixtures"]["t1"] == [{"opponent": "t2", "home": True}, {"opponent": "t3", "home": False}, None]
+    assert board["fixtures"]["t2"] == [{"opponent": "t1", "home": False}, {"opponent": "t1", "home": False},
+                                       {"opponent": "t3", "home": True}]
+
+
+def test_a_club_with_no_game_left_still_has_its_byes():
+    games = [RoundGames(3, NOW + timedelta(days=1), [("t2", "t3")])]
+    assert build_squad([row("a")], games, {}, {}, {}, {}, {})["fixtures"]["t1"] == [None]
+
+
 def test_a_team_sheet_sets_the_next_rounds_chance_for_its_club_only():
     projected = {p: {3: (0.6, 80.0), 4: (0.6, 80.0)} for p in "abc"}
     board = squad([row("a"), row("b"), row("c", "t2")], projected=projected, named={"t1": {"a": 1.0}})
@@ -48,7 +62,9 @@ def test_gains_cover_six_rounds_and_go_when_price_figures_are_off():
     board = squad([row("a")], prices=prices, magic={r: 10_000.0 + r for r in range(0, 12)})
     assert board["ahead"] == 8 and board["players"][0]["gain"] == 80_000 and board["magic"] == 10_000
     assert board["magic_ahead"][0] == 10_003 and len(board["magic_ahead"]) == 9
+    assert board["players"][0]["gains"] == [30_000, 40_000, 50_000, 60_000, 70_000, 80_000]
     off = squad([row("a", priced_at=None)])
+    assert off["players"][0]["gains"] == []
     assert (off["ahead"], off["magic"], off["magic_ahead"], off["players"][0]["gain"]) == (None, None, [], None)
 
 
@@ -65,6 +81,29 @@ def test_a_named_player_with_no_projection_keeps_his_sheet_chance():
 
 def test_a_player_without_a_position_is_left_out():
     assert squad([row("a", positions=())])["players"] == []
+
+
+def test_rounds_gone_include_one_under_way():
+    assert [g.round for g in rounds_gone(GAMES, rounds_left(GAMES, 2, NOW))] == [1, 2]
+    under_way = NOW + timedelta(days=2)
+    assert [g.round for g in rounds_gone(GAMES, rounds_left(GAMES, 2, under_way))] == [1, 2, 3]
+    assert rounds_gone(GAMES, rounds_left(GAMES, -1, NOW - timedelta(days=60))) == []
+
+
+def test_a_round_gone_has_its_price_the_real_change_what_we_projected_the_score_and_his_time_on_ground():
+    gone = [g for g in GAMES if g.round in (4, 5)]
+    board, players = build_past(gone, ["a", "b"], {4: {"a": 90.26}}, {4: {"a": 101.0, "b": 50.0}},
+                                {4: {"a": 500_000}, 5: {"a": 512_000, "b": 300_000}}, {4: {"a": 81.0, "b": 34.0}})
+    assert board["rounds"] == [{"round": 4, "bye": False, "scored": True}, {"round": 5, "bye": True, "scored": False}]
+    assert board["fixtures"]["t1"] == [{"opponent": "t0", "home": False}, None]
+    assert players == {"a": [(500_000, 12_000, 90.3, 101.0, 81.0), (512_000, None, None, None, None)],
+                       "b": [(None, None, None, 50.0, 34.0), (300_000, None, None, None, None)]}
+
+
+def test_averages_are_last_seasons_until_this_one_has_scores():
+    assert season_averages({2026: {"a": 80.0}}, 2027) == (2026, {"a": 80.0})
+    assert season_averages({2026: {"a": 80.0}, 2027: {"b": 70.0}}, 2027) == (2027, {"b": 70.0})
+    assert season_averages({}, 2027) == (2026, {})
 
 
 SQUAD = """
@@ -102,6 +141,23 @@ def test_the_board(squad_client):
     one = {p["player_id"]: p for p in body["players"]}["p1"]
     # Sydney has no Round 2 game in this world: a bye.
     assert one["games"] == [None, [0.9, 107.0]] and one["recent"] == [120.0] and one["gain"] == 8_400
+    assert one["last_change"] == 12_000 and len(one["gains"]) == 2
+    assert body["fixtures"][one["team"]] == [None, {"opponent": "Geelong", "home": False}]
+    assert body["fixtures"]["Geelong"][1] == {"opponent": one["team"], "home": True}
+
+
+def test_the_round_gone(squad_client, test_url):
+    _run(test_url, "UPDATE fixtures SET match_id = 'afltables-3' WHERE season = 2027 AND round_number = 1 "
+                   "AND id = (SELECT min(id) FROM fixtures WHERE season = 2027 AND round_number = 1);"
+                   "UPDATE player_matches SET time_on_ground = 80 WHERE match_id = 'afltables-3'")
+    body = squad_client.get("/api/fantasy/classic/squad").json()
+    assert [(r["round"], r["scored"]) for r in body["past"]["rounds"]] == [(1, True)]
+    assert body["next_start"] is not None and body["avg_season"] == 2027
+    players = {p["player_id"]: p for p in body["players"]}
+    assert players["p1"]["past"] == [[1_100_000, 12_000, None, 120.0, 80.0]]
+    assert players["p2"]["past"] == [[None, None, 101.0, None, None]]
+    assert (players["p1"]["season_avg"], players["p2"]["season_avg"]) == (120.0, None)
+    assert players["p1"]["breakeven"] == 97.4
 
 
 def test_a_sheet_reaches_the_next_round(squad_client, test_url):
@@ -121,9 +177,9 @@ def test_price_figures_go_when_the_prices_are_for_another_round(squad_client, te
     assert body["players"][0]["gain"] is None and body["players"][0]["price"] == 1_200_000
 
 
-def test_ownership_is_never_served(squad_client):
-    text = squad_client.get("/api/fantasy/classic/squad").text
-    assert "own" not in text.lower() and "0.731" not in text and "0.222" not in text
+def test_ownership_is_served(squad_client):
+    players = squad_client.get("/api/fantasy/classic/squad").json()["players"]
+    assert {p["player_id"]: p["owned"] for p in players}["p1"] == 0.731
 
 
 def test_no_prices_is_a_404(fantasy_client):  # noqa: F811

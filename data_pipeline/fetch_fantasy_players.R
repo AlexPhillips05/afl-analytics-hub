@@ -1,7 +1,7 @@
 # data_pipeline/fetch_fantasy_players.R
 # Fetch the AFL Fantasy player file (public, undocumented) into raw_fantasy_classic_players, replacing every row: each
 # player's price for every round priced so far, his positions and status. The season is the year of the file's Round 1.
-# Ownership is stored for our own use and never published.
+# Ownership is the % of AFL Fantasy's teams with the player; the site shows it, credited.
 # A failed or incomplete fetch warns, leaves the table untouched and exits 0 (the pipeline goes on with stored prices).
 # The file moved from /data/afl/ to /json/fantasy/ in February 2026.
 #

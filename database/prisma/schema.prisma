@@ -1009,7 +1009,7 @@ model PlayerTrend {
 }
 
 // AFL Fantasy's player file (fetch_fantasy_players.R), one row per player per round priced; fully replaced each fetch.
-// No FKs. Ownership is for our own use: never published.
+// No FKs. owned_by: % of AFL Fantasy's teams with him.
 model RawFantasyClassicPlayer {
   id        Int      @id @default(autoincrement())
   season    Int // the year of the file's Round 1
@@ -1028,7 +1028,7 @@ model RawFantasyClassicPlayer {
 }
 
 // Classic prices for each round. The latest round's rows are replaced each load; earlier rounds are never changed.
-// owned_by is for our own use: never published.
+// owned_by: % of AFL Fantasy's teams with him.
 model FantasyClassicPrice {
   season    Int
   round     Int

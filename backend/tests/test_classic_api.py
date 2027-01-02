@@ -98,13 +98,13 @@ def test_old_prices_are_flagged(classic_client, test_url):
     assert after(classic_client, test_url, "DELETE FROM fantasy_classic_prices WHERE round = 2")["old"] is True
 
 
-def test_ownership_and_status_are_never_served(classic_client):
+def test_ownership_is_served_and_status_is_not(classic_client):
+    players = classic_client.get("/api/fantasy/classic").json()["players"]
+    assert {p["player_id"]: p["owned"] for p in players}["p1"] == 0.731
     for player in classic_client.get("/api/fantasy/classic").json()["players"]:
         assert set(player) == {"player_id", "name", "team", "positions", "price", "last_change", "priced_at", "avg",
-                               "value", "games", "breakeven", "ahead"}
-    for path in ("/api/fantasy/classic", "/api/fantasy/players?season=2027"):
-        text = classic_client.get(path).text
-        assert "own" not in text.lower() and "0.731" not in text and "0.222" not in text
+                               "value", "games", "breakeven", "owned", "ahead"}
+    assert "0.731" not in classic_client.get("/api/fantasy/players?season=2027").text
 
 
 def test_no_prices_is_a_404(fantasy_client):  # noqa: F811
