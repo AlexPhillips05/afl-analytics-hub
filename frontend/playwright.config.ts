@@ -6,6 +6,7 @@ const PORT = 3200;
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: "**/standin/**",                                // npm run test:e2e:trades
   use: { baseURL: `http://localhost:${PORT}` },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },

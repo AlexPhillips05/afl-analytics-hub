@@ -11,8 +11,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:trades": "playwright test --config playwright.standin.config.ts",
     "mock:check": "vitest run --config vitest.mock-check.config.mts",
-    "squad:check": "vitest run --config vitest.squad-check.config.mts && SQUAD_STEP=report vitest run --config vitest.squad-check.config.mts"
+    "squad:check": "vitest run --config vitest.squad-check.config.mts && SQUAD_STEP=report vitest run --config vitest.squad-check.config.mts",
+    "trades:check": "vitest run --config vitest.trades-check.config.mts && TRADES_STEP=report vitest run --config vitest.trades-check.config.mts"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",
