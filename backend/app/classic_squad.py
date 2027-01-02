@@ -66,10 +66,12 @@ def _fixtures(clubs: set[str], left: list[RoundGames]) -> dict[str, list[dict | 
 
 
 def build_squad(rows: list[ClassicRow], left: list[RoundGames], projected: dict[str, dict[int, tuple]],
-                named: dict[str, dict[str, float]], recent: dict[str, list[float]], prices: dict[str, dict[int, float]],
-                magic: dict[int, float]) -> dict:
-    """`projected`: player -> round -> (chance of playing, score if he plays). `named`, for the first round left:
-    club -> player -> chance from its team sheet (not on it: 0). `prices`: player -> round -> projected price after it,
+                named: dict[int, dict[str, dict[str, float]]], recent: dict[str, list[float]],
+                prices: dict[str, dict[int, float]], magic: dict[int, float],
+                sheets: set[str] | frozenset[str] = frozenset()) -> dict:
+    """`projected`: player -> round -> (chance of playing, score if he plays). `named`: round -> club -> player ->
+    chance from a team sheet, its own round's or an earlier one's; it replaces the projected chance. `sheets`: clubs
+    whose sheet for the first round left is out (not on it: 0). `prices`: player -> round -> projected price after it,
     and `magic`: round -> magic number; both empty when price figures are off."""
     numbers = [g.round for g in left]
     due = {r for rounds in prices.values() for r in rounds}
@@ -78,25 +80,26 @@ def build_squad(rows: list[ClassicRow], left: list[RoundGames], projected: dict[
     all_known = ahead and all(r in magic for r in numbers)
     return {
         "rounds": numbers, "bye_rounds": [g.round for g in left if len(g.clubs) < CLUBS],
-        "ahead": ahead, "sheets": sorted(named) if left else [],
+        "ahead": ahead, "sheets": sorted(sheets),
         "fixtures": _fixtures({r.team for r in rows if r.positions}, left),
         "magic": worth[0] if worth and ahead else None,
         "magic_ahead": [magic[r] for r in numbers] if all_known else [],
-        "players": [_player(r, left, projected.get(r.player_id, {}), named, recent.get(r.player_id, []),
+        "players": [_player(r, left, projected.get(r.player_id, {}), named, sheets, recent.get(r.player_id, []),
                             prices.get(r.player_id, {}), ahead) for r in rows if r.positions],
     }
 
 
-def _player(r: ClassicRow, left: list[RoundGames], projected: dict[int, tuple], named: dict[str, dict[str, float]],
-            recent: list[float], prices: dict[int, float], ahead: int | None) -> dict:
+def _player(r: ClassicRow, left: list[RoundGames], projected: dict[int, tuple],
+            named: dict[int, dict[str, dict[str, float]]], sheets: set[str] | frozenset[str], recent: list[float],
+            prices: dict[int, float], ahead: int | None) -> dict:
     games = []
     for i, g in enumerate(left):
         if r.team not in g.clubs:
             games.append(None)                                         # a bye
             continue
         chance, score = projected.get(g.round, (0.0, None))
-        if i == 0 and r.team in named:
-            chance = named[r.team].get(r.player_id, 0.0)
+        not_named = 0.0 if i == 0 and r.team in sheets else chance
+        chance = named.get(g.round, {}).get(r.team, {}).get(r.player_id, not_named)
         games.append((round(chance, 3), round(score or 0.0, 1)))     # no projection: only a sheet gives a chance
     return {"player_id": r.player_id, "name": r.name, "team": r.team, "positions": list(r.positions), "price": r.price,
             "avg": None if r.avg is None else round(r.avg, 4), "owned": r.owned, "breakeven": r.breakeven,

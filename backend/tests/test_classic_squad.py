@@ -51,10 +51,23 @@ def test_a_club_with_no_game_left_still_has_its_byes():
 
 def test_a_team_sheet_sets_the_next_rounds_chance_for_its_club_only():
     projected = {p: {3: (0.6, 80.0), 4: (0.6, 80.0)} for p in "abc"}
-    board = squad([row("a"), row("b"), row("c", "t2")], projected=projected, named={"t1": {"a": 1.0}})
+    board = squad([row("a"), row("b"), row("c", "t2")], projected=projected, named={3: {"t1": {"a": 1.0}}},
+                  sheets={"t1"})
     assert board["sheets"] == ["t1"]
     assert [p["games"][:2] for p in board["players"]] == [
         [(1.0, 80.0), (0.6, 80.0)], [(0.0, 80.0), (0.6, 80.0)], [(0.6, 80.0), (0.6, 80.0)]]
+
+
+def test_a_sheet_reaches_the_weeks_after_it_too():
+    projected = {p: {3: (0.6, 80.0), 4: (0.6, 80.0), 5: (0.6, 80.0)} for p in "ab"}
+    board = squad([row("a"), row("b")], projected=projected, named={3: {"t1": {"a": 1.0}}, 4: {"t1": {"a": 0.9}}},
+                  sheets={"t1"})
+    assert [[g and g[0] for g in p["games"][:3]] for p in board["players"]] == [[1.0, 0.9, None], [0.0, 0.6, None]]
+
+
+def test_while_a_round_is_under_way_its_sheet_still_says_who_plays_next_week():
+    board = squad([row("a"), row("b")], projected={"b": {3: (0.6, 80.0)}}, named={3: {"t1": {"a": 0.9}}})
+    assert board["sheets"] == [] and [p["games"][0][0] for p in board["players"]] == [0.9, 0.6]
 
 
 def test_gains_cover_six_rounds_and_go_when_price_figures_are_off():
@@ -75,7 +88,7 @@ def test_magic_ahead_is_only_served_with_every_round():
 
 
 def test_a_named_player_with_no_projection_keeps_his_sheet_chance():
-    board = squad([row("a"), row("b")], named={"t1": {"a": 1.0}})
+    board = squad([row("a"), row("b")], named={3: {"t1": {"a": 1.0}}}, sheets={"t1"})
     assert [p["games"][:2] for p in board["players"]] == [[(1.0, 0.0), (0.0, 0.0)], [(0.0, 0.0), (0.0, 0.0)]]
 
 
@@ -161,7 +174,7 @@ def test_the_round_gone(squad_client, test_url):
 
 
 def test_a_sheet_reaches_the_next_round(squad_client, test_url):
-    _run(test_url, "INSERT INTO fantasy_named_chances VALUES (2027, 2, 'p2', 2, 1.0); INSERT INTO "
+    _run(test_url, "INSERT INTO fantasy_named_chances VALUES (2027, 2, 'p2', 2, 1.0, 2); INSERT INTO "
                    "fantasy_round_projections (season, round, player_id, team_id, chance_of_playing, expected_score) "
                    "VALUES (2027, 2, 'p2', 2, 0.4, 99.0)")
     body = squad_client.get("/api/fantasy/classic/squad").json()
@@ -187,7 +200,8 @@ def test_no_prices_is_a_404(fantasy_client):  # noqa: F811
 
 
 def test_only_the_next_rounds_sheet_counts(squad_client, test_url):
-    _run(test_url, "INSERT INTO fantasy_named_chances VALUES (2027, 2, 'p2', 2, 1.0), (2027, 3, 'p1', 1, 0.5)")
+    _run(test_url, "INSERT INTO fantasy_named_chances VALUES (2027, 2, 'p2', 2, 1.0, 2), "
+                   "(2027, 3, 'p1', 1, 0.5, 3)")
     body = squad_client.get("/api/fantasy/classic/squad").json()
     assert body["sheets"] == ["Geelong"]
     assert {p["player_id"]: p for p in body["players"]}["p1"]["games"][1] == [0.9, 107.0]
@@ -215,3 +229,44 @@ def test_recent_is_this_seasons_last_four_home_and_away_scores(squad_client, tes
 def test_a_season_without_rules_is_a_404(squad_client, monkeypatch):
     monkeypatch.setattr("app.main.SQUAD_RULES", {})
     assert squad_client.get("/api/fantasy/classic/squad").status_code == 404
+
+
+def _chances(client, round_index):
+    body = client.get("/api/fantasy/classic/squad").json()
+    return body, {p["player_id"]: p["games"][round_index] for p in body["players"]}
+
+
+PROJECTED = """
+INSERT INTO fantasy_round_projections (season, round, player_id, team_id, chance_of_playing, expected_score)
+VALUES (2027, 2, 'p2', 2, 0.4, 99.0), (2027, 3, 'p2', 2, 0.5, 98.0)
+ON CONFLICT (season, round, player_id) DO UPDATE SET chance_of_playing = EXCLUDED.chance_of_playing,
+  expected_score = EXCLUDED.expected_score;
+"""
+
+
+def test_a_sheets_later_weeks_are_ignored_once_its_round_is_in_the_projection(squad_client, test_url):
+    # The projection is after Round 1: what Round 1's sheet said about Rounds 2 and 3 is out of date.
+    _run(test_url, PROJECTED + "INSERT INTO fantasy_named_chances VALUES (2027, 1, 'p2', 2, 1.0, 1), "
+                               "(2027, 2, 'p2', 2, 0.9, 1), (2027, 3, 'p2', 2, 0.9, 1)")
+    body, games = _chances(squad_client, 0)
+    assert body["sheets"] == [] and games["p2"] == [0.4, 99.0]
+    assert _chances(squad_client, 1)[1]["p2"] == [0.5, 98.0]
+
+
+def test_a_sheets_later_weeks_are_served_and_arent_a_sheet(squad_client, test_url):
+    _run(test_url, PROJECTED + "INSERT INTO fantasy_named_chances VALUES (2027, 3, 'p2', 2, 0.2, 2)")
+    body, games = _chances(squad_client, 1)
+    assert body["sheets"] == [] and games["p2"] == [0.2, 98.0]
+
+
+def test_with_the_sheets_round_under_way_next_week_keeps_its_chance(squad_client, test_url):
+    # Round 2 has started and the projection is still the one after Round 1: Round 3 is next, without a sheet of its own.
+    _run(test_url, PROJECTED + "UPDATE fixtures SET start_time = now() - interval '1 hour' WHERE id = 'F27-2';"
+                               "INSERT INTO fantasy_named_chances VALUES (2027, 2, 'p2', 2, 0.0, 2), "
+                               "(2027, 3, 'p2', 2, 0.2, 2)")
+    body, games = _chances(squad_client, 0)
+    assert body["rounds"] == [3] and body["sheets"] == [] and games["p2"] == [0.2, 98.0]
+    # Its own sheet then replaces that.
+    _run(test_url, "UPDATE fantasy_named_chances SET chance = 1, sheet_round = 3 WHERE round = 3")
+    body, games = _chances(squad_client, 0)
+    assert body["sheets"] == ["Geelong"] and games["p2"] == [1.0, 98.0]

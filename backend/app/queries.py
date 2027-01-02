@@ -995,14 +995,21 @@ def squad_projected(conn, season: int, after_round: int) -> dict[str, dict[int, 
     return out
 
 
-def squad_named(conn, season: int, round_: int) -> dict[str, dict[str, float]]:
-    """club -> player -> chance of playing from its team sheet for the round; only clubs whose sheet is out."""
-    out: dict[str, dict[str, float]] = {}
-    for team, player, chance in _all(conn, """
-            SELECT t.name, n.player_id, n.chance FROM fantasy_named_chances n JOIN teams t ON t.id = n.team_id
-            WHERE n.season = %s AND n.round = %s""", (season, round_)):
-        out.setdefault(team, {})[player] = chance
-    return out
+def squad_named(conn, season: int, after_round: int,
+                next_round: int) -> tuple[dict[int, dict[str, dict[str, float]]], set[str]]:
+    """(round -> club -> player -> chance of playing from a team sheet, the clubs whose own sheet for `next_round` is
+    out). A sheet also gives chances for the rounds after it; one the projection (after `after_round`) already knows
+    the result of no longer counts."""
+    out: dict[int, dict[str, dict[str, float]]] = {}
+    sheets: set[str] = set()
+    for r, team, player, chance, sheet_round in _all(conn, """
+            SELECT n.round, t.name, n.player_id, n.chance, n.sheet_round FROM fantasy_named_chances n
+            JOIN teams t ON t.id = n.team_id
+            WHERE n.season = %s AND n.sheet_round > %s AND n.sheet_round <= %s""", (season, after_round, next_round)):
+        out.setdefault(r, {}).setdefault(team, {})[player] = chance
+        if r == sheet_round == next_round:
+            sheets.add(team)
+    return out, sheets
 
 
 def squad_recent(conn, season: int, count: int) -> dict[str, list[float]]:

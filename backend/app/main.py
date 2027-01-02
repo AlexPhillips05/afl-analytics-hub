@@ -605,9 +605,9 @@ def fantasy_classic_squad(conn=Depends(get_conn)):
         prices, magic = queries.squad_prices(conn, season, after), queries.squad_magic(conn, season, after)
     else:                                            # worked out from another round's prices
         rows = [r._replace(priced_at=None, breakeven=None) for r in rows]
-    board = build_squad(rows, left, queries.squad_projected(conn, season, after),
-                        queries.squad_named(conn, season, left[0].round) if left else {},
-                        queries.squad_recent(conn, season, RECENT), prices, magic)
+    named, sheets = queries.squad_named(conn, season, after, left[0].round) if left else ({}, set())
+    board = build_squad(rows, left, queries.squad_projected(conn, season, after), named,
+                        queries.squad_recent(conn, season, RECENT), prices, magic, sheets)
     byes = board.pop("bye_rounds")
     numbers = [g.round for g in gone]
     past, figures = build_past(gone, [p["player_id"] for p in board["players"]],
