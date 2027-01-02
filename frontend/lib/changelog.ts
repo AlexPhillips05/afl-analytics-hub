@@ -28,11 +28,22 @@ export const CHANGELOG: ChangeDay[] = [
     changes: [
       {
         kind: "new",
+        title: "Classic squad",
+        text: "The best 30 players we can find under the AFL Fantasy Classic salary cap, set out on a ground or as a "
+          + "list. Choose between points now and money later, lock players in or rule them out, or build your own "
+          + "squad with your own projections, captains, emergencies and suggested swaps, and step through the rounds to see each one's "
+          + "projected points, or what you scored once it is played. In a test on 2022 to 2026 it averaged about 47,000 "
+          + "points a season, against 37,600 for picking on last season's averages, or 45,100 with our chances of "
+          + "playing added to them. Our projections were partly built on those seasons, so expect less.",
+        link: { href: "/fantasy/classic", label: "Classic squad" },
+      },
+      {
+        kind: "new",
         title: "Classic prices",
-        text: "Every AFL Fantasy Classic price, the average it stands for and the average we project, with breakevens "
-          + "and where we think each price is heading. The projected prices are a rough guide: in a test on 2025 they "
+        text: "Every AFL Fantasy Classic price, the average it stands for and the average we project, with breakevens, "
+          + "who owns him and where we think each price is heading. The projected prices are a rough guide: in a test on 2025 they "
           + "were about 15% closer than assuming a price stays put, among players whose price moved.",
-        link: { href: "/fantasy/classic", label: "Classic prices" },
+        link: { href: "/fantasy/classic/prices", label: "Classic prices" },
       },
     ],
   },

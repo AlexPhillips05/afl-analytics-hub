@@ -587,6 +587,89 @@ export default function AboutFantasyPage() {
         </p>
       </Section>
 
+      <Section id="classic-squad" title="Classic squad">
+        <p>
+          <strong>What it does.</strong>{" "}
+          It picks the best 30 players we can find under the AFL Fantasy Classic salary cap, or helps you with a squad
+          of your own. The prices and the rules are AFL Fantasy&apos;s. The projections are ours.
+        </p>
+        <p>
+          <strong>What it looks for.</strong>{" "}
+          Three things, all counted in points. The first is points on field over the rounds left, with the captain
+          counted twice and later rounds counted a little less, because you may have traded a player by then. The
+          second is cover from the interchange: a bench player is worth what he should score when someone in front of
+          him misses. The third is money: a player whose price should rise helps you buy points later. For the most
+          expensive players, those priced at 85 or more, only a quarter of the price change counts, because people
+          rarely sell them.
+        </p>
+        <p>
+          <strong>The three settings.</strong>{" "}
+          Fast start ignores money and goes for points alone. Balanced counts money at what we think it will buy.
+          Build value counts it four times as much, so it gives up some points now for a squad that should be worth
+          more after the next six rounds, by our projections.
+        </p>
+        <p>
+          <strong>Round by round.</strong>{" "}
+          The arrows over the squad step through the rounds left. The big number on each player is what he should
+          score in that round if he plays. The squad&apos;s points for the round do count the chance that players miss. The
+          stat at the lower right starts as the share of AFL Fantasy teams that own him, and you can change it to
+          his chance of playing, his average, his breakeven and others. Beside his price is how far we expect it to move by the end of
+          that round, up to six rounds ahead, or how far it really moved after the last one. We choose the best captain and
+          vice-captain for every round, and you can choose your own by opening a player. The purple outlines are
+          the emergencies, one for each line: the best of the interchange for that round, unless you open
+          another player and choose him.
+        </p>
+        <p>
+          <strong>Looking back.</strong>{" "}
+          Step back to a round that has been played and you see what the squad scored beside what we projected just
+          before the games, with the season&apos;s total. As in AFL Fantasy, a player who missed is covered from the
+          interchange, and the vice-captain counts twice if the captain missed. If a player on the field got under 50%
+          time on ground, his line&apos;s emergency comes on for him when he scored more, and it is the emergency&apos;s
+          score that counts. A captain under 50% gives the double to the vice-captain in the same way. The squad is the last one you had open
+          in this browser before the round started. If there isn&apos;t one, we use the squad on show now, so treat
+          those points as a guide.
+        </p>
+        <p>
+          <strong>Toss-ups.</strong>{" "}
+          A player with the two-arrows mark is a toss-up: someone else could come straight in for him and leave the squad less than 5
+          points a round worse off, counting money. Our projections can easily miss by more than that, so treat those picks as your
+          call.
+        </p>
+        <p>
+          <strong>Your squad and your numbers.</strong>{" "}
+          You can lock players in our squad, have it built around someone we left out, or rule players out of it. Or
+          build your own and get suggested swaps. If you disagree with a player&apos;s average or his chance of
+          playing, type in yours: his points and his projected price follow. Your squad is saved in your browser only.
+        </p>
+        <p>
+          <strong>What it doesn&apos;t do.</strong>{" "}
+          It doesn&apos;t plan your trades. It shows how many AFL Fantasy teams own a player, but doesn&apos;t use that
+          to pick him: being popular doesn&apos;t score points. It also gives no extra credit for a player
+          with two positions, though he makes trades easier. The rookies are the least certain part. We know little
+          about them before they play, and those picks can change once the practice matches are played.
+        </p>
+        <p>
+          <strong>How it was tested.</strong>{" "}
+          We picked a squad before each season from 2022 to 2026 and played it out on the real scores, making each
+          week&apos;s trades by one fixed rule. Balanced averaged about 47,000 points a season. Picking on last
+          season&apos;s averages, then the season&apos;s own as it went, with the same trading rule, made 37,600. Adding our chances of playing to those
+          averages made 45,100, so most of the gain is knowing who will play. Balanced beat both in all five seasons.
+          Counting money did better than points alone in only three of the five, so the evidence for it is weak.
+        </p>
+        <p>
+          <strong>What wasn&apos;t tested.</strong>{" "}
+          Build value itself. The nearest setting we tried counted money twice as much as Balanced does, and it scored
+          fewer points. We have also added a last step since the test, which makes any further change our own figures
+          favour. It changes a couple of players.
+        </p>
+        <p>
+          <strong>Read those totals with care.</strong>{" "}
+          They flatter us, because our projections were partly built on the same seasons. Starting prices were real,
+          but we had real prices during the season only for 2025 and rebuilt the rest with our formula. Five seasons
+          can show that the approach is sensible, not that it finds the best squad.
+        </p>
+      </Section>
+
       <Section id="fantasy-data" title="Fantasy data">
         <p>
           <strong>What is shown.</strong>{" "}

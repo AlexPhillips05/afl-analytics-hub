@@ -26,6 +26,7 @@ test("explains the fantasy model in sections, shows the replay table and links b
     "With / without",
     "Bye planner",
     "Classic prices",
+    "Classic squad",
     "Fantasy data",
     "Defence vs position",
     "Wet weather"

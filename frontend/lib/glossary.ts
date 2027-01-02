@@ -10,6 +10,7 @@ const tips = { href: "/about#what-tips-mean", label: "What the tips mean" };
 const ranks = { href: "/about/fantasy#rankings", label: "Tiers, VORP and league settings" };
 const data = { href: "/about/fantasy#fantasy-data", label: "Fantasy data" };
 const classic = { href: "/about/fantasy#classic", label: "Classic prices" };
+const squad = { href: "/about/fantasy#classic-squad", label: "Classic squad" };
 
 export const GLOSSARY: GlossaryGroup[] = [
   {
@@ -95,6 +96,9 @@ export const GLOSSARY: GlossaryGroup[] = [
         text: "Dual position player: one AFL Fantasy lists at two positions. New positions are added three times a season." },
       { term: "DvP", link: { href: "/about/fantasy#defence-vs-position", label: "Defence vs position" },
         text: "Defence vs position: how many more or fewer fantasy points than usual players at a position score against a club." },
+      { term: "Emergency", link: squad,
+        text: "An interchange player in a Classic squad marked to come on for a team-mate who gets under half the game. "
+          + "He counts only if he scored more." },
       { term: "FLEX", link: ranks, text: "A starting spot that a player of any position can fill." },
       { term: "HO%", link: data, text: "The share of his ruck contests a ruckman won as a hitout." },
       { term: "INT", link: ranks, text: "The interchange: your bench in a draft league, or a player named on the bench on a team sheet." },
@@ -104,13 +108,24 @@ export const GLOSSARY: GlossaryGroup[] = [
           + "as a whole don't grow." },
       { term: "Market order", link: { href: "/about/fantasy#mock-draft", label: "Mock draft" },
         text: "The order the computer teams in the mock draft start from." },
+      { term: "Owned", link: classic,
+        text: "The share of AFL Fantasy Classic teams a player is in. AFL Fantasy's own figure." },
+      { term: "Points a round", link: squad,
+        text: "What a Classic squad should score in a round, on average over the next six, with the captain "
+          + "counted twice." },
       { term: "Priced at", link: classic,
         text: "The average a player's AFL Fantasy Classic price stands for: his price divided by the magic number." },
       { term: "Ruck share", link: data, text: "The share of his club's ruck contests a player contested." },
+      { term: "Squad value", link: squad,
+        text: "What a Classic squad's players should cost in total after the next six rounds, at our "
+          + "projected prices." },
       { term: "TOG", text: "Time on ground: the share of a game a player was on the field for." },
+      { term: "Toss-up", link: squad,
+        text: "A player in a Classic squad who somebody else could replace for less than 5 points a round, counting "
+          + "money. Either would do." },
       { term: "Value", link: classic,
-        text: "On the Classic page, our projected average less the average a player is priced at. A plus means he looks "
-          + "cheap for the games he plays." },
+        text: "On the Classic prices page, our projected average less the average a player is priced at. A plus means "
+          + "he looks cheap for the games he plays." },
       { term: "VORP", link: ranks,
         text: "Value over replacement player: how many more points a player is worth than the best one likely to be left at his "
           + "position once every team in your league is full." },
