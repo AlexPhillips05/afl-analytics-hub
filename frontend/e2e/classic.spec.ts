@@ -6,10 +6,15 @@ import { openFantasyNav } from "./fantasy-nav";
 const BUSY = { timeout: 20_000 };
 const sideways = () => document.documentElement.scrollWidth - window.innerWidth;
 
-test("the sub-nav reaches Classic; heads sort, positions filter, no sideways scroll", async ({ page }) => {
+test("the sub-nav reaches Classic and its switch reaches Prices; heads sort, positions filter, no sideways scroll", async ({ page }) => {
   await page.goto("/fantasy");
   await (await openFantasyNav(page)).getByRole("link", { name: "Classic", exact: true }).click();
   await expect(page).toHaveURL(/\/fantasy\/classic$/, BUSY);
+  const views = page.getByRole("navigation", { name: "Classic views" });
+  await expect(views.getByRole("link", { name: "Squad" })).toHaveAttribute("aria-current", "page", BUSY);
+  await views.getByRole("link", { name: "Prices" }).click();
+  await expect(page).toHaveURL(/\/fantasy\/classic\/prices$/, BUSY);
+  await expect(views.getByRole("link", { name: "Prices" })).toHaveAttribute("aria-current", "page", BUSY);
   await expect(page.locator("tr[data-player]")).toHaveCount(200, BUSY);
   await expect(page.getByRole("columnheader", { name: "Price", exact: true })).toHaveAttribute("aria-sort", "descending");
   await expect(page.locator("tr[data-player] td").filter({ hasText: "$" }).first()).toHaveText(/^\$1\.\d{3}m$/);
@@ -26,9 +31,10 @@ test("the sub-nav reaches Classic; heads sort, positions filter, no sideways scr
 });
 
 test("the export is the board as filtered", async ({ request }) => {
-  const [head, ...rows] = (await (await request.get("/fantasy/classic/export?pos=RUC")).text()).trim().split("\r\n");
+  const [head, ...rows] = (await (await request.get("/fantasy/classic/prices/export?pos=RUC")).text()).trim().split("\r\n");
   expect(head).toContain("player,team,positions,price,priced_at");
-  expect(head).not.toMatch(/own|status/);
+  expect(head).toContain("owned");
+  expect(head).not.toContain("status");
   expect(rows.length).toBeGreaterThan(20);
   expect(rows.filter((r) => !r.split(",")[2].includes("RUC"))).toEqual([]);
 });

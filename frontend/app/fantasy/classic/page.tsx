@@ -1,73 +1,66 @@
+import { createHash } from "node:crypto";
+
 import type { Metadata } from "next";
 
-import { ClassicControls } from "@/components/classic-controls";
-import { ClassicTable } from "@/components/classic-table";
-import { linkClass } from "@/components/fantasy-board";
-import Link from "@/components/link";
+import { ClassicSwitch } from "@/components/classic/classic-switch";
+import { SquadPage } from "@/components/classic/squad-page";
 import { Notice } from "@/components/notice";
-import { ApiError, type ClassicBoard, getClassic } from "@/lib/api";
-import { classicRows, parseClassicParams } from "@/lib/classic";
+import { ApiError, type ClassicSquadBoard, getClassicSquad } from "@/lib/api";
+import { firstSquad } from "@/lib/classic-squad/first";
 
 export const metadata: Metadata = {
-  title: "Classic prices",
-  description: "AFL Fantasy Classic prices beside our projected averages.",
+  title: "Classic squad",
+  description: "The best 30 players we can find under the AFL Fantasy Classic salary cap, or your own squad with "
+    + "our projections.",
 };
-
-type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+// Built per request from the latest prices (kept by the CDN: CACHED_PAGES), never at build time.
+export const dynamic = "force-dynamic";
 
 function Page({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto flex w-full max-w-[90rem] flex-col gap-4 px-4 pt-4 pb-16 sm:px-8 sm:pt-7 lg:px-12">
+    <main className="mx-auto flex w-full max-w-[90rem] flex-col gap-3 px-4 pt-4 pb-16 sm:px-8 lg:px-12">
       {children}
     </main>
   );
 }
 
-export default async function ClassicPage({ searchParams }: { searchParams: SearchParams }) {
-  const params = parseClassicParams(await searchParams);
-  let board: ClassicBoard;
+/** The same for the same figures, whatever order the players come in. A page left open that is sent new ones starts
+ * again from what is saved, so no squad is shown at another day's prices; sent the same, it keeps its Undo. */
+function boardKey(board: ClassicSquadBoard): string {
+  const players = [...board.players].sort((a, b) => (a.player_id < b.player_id ? -1 : 1));
+  return createHash("sha256").update(JSON.stringify({ ...board, players })).digest("hex");
+}
+
+export default async function ClassicSquadPage() {
+  let board: ClassicSquadBoard;
   try {
-    board = await getClassic();
+    board = await getClassicSquad();
   } catch (error) {
     const none = error instanceof ApiError && error.status === 404;
     return (
       <Page>
-        <Notice title={none ? "No Classic prices yet" : "Classic prices are unavailable right now"}>
-          {none ? "They appear here once AFL Fantasy opens the season."
+        <h1 className="cond text-[1.75rem] leading-none sm:text-[2rem]">Classic squad</h1>
+        <ClassicSwitch on="squad" />
+        <Notice title={none ? "No Classic prices yet" : "The squad is unavailable right now"}>
+          {none ? "A squad appears here once AFL Fantasy opens the season."
             : "The stats service isn't responding. Try again in a few minutes."}
         </Notice>
       </Page>
     );
   }
-  const asAt = new Date(board.as_at).toLocaleDateString("en-AU", {
-    day: "numeric", month: "long", timeZone: "Australia/Sydney",
-  });
-  // The formula's figures can be switched off (real prices disagreeing with it): promise only what the table has.
-  const values = board.players.some((p) => p.value !== null);
-  const projected = board.players.some((p) => p.ahead.some((a) => a !== null));
-  return (
-    <Page>
-      <div className="flex flex-col gap-2">
-        <h1 className="cond text-[1.75rem] leading-none sm:text-[2rem]">Classic prices · {board.season}</h1>
-        <p className="max-w-[72ch] text-sm leading-6 text-muted">
-          {values
-            ? "The average each price stands for, beside the average we project. Value is the gap: a plus means we "
-              + "expect him to score more than he is priced at, when he plays. Read it beside Games: many of the biggest "
-              + "gaps are cheap players we expect to play only a few."
-            : "Each AFL Fantasy Classic price beside the average we project."}{" "}
-          <Link href="/about/fantasy#classic" className={`${linkClass} whitespace-nowrap`}>How it works</Link>
-        </p>
-        <p className="max-w-[72ch] text-xs leading-5 text-muted">
-          Prices: AFL Fantasy, as at {asAt}
-          {board.old ? ", and may be out of date" : ""}. Every other figure is ours.
-          {projected
-            ? " Projected prices are a rough guide: the small figures under each are the range it should land in 8 times "
-              + "in 10."
-            : null}
-        </p>
-      </div>
-      <ClassicControls params={params} />
-      <ClassicTable board={board} players={classicRows(board.players, params)} params={params} />
-    </Page>
-  );
+  // Nothing to pick from or for: a squad saved in the browser is left as it is.
+  if (board.rounds.length === 0 || board.players.length === 0) {
+    const over = board.players.length > 0;
+    return (
+      <Page>
+        <h1 className="cond text-[1.75rem] leading-none sm:text-[2rem]">Classic squad</h1>
+        <ClassicSwitch on="squad" />
+        <Notice title={over ? "The season is over" : "No Classic prices yet"}>
+          {over ? "There are no rounds left to pick a squad for."
+            : "A squad appears here once AFL Fantasy prices the players."}
+        </Notice>
+      </Page>
+    );
+  }
+  return <Page><SquadPage key={boardKey(board)} board={board} first={await firstSquad(board)} /></Page>;
 }

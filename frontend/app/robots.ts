@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       { userAgent: ["LinkedInBot", "facebookexternalhit", "Twitterbot", "Slackbot", "Discordbot", "WhatsApp"], allow: "/" },
-      { userAgent: "*", allow: "/", disallow: ["/*?", "/fantasy/export", "/fantasy/classic/export", "/style-guide"] },
+      { userAgent: "*", allow: "/", disallow: ["/*?", "/fantasy/export", "/fantasy/classic/prices/export", "/style-guide"] },
     ],
   };
 }

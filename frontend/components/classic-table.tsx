@@ -11,7 +11,7 @@ import { TopScrollbar } from "@/components/top-scrollbar";
 import { PlayerName } from "@/components/trends-table";
 import type { ClassicAhead, ClassicBoard, ClassicPlayer } from "@/lib/api";
 import {
-  CLASSIC_PAGE, classicHref, type ClassicParams, type ClassicSort, money, moneyChange, shownParams,
+  CLASSIC_PAGE, classicHref, type ClassicParams, type ClassicSort, money, moneyChange, owned, shownParams,
 } from "@/lib/classic";
 import { team } from "@/lib/teams";
 import { rankingsPlayerHref } from "@/lib/trends";
@@ -67,6 +67,7 @@ const KEY = [
   ["Proj avg", "is our projected average over the games he has left."],
   ["Games", "is how many we expect him to play from here."],
   ["Breakeven", "is the score he needs in his next game to keep his price."],
+  ["Owned", "is the share of AFL Fantasy teams that have him."],
   ["Price after", "is our projected price once that round is played, averaged over our simulated seasons, with the change from "
     + "today. Sorting goes by the change."],
 ] as const;
@@ -93,6 +94,7 @@ export function ClassicTable({ board, players, params }: {
   const values = has((p) => p.value);
   const games = has((p) => p.games);
   const breakevens = has((p) => p.breakeven);
+  const owners = has((p) => p.owned);
   const ahead = board.ahead.map((round, i) => ({ round, i })).filter(({ i }) => has((p) => p.ahead[i]));
   const sorted = shownParams(board.players, params);
   return (
@@ -106,6 +108,7 @@ export function ClassicTable({ board, players, params }: {
         </summary>
         <ul className="flex flex-col gap-1 pb-2">
           {KEY.filter(([label]) => ({ "Priced at": pricedAt, "Proj avg": averages, Games: games, Breakeven: breakevens,
+            Owned: owners,
             "Price after": ahead.length > 0 })[label]).map(([label, text]) => (
             <li key={label}><strong className="font-semibold text-ink">{label}</strong>{" "}{text}</li>
           ))}
@@ -142,6 +145,9 @@ export function ClassicTable({ board, players, params }: {
               ) : null}
               {breakevens ? (
                 <Head label="Breakeven" sort="be" params={sorted} title="The next score that keeps his price" />
+              ) : null}
+              {owners ? (
+                <Head label="Owned" sort="owned" params={sorted} title="The share of AFL Fantasy teams that have him" />
               ) : null}
               {ahead.map(({ round, i }) => (
                 <Head key={round} sort={AHEAD_SORTS[i]} params={sorted}
@@ -185,6 +191,7 @@ export function ClassicTable({ board, players, params }: {
                   {values ? <td className={`${num} font-semibold`}>{signed(p.value)}</td> : null}
                   {games ? <td className={num}>{one(p.games)}</td> : null}
                   {breakevens ? <td className={num}>{p.breakeven === null ? "–" : Math.round(p.breakeven)}</td> : null}
+                  {owners ? <td className={num}>{p.owned == null ? "–" : owned(p.owned)}</td> : null}
                   {ahead.map(({ round, i }) => <AheadCell key={round} ahead={p.ahead[i]} sorted={sorted.sort === AHEAD_SORTS[i]} />)}
                 </tr>
               );

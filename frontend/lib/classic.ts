@@ -1,15 +1,15 @@
-// AFL Fantasy Classic prices (/fantasy/classic; spec 2027-01-01-fantasy-classic-foundation): URL params, sorting and
+// AFL Fantasy Classic prices (/fantasy/classic/prices; spec 2027-01-01-fantasy-classic-foundation): URL params, sorting and
 // CSV. Pure.
 import type { ClassicBoard, ClassicPlayer } from "@/lib/api";
 import { toCsv } from "@/lib/draft/csv";
 import { matchesSearch, SEARCH_MAX } from "@/lib/fantasy";
 import { team } from "@/lib/teams";
 
-export const CLASSIC_PATH = "/fantasy/classic";
+export const CLASSIC_PATH = "/fantasy/classic/prices";
 export const CLASSIC_POSITIONS = ["DEF", "MID", "RUC", "FWD"] as const;
 export type ClassicPosition = (typeof CLASSIC_POSITIONS)[number];
 export const CLASSIC_SORTS = [
-  "player", "price", "last", "pricedat", "avg", "value", "games", "be", "ahead0", "ahead1",
+  "player", "price", "last", "pricedat", "avg", "value", "games", "be", "owned", "ahead0", "ahead1",
 ] as const;
 export type ClassicSort = (typeof CLASSIC_SORTS)[number];
 export type ClassicParams = {
@@ -67,6 +67,7 @@ function key(p: ClassicPlayer, sort: ClassicSort): number | string | null {
     case "value": return p.value;
     case "games": return p.games;
     case "be": return p.breakeven;
+    case "owned": return p.owned ?? null;
     case "ahead0": return p.ahead[0]?.change ?? null;
     case "ahead1": return p.ahead[1]?.change ?? null;
   }
@@ -109,16 +110,19 @@ export function moneyChange(n: number): string {
   return k === 0 ? "–" : `${k > 0 ? "▲" : "▼"} $${Math.abs(k)}k`;
 }
 
+/** "34%", "0.4%": the share of teams that have him. */
+export const owned = (n: number): string => (n >= 10 || n === 0 ? `${Math.round(n)}%` : `${n.toFixed(1)}%`);
+
 const fixed = (n: number | null) => (n === null ? "" : n.toFixed(1));
 
 export function classicCsv(board: ClassicBoard, players: ClassicPlayer[]): string {
   return toCsv([
-    ["player", "team", "positions", "price", "priced_at", "avg", "value", "games", "breakeven", "last_change",
+    ["player", "team", "positions", "price", "priced_at", "avg", "value", "games", "breakeven", "last_change", "owned",
       ...board.ahead.flatMap((r) => [`price_r${r}`, `change_r${r}`, `low_r${r}`, `high_r${r}`])],
     ...players.map((p) => [
       p.name, team(p.team).name, p.positions.join("/"), p.price, fixed(p.priced_at), fixed(p.avg), fixed(p.value),
       fixed(p.games),
-      p.breakeven === null ? "" : Math.round(p.breakeven), p.last_change ?? "",
+      p.breakeven === null ? "" : Math.round(p.breakeven), p.last_change ?? "", fixed(p.owned ?? null),
       ...board.ahead.flatMap((_, i): (string | number)[] => {
         const a = p.ahead[i];
         return a ? [a.price, a.change, a.low, a.high].map((n) => thousands(n) * 1000) : ["", "", "", ""];

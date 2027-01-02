@@ -1,4 +1,4 @@
-// GET /fantasy/classic/export?<the page's settings>: every row the page would show, as a CSV download.
+// GET /fantasy/classic/prices/export?<the page's settings>: every row the page would show, as a CSV download.
 import { ApiError, getClassic } from "@/lib/api";
 import { classicCsv, classicRows, parseClassicParams } from "@/lib/classic";
 
