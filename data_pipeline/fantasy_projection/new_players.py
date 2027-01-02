@@ -34,6 +34,7 @@ class Settings:
     k_share: float = 4.0      # club games this season after which selection so far counts as much
     # Log-odds added to a player just picked (new_player_chance); None: not adopted, and older files lack it.
     picked_boost: float | None = None
+    picked_higher: bool = False      # the pull instead of the boost where it is higher; older files lack it
 
 
 @dataclass
@@ -195,7 +196,8 @@ def with_shares(states: pd.DataFrame, new: NewPlayers | None) -> pd.DataFrame:
         return states
     boost = getattr(new.settings, "picked_boost", None)
     return states.assign(new_share=states["player_id"].map(new.rows["share"]).astype(float), new_k=new.settings.k_share,
-                         new_boost=np.nan if boost is None else float(boost))
+                         new_boost=np.nan if boost is None else float(boost),
+                         new_higher=bool(getattr(new.settings, "picked_higher", False)))
 
 
 def blend_average(now, new, career, k: float) -> np.ndarray:
@@ -225,7 +227,8 @@ def just_picked(frame: pd.DataFrame) -> np.ndarray:
 def new_player_chance(chance, frame: pd.DataFrame) -> np.ndarray:
     """The new-player step on the chances of with_shares() rows: each new player's moved towards his share, except that
     one who has just been picked keeps the model's own, plus new_boost / (games ahead squared x his games this season)
-    on the log-odds. Everyone else's are left alone. Part 5 of the spec 2027-01-02-fantasy-in-season-projections."""
+    on the log-odds. Everyone else's are left alone. Part 5 of the spec 2027-01-02-fantasy-in-season-projections.
+    With new_higher, his pull towards his share where that is higher (Part 6)."""
     pulled = blend_chance(chance, frame["new_share"], frame["club_played"], frame["new_k"])
     if "new_boost" not in frame or frame["new_boost"].isna().all():         # not adopted
         return pulled
@@ -234,7 +237,10 @@ def new_player_chance(chance, frame: pd.DataFrame) -> np.ndarray:
     add = frame["new_boost"] / (frame["h"] ** 2 * frame["season_games"].clip(lower=1))
     p = np.clip(own, 1e-6, 1 - 1e-6)
     raised = 1 / (1 + (1 - p) / p * np.exp(-add.to_numpy(float)))
-    return np.where(at, np.where(add == 0, own, raised), pulled)
+    raised = np.where(add == 0, own, raised)
+    if "new_higher" in frame:
+        raised = np.where(frame["new_higher"].to_numpy(bool), np.maximum(raised, pulled), raised)
+    return np.where(at, raised, pulled)
 
 
 def next_game_multipliers(expected_score, players: pd.DataFrame, k: float, season: int) -> np.ndarray:

@@ -8,7 +8,8 @@ from fantasy_projection.availability import (AvailabilityModel, _estimator, as_o
                                              training_frame)
 from fantasy_projection.calibration import Calibration
 from fantasy_projection.injury_effect import InjuryTable
-from fantasy_projection.new_players import NewPlayers, Settings
+from fantasy_projection.new_players import (NewPlayers, Settings, blend_chance, new_player_chance,
+                                           with_shares)
 from tests.fantasy_projection.test_fproj_availability import _with_a_debutant, _world
 
 SEASON = 2024
@@ -121,3 +122,25 @@ def test_a_mistyped_flag_or_a_second_run_is_refused(monkeypatch, tmp_path, capsy
     monkeypatch.setattr(script, "REPORT_PATH", done)
     monkeypatch.setattr(script.sys, "argv", ["x"])
     assert script.main() == 1 and "has been run" in capsys.readouterr().err
+
+
+def _picked(share, higher):
+    return pd.DataFrame({"new_share": [share], "new_k": [2.0], "new_boost": [0.9], "new_higher": [higher],
+                         "missed": [0], "season_games": [1], "club_played": [1], "h": [4]})
+
+
+def test_a_high_picks_pull_counts_when_it_is_more_than_the_boost():
+    pulled = blend_chance([0.5], [0.9], [1], 2.0)[0]
+    assert new_player_chance([0.5], _picked(0.9, True))[0] == pytest.approx(pulled)
+    assert new_player_chance([0.5], _picked(0.9, False))[0] < pulled
+
+
+def test_a_low_share_never_takes_the_boost_away():
+    assert new_player_chance([0.5], _picked(0.1, True))[0] == new_player_chance([0.5], _picked(0.1, False))[0]
+
+
+def test_an_older_file_has_it_off():
+    old = Settings(picked_boost=0.9)
+    object.__delattr__(old, "picked_higher")
+    rows = pd.DataFrame({"average": [60.0], "share": [0.9]}, index=["a"])
+    assert not with_shares(pd.DataFrame({"player_id": ["a"]}), NewPlayers(rows, old))["new_higher"].any()
