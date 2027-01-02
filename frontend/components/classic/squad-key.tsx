@@ -27,7 +27,7 @@ export function SquadKey({ round, price, past = null }: {
           {past.kept ? "It is the last one open in this browser before the first bounce."
             : `This browser has no squad from before Round ${round}, so these points are only a guide.`}
         </p>
-        <ul aria-label="Key" className="flex flex-wrap gap-x-3.5 gap-y-1">
+        <ul aria-label="Key" className="flex flex-wrap gap-x-3 gap-y-1">
           <li className={ITEM}>
             <span className="cond text-lg leading-[18px] text-ink">97</span> Points scored in Round {round}
           </li>
@@ -49,7 +49,7 @@ export function SquadKey({ round, price, past = null }: {
         <b className="font-semibold text-ink">This squad is only as good as its projections.</b>{" "}
         Disagree with one? Open the player and enter your own.
       </p>
-      <ul aria-label="Key" className="flex flex-wrap gap-x-3.5 gap-y-1">
+      <ul aria-label="Key" className="flex flex-wrap gap-x-3 gap-y-1">
         <li className={ITEM}>
           <span className="cond text-lg leading-[18px] text-ink">97</span>
           Points in Round {round ?? "–"}, if he plays

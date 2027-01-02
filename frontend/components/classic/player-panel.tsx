@@ -231,7 +231,8 @@ function EmergencyFor({ squad, box, round }: { squad: SquadControl; box: Box; ro
 
 /**
  * The open player: lock him, rule him out or remove him, give him your own numbers, or swap in one of the five who
- * would do best in his place. On the visitor's own squad there is nothing to lock: it never changes by itself.
+ * would do best in his place. On the visitor's own squad there is nothing to lock, as it never changes by itself;
+ * from Round 2 he can be kept out of the trades suggested for a team.
  */
 export function PlayerPanel({ board, squad, box, at, focus, onClose, onSwap, onRemove }: {
   board: ClassicSquadBoard; squad: SquadControl; box: Box;
@@ -248,9 +249,10 @@ export function PlayerPanel({ board, squad, box, at, focus, onClose, onSwap, onR
   const player = byId.get(id)!;
   const others = useAlternatives(squad, id);
   const out = squad.state.out.includes(id);
+  const kept = squad.stage === "team" && squad.state.hold.includes(id);
   const act = (type: "lock" | "unlock" | "ruleOut" | "allow") => squad.act({ type, id });
   const counted = squad.setting.money > 0 && board.ahead !== null;
-  const pick = box.notNamed ? NOT_IN_SIDE : box.locked ? "Locked"
+  const pick = box.notNamed ? NOT_IN_SIDE : box.locked ? "Locked" : kept ? "Keeping"
     : !squad.swapsKnown ? null : box.close ? "Toss-up" : box.clear ? "Clear" : null;
   return (
     <>
@@ -278,6 +280,10 @@ export function PlayerPanel({ board, squad, box, at, focus, onClose, onSwap, onR
               Rule out
             </button>
           </>
+        ) : squad.stage === "team" ? (
+          <button type="button" className={PANEL_BUTTON} onClick={() => act(kept ? "unlock" : "lock")}>
+            {kept ? "Stop keeping" : "Keep"}
+          </button>
         ) : null}
         <button type="button" className={PANEL_BUTTON} onClick={onRemove}>Remove</button>
       </div>

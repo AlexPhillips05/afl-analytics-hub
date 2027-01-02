@@ -120,8 +120,10 @@ export function GroundGrid({ lines, utility }: { lines: Places; utility: ReactNo
 }
 
 /** The squad on the ground: each player a button that opens him, each empty place one that fills it. */
-export function Ground({ view, round, show, selected, adding, onOpen, onAdd }: {
+export function Ground({ view, round, show, selected, adding, outs, onOpen, onAdd }: {
   view: SquadView; round: number | undefined; show: Show; selected: string | null;
+  /** Who the suggested trades would take out. */
+  outs?: Set<string>;
   onOpen: ((id: string) => void) | null;
   /** The place being filled. */
   adding: Slot | null;
@@ -129,7 +131,7 @@ export function Ground({ view, round, show, selected, adding, onOpen, onAdd }: {
 }) {
   const place = (slot: Slot) => function inPlace(b: Box | null, i: number) {
     return b ? <PlayerBox key={b.id} box={b} round={round} show={show} selected={b.id === selected}
-                                  onOpen={onOpen} />
+                         out={outs?.has(b.id)} onOpen={onOpen} />
       : <EmptyBox key={`empty-${i}`} slot={slot} selected={slot === adding} onAdd={onAdd} />;
   };
   return (

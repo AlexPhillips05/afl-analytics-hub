@@ -48,10 +48,19 @@ export function SquadBar({ squad, cap, to, priced, dim, view, held, build, onVie
   build: React.ReactNode;
   onView: (v: SquadViewName) => void; onExport: () => void;
 }) {
-  const { act, figures, state } = squad;
+  const { act, figures, stage, state, trades } = squad;
   const settingId = useId();
   const viewId = useId();
-  const left = figures && cap - figures.cost;
+  // The starting cap is for starting squads: a team has its bank, and one being filled in no limit.
+  const left = stage === "setup" ? null : trades ? trades.bank : figures && cap - figures.cost;
+  /** Our squad, with the visitor's team kept: the same button goes back to it, never to an empty squad. */
+  const kept = squad.ours && state.aside !== null;
+  const swap = () => {
+    // Before a team is set nothing else keeps what he has filled in.
+    if (stage === "setup" && !squad.madeTheirs && Object.keys(squad.shown?.slots ?? {}).length > 0
+      && !window.confirm("Use our squad instead? This clears the team you are filling in. You can undo it.")) return;
+    act({ type: kept ? "myTeam" : squad.ours ? "startEmpty" : "useOurs" });
+  };
   return (
     <div className="contents sm:flex sm:flex-wrap sm:items-end sm:gap-x-4 sm:gap-y-3 sm:border-t-[1.5px]
       sm:border-b sm:border-t-rule-strong sm:py-2">
@@ -62,10 +71,10 @@ export function SquadBar({ squad, cap, to, priced, dim, view, held, build, onVie
         <Figure name={`Points a round to R${to}`} short="Points a round" dim={dim} model>
           {figures ? Math.round(figures.points).toLocaleString("en-AU") : "–"}
         </Figure>
-        <Figure name="Cost" dim={dim} className="min-w-[4.25rem] max-[359px]:min-w-0">
+        <Figure name="Team value" dim={dim} className="min-w-[4.25rem] max-[359px]:min-w-0">
           {figures ? money(figures.cost) : "–"}
         </Figure>
-        <Figure name="Left" dim={dim}
+        <Figure name="Bank" dim={dim}
                 className="min-w-[3.75rem] max-[359px]:min-w-[3.25rem] sm:min-w-24 xl:min-w-20 wide:min-w-24">
           {left === null ? "–" : left < 0 ? <span className="text-down">−{money(-left)}</span> : money(left)}
         </Figure>
@@ -113,14 +122,15 @@ export function SquadBar({ squad, cap, to, priced, dim, view, held, build, onVie
         </div>
         <div className="order-4 flex gap-1.5 sm:order-none sm:gap-2">
           {/* One width for both names, so nothing beside it moves. */}
-          <button type="button" onClick={() => act({ type: squad.ours ? "startEmpty" : "useOurs" })}
-                  className={`${ACTION} min-w-28 sm:min-w-[7.25rem] justify-center`}>
-            {squad.ours ? "Start empty" : "Use our squad"}
+          <button type="button" onClick={swap}
+                  className={`${ACTION} ${state.team ? "min-w-[8.25rem]" : "min-w-28 sm:min-w-[7.25rem]"}
+                    justify-center`}>
+            {kept ? "Back to my team" : squad.ours ? "Start empty" : "Use our squad"}
           </button>
           <button type="button" disabled={squad.fresh} className={ACTION}
                   onClick={() => {
-                    if (window.confirm("Start again from our squad? This clears your squad, locks and changed numbers. "
-                      + "You can undo it.")) {
+                    if (window.confirm(`Start again from our squad? This clears your ${
+                      state.team ? "team" : "squad"}, locks and changed numbers. You can undo it.`)) {
                       act({ type: "startAgain" });
                     }
                   }}>

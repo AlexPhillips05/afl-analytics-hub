@@ -2,7 +2,7 @@ import { Fragment } from "react";
 
 import { ChangeValue } from "@/components/change-value";
 import { LINE_NAMES } from "@/components/classic/labels";
-import { addLabel, BoxMarks, NOT_IN_SIDE, rowEdge } from "@/components/classic/player-box";
+import { addLabel, BoxMarks, NOT_IN_SIDE, OUT, rowEdge } from "@/components/classic/player-box";
 import { ClubChip } from "@/components/club-swatch";
 import { FantasyPositionTags } from "@/components/fantasy-position-tags";
 import { TopScrollbar } from "@/components/top-scrollbar";
@@ -23,12 +23,14 @@ function Change({ box, price }: { box: Box; price: PriceChange }) {
 }
 
 /** The squad as one table: each line, its interchange, then the utility, with six rounds from the one on show. */
-export function SquadList({ board, view, at, price, selected, adding, onOpen, onAdd, known }: {
+export function SquadList({ board, view, at, price, selected, adding, outs, onOpen, onAdd, known }: {
   board: ClassicSquadBoard; view: SquadView;
   /** The round on show: its place in board.rounds. */
   at: number;
   price: PriceChange;
   selected: string | null; onOpen: (id: string) => void;
+  /** Who the suggested trades would take out. */
+  outs?: Set<string>;
   /** The place being filled. */
   adding: Slot | null;
   onAdd: ((slot: Slot) => void) | null;
@@ -54,12 +56,15 @@ export function SquadList({ board, view, at, price, selected, adding, onOpen, on
                       className="text-left font-semibold text-ink underline-offset-[3px] hover:underline">
                 <span className="sm:hidden">{box.short}</span><span className="hidden sm:inline">{box.name}</span>
               </button>
-              <BoxMarks box={box} />
+              <BoxMarks box={box} out={outs?.has(box.id)} />
             </span>
             <span className="flex items-center gap-1.5">
               <span className="sm:hidden"><FantasyPositionTags positions={box.positions} /></span>
               {box.notNamed ? <span className="text-xs font-semibold text-ink">{NOT_IN_SIDE}</span>
                 : <span className="text-xs text-muted sm:hidden">{box.next}</span>}
+              {outs?.has(box.id) ? (
+                <span aria-hidden="true" className="text-xs font-semibold text-ink sm:hidden">{OUT}</span>
+              ) : null}
             </span>
           </span>
         </span>
@@ -79,7 +84,8 @@ export function SquadList({ board, view, at, price, selected, adding, onOpen, on
           {box.games[n] ? Math.round(box.games[n].score) : "Bye"}
         </td>
       ))}
-      <td className={CELL}>{!known ? "" : box.locked ? "Locked" : box.close ? "Toss-up" : box.clear ? "Clear" : ""}</td>
+      <td className={CELL}>{outs?.has(box.id) ? <b aria-hidden="true" className="font-semibold text-ink">{OUT}</b>
+        : !known ? "" : box.locked ? "Locked" : box.close ? "Toss-up" : box.clear ? "Clear" : ""}</td>
     </tr>
   ) : (
     <tr key={`empty-${i}`} className="h-12 sm:h-[30px]">

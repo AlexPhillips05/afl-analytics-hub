@@ -9,10 +9,10 @@ type Waiting = { ask: Ask; done: (a: Answer) => void };
 const startWorker = () => new Worker(new URL("../../lib/classic-squad/worker.ts", import.meta.url), { type: "module" });
 
 /** Nobody is waiting for these, so they give way to any other question. */
-const inBackground = (w: Waiting) => w.ask.kind === "improve" || w.ask.kind === "better";
+const inBackground = (w: Waiting) => ["improve", "better", "trades"].includes(w.ask.kind);
 
-/** Questions for the worker, one at a time in the order asked, except that "improve" and "better" give way to any
- * other: they are put back and started again after them. A new one replaces an unanswered one of its kind,
+/** Questions for the worker, one at a time in the order asked, except that "improve", "better" and "trades" give
+ * way to any other: they are put back and started again after them. A new one replaces an unanswered one of its kind,
  * whose promise then never settles. A solve can't be interrupted, so if that one is being worked on the worker is
  * ended and a new one started: that takes about a tenth of a second, while finishing the old answer could take 20
  * seconds. */

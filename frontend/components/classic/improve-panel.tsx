@@ -5,11 +5,24 @@ import type { SquadControl } from "@/components/classic/use-squad";
 import type { ClassicSquadBoard } from "@/lib/api";
 import { money } from "@/lib/classic";
 import { evaluate } from "@/lib/classic-squad/evaluate";
-import { compare, figures, signed } from "@/lib/classic-squad/report";
+import { figures, gainText } from "@/lib/classic-squad/report";
 import type { Squad } from "@/lib/classic-squad/types";
 
 const NO_TIME = "We ran out of time looking for changes, so there may be some worth making.";
 const CUT = "We ran out of time before looking at every change, so there may be better ones.";
+
+/** Our best players for the empty places, in the squad's own panel. */
+export function FillRest({ squad }: { squad: SquadControl }) {
+  return (
+    <>
+      <p className="mt-1 text-muted">Our best players for the empty places, keeping yours.</p>
+      <button type="button" className={`${PANEL_BUTTON} mt-2`} aria-disabled={squad.filling === "asking"}
+              onClick={() => { if (squad.filling !== "asking") squad.fill(); }}>
+        {squad.filling === "asking" ? "Filling…" : "Fill the rest"}
+      </button>
+    </>
+  );
+}
 
 /**
  * One, two or three changes that would help the visitor's squad, or that there are none; for a squad with empty places,
@@ -28,15 +41,6 @@ export function ImprovePanel({ board, squad, names, auto, onApply }: {
   const close = boxes.filter((b) => b.close).length;
   const over = squad.figures ? squad.figures.cost - board.rules.cap : 0;
 
-  const fill = (
-    <>
-      <p className="mt-1 text-muted">Our best players for the empty places, keeping yours.</p>
-      <button type="button" className={`${PANEL_BUTTON} mt-2`} aria-disabled={squad.filling === "asking"}
-              onClick={() => { if (squad.filling !== "asking") squad.fill(); }}>
-        {squad.filling === "asking" ? "Filling…" : "Fill the rest"}
-      </button>
-    </>
-  );
   const waiting = (text: string) => <p className="mt-1 text-muted">{text}</p>;
   const nothing = (
     <p className="mt-1 text-muted">
@@ -45,16 +49,9 @@ export function ImprovePanel({ board, squad, names, auto, onApply }: {
         : ""}
     </p>
   );
-  // In the words and figures of the bar, which will move by just that. Where the gain is all after them (a bye, say)
-  // those would make it look like a loss, so then it is said over every round left.
-  const gain = (to: Squad, total: number) => {
-    const then = figures(evaluate(squad.inputs, to, squad.setting));
-    const now = squad.figures!;
-    const gains = Math.round(then.points) > Math.round(now.points)
-      || (board.ahead !== null && then.worth - now.worth >= 1000);
-    return gains ? compare({ squad: shown!, figures: now }, { squad: to, figures: then }, board.ahead !== null).cost
-      : `${signed(total)} points a round over the rest of the season`;
-  };
+  const gain = (to: Squad, total: number) => gainText({ squad: shown!, figures: squad.figures! },
+    { squad: to, figures: figures(evaluate(squad.inputs, to, squad.setting, undefined, squad.state.captains)) },
+    total, board.ahead !== null);
   const outOfTime = (what: string, again: () => void) => (
     <p className="mt-1 text-muted">
       {what}{" "}
@@ -86,7 +83,7 @@ export function ImprovePanel({ board, squad, names, auto, onApply }: {
     );
   };
   const body = () => {
-    if (empty.length > 0) return fill;
+    if (empty.length > 0) return <FillRest squad={squad} />;
     if (stuck) return <p className="mt-1 text-muted">Suggestions aren&apos;t available for this squad.</p>;
     if (squad.ours) return ours();
     if (over > 0) {

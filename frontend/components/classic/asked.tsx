@@ -2,15 +2,21 @@ import { FOCUS_HOME } from "@/components/classic/keep-focus";
 import { CrossIcon } from "@/components/icons";
 import type { SquadControl } from "@/components/classic/use-squad";
 
-/** What the visitor has asked for, each undone by its own button: players locked and ruled out (our squad only) and
- * their own numbers. The one place to take back a lock on a player who isn't in the squad on show, as when no squad
+/** What the visitor has asked for, each undone by its own button: players locked and ruled out (our squad only), kept
+ * and not traded in (their team only) and their own numbers. The one place to take back a lock
+ * on a player who isn't in the squad on show, as when no squad
  * fits the locks. */
 export function Asked({ squad, names }: { squad: SquadControl; names: Map<string, string> }) {
-  const { act, ours, state } = squad;
+  const { act, ours, stage, state } = squad;
+  const team = stage === "team";
   const groups = [
     { title: "Locked", ids: ours ? state.locked : [], undo: "Unlock",
       clear: (id: string) => act({ type: "unlock", id }) },
     { title: "Ruled out", ids: ours ? state.out : [], undo: "Allow",
+      clear: (id: string) => act({ type: "allow", id }) },
+    { title: "Keeping", ids: team ? state.hold : [], undo: "Stop keeping",
+      clear: (id: string) => act({ type: "unlock", id }) },
+    { title: "Not trading in", ids: team ? state.avoid : [], undo: "Allow",
       clear: (id: string) => act({ type: "allow", id }) },
     { title: "Your numbers", ids: Object.keys(state.edits), undo: "Use our numbers for",
       clear: (id: string) => act({ type: "edit", id, edit: null }) },

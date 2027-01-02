@@ -747,7 +747,7 @@ test("no squad fits: nothing to improve, and what was locked comes straight afte
 
 test("the figures are dimmed with the squad while the next is worked out", async () => {
   show();
-  const figure = () => screen.getByText("Cost").parentElement!;
+  const figure = () => screen.getByText("Team value").parentElement!;
   expect(figure()).not.toHaveClass("opacity-50");
   await userEvent.click(button("Fast start"));
   expect(figure()).toHaveClass("opacity-50");

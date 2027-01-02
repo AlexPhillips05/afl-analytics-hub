@@ -11,15 +11,15 @@ export function useAlternatives({ ask, inputs, shown, setting, swapsKey, ours, s
   // While our squad is being solved again the old one is on show: nothing to compare with yet.
   const key = swapsKey && `${id} ${swapsKey}`;
   const known = found !== null && found.key === key;
-  const out = ours ? state.out : null;
+  const out = ours ? state.out : state.avoid;
   useEffect(() => {
     if (!key || !shown || known) return;
     let wanted = true;
     const squad = shown;
-    void ask({ kind: "alternatives", inputs, squad, setting, id, out: out ?? [] }).then((reply) => {
+    void ask({ kind: "alternatives", inputs, squad, setting, id, out }).then((reply) => {
       if (!wanted) return;
       setFound({
-        key, list: "alternatives" in reply ? reply.alternatives : alternatives(inputs, squad, id, setting, out ?? []),
+        key, list: "alternatives" in reply ? reply.alternatives : alternatives(inputs, squad, id, setting, out),
       });
     });
     return () => { wanted = false; };

@@ -111,6 +111,18 @@ export const ArrowIcon = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 );
 
+export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M8 3v10M3 8h10" />
+  </Icon>
+);
+
+export const MinusIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3 8h10" />
+  </Icon>
+);
+
 export const SunIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M5.5 5.5h5v5h-5z" />

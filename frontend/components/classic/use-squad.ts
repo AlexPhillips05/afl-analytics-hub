@@ -16,6 +16,7 @@ import {
   start,
 } from "@/lib/classic-squad/state";
 import { readSquad, writeSquad } from "@/lib/classic-squad/storage";
+import { rebank, rollOver, spendable, started, traded, tradesLeft } from "@/lib/classic-squad/team";
 import type { Best } from "@/lib/classic-squad/tidy";
 import type { Rules, Slot, Squad } from "@/lib/classic-squad/types";
 import { SETTINGS } from "@/lib/classic-squad/value";
@@ -84,10 +85,14 @@ export function useSquad(board: ClassicSquadBoard, first: First | null) {
 
   useEffect(() => {
     const saved = readSquad(board.season);
-    const known = dropUnknown(saved.state, board.players);
+    const rolled = rollOver(saved.state, board);
+    const known = dropUnknown(rolled, board.players);
+    const now = rebank(known.state, board);
+    const moved = rolled !== saved.state || now !== known.state;
     /* eslint-disable react-hooks/set-state-in-effect -- localStorage exists only after mount */
-    if (saved.state !== emptyState) send({ load: known.state });
-    setNotice(saved.notice);
+    if (saved.state !== emptyState) send({ load: now });
+    // A new round or new prices are saved here: the visitor changed nothing, and the bank is kept at today's prices.
+    setNotice(moved && !writeSquad(board.season, now) ? "unavailable" : saved.notice);
     setGone(known.gone);
     setKeptRounds(readKept(board.season));
     setReady(true);
@@ -100,11 +105,23 @@ export function useSquad(board: ClassicSquadBoard, first: First | null) {
     }
   }, [board.season, ready, state]);
 
-  const inputs = useMemo(() => toInputs(board, state.edits), [board, state.edits]);
+  // A team is bound by what it is worth and its bank, not the starting cap, and one being filled in by nothing. Every question to the solver reads it here.
+  const most = spendable(state, board);
+  const inputs = useMemo(() => {
+    const all = toInputs(board, state.edits);
+    const cap = most ?? Infinity;
+    return cap === all.rules.cap ? all : { ...all, rules: { ...all.rules, cap } };
+  }, [board, state.edits, most]);
   const setting = SETTINGS[state.setting];
   const key = keyOf(state);
   const ours = state.mine === null;
   const shown = state.mine ?? solved?.squad ?? null;
+  const stage = !started(board.rounds) ? "start" as const : ours ? "ours" as const
+    : state.team ? "team" as const : "setup" as const;
+  const trades = stage === "team" && state.mine && state.team ? {
+    made: traded(state.team, state.mine.slots).length, left: tradesLeft(state, board.trades?.[0] ?? 2),
+    bank: state.bank,
+  } : null;
   const settled = !ours || solved?.key === key;
   const empty = useMemo<Slot[]>(() => (state.mine ? openPlaces(board.rules as Pick<Rules, "squad">, state.mine) : []),
     [board.rules, state.mine]);
@@ -199,17 +216,20 @@ export function useSquad(board: ClassicSquadBoard, first: First | null) {
   // is close. Locks and players ruled out shape our squad only.
   // Where ours can't be solved, the last one stays and can still be changed by hand.
   const halted = ours && stuck?.key === key;
-  const swapsKey = shown && (settled || halted) ? JSON.stringify([key, ours, shown.slots]) : null;
+  const swapsKey = shown && (settled || halted)
+    ? JSON.stringify([key, ours, shown.slots, most, state.avoid]) : null;
   const wantedSwaps = useRef(swapsKey);
   useEffect(() => {
     wantedSwaps.current = swapsKey;
     if (!ready || !shown || !swapsKey || empty.length > 0 || swaps?.key === swapsKey) return;
     void ask({
-      kind: "swaps", inputs, squad: shown, setting, out: ours ? state.out : [], locked: ours ? state.locked : [],
+      kind: "swaps", inputs, squad: shown, setting, out: ours ? state.out : state.avoid,
+      locked: ours ? state.locked : [],
     }).then((reply) => {
       if (wantedSwaps.current === swapsKey) setSwaps({ key: swapsKey, best: "swaps" in reply ? reply.swaps : null });
     });
-  }, [ask, empty.length, inputs, ours, ready, setting, shown, state.locked, state.out, swaps?.key, swapsKey]);
+  }, [ask, empty.length, inputs, ours, ready, setting, shown, state.avoid, state.locked, state.out, swaps?.key,
+    swapsKey]);
   const best = swaps?.key === swapsKey ? swaps?.best ?? null : null;
 
   /** The round on show: its place in board.rounds, or counted back from them (-1: the last one started). */
@@ -222,15 +242,20 @@ export function useSquad(board: ClassicSquadBoard, first: First | null) {
     [at, best, board, evaluation, inputs, shown, state]);
   const played = useMemo(() => pastRounds(board, keptRounds, shown, state.captains),
     [board, keptRounds, shown, state.captains]);
-  // The squad going into the next round, for looking back on it. Not once it has started, in a tab left open.
-  const [next] = evaluation.rounds;
-  const full = shown !== null && openPlaces(board.rules as Pick<Rules, "squad">, shown).length === 0;
+  // The squad going into the next round, for looking back on it: the visitor's team, even while ours is looked at. Not
+  // once it has started, in a tab left open.
+  const going = state.aside ?? (settled ? shown : null);
+  const full = going !== null && openPlaces(board.rules as Pick<Rules, "squad">, going).length === 0;
   useEffect(() => {
-    if (!ready || !settled || !full || !next || !board.next_start || Date.now() >= Date.parse(board.next_start)) return;
+    if (!ready || !full || !board.next_start || Date.now() >= Date.parse(board.next_start)) return;
+    const figured = going === shown ? evaluation : evaluate(inputs, going, setting, undefined, state.captains);
+    const [next] = figured.rounds;
+    if (!next) return;
     keep(board.season, next.round, {
-      slots: shown.slots, emergencies: emergenciesOn(rows(board, inputs, shown, state, evaluation, null)), ...(next.captain ? { captain: next.captain } : {}), ...(next.vice ? { vice: next.vice } : {}),
+      slots: going.slots, emergencies: emergenciesOn(rows(board, inputs, going, state, figured, null)),
+      ...(next.captain ? { captain: next.captain } : {}), ...(next.vice ? { vice: next.vice } : {}),
     });
-  }, [board, evaluation, full, inputs, next, ready, settled, shown, state]);
+  }, [board, evaluation, full, going, inputs, ready, setting, shown, state]);
   const priced = board.ahead !== null;
   const report = useMemo(() => {
     if (!ours || !settled || !solved?.before) return null;
@@ -260,16 +285,21 @@ export function useSquad(board: ClassicSquadBoard, first: First | null) {
     fillRun.current += 1;
     const run = fillRun.current;
     setFilling("asking");
-    void ask({ kind: "solve", inputs, setting, limits: { locked: Object.keys(state.mine.slots) } }).then((reply) => {
+    const limits = { locked: Object.keys(state.mine.slots), out: state.avoid };
+    void ask({ kind: "solve", inputs, setting, limits }).then((reply) => {
       if (run !== fillRun.current) return;
       if ("squad" in reply) act({ type: "swap", slots: reply.squad.slots });
       else if ("impossible" in reply) setFilling(reply.impossible);
       else if ("failed" in reply) setFilling(reply.failed);
     });
-  }, [act, ask, inputs, setting, state.mine]);
+  }, [act, ask, inputs, setting, state.avoid, state.mine]);
 
   return {
-    state, act, inputs, shown, ours, settled, view, report, notice, gone, ask, drop,
+    state, act, inputs, shown, ours,
+    /** Before Round 1; then our squad, the visitor's still to be set as his team, or his team. */
+    stage,
+    /** Of a team, this round: trades made and left (under 0: more than allowed), and the money left over. */
+    trades, settled, view, report, notice, gone, ask, drop,
     empty, filling, fill, at, setAt,
     /** Every round started, and the one on show when it is one of them. */
     played, past: on < 0 ? played.at(on) ?? null : null,
@@ -278,8 +308,14 @@ export function useSquad(board: ClassicSquadBoard, first: First | null) {
     /** What the squad should score in the round on show. */
     roundPoints: shown && (evaluation.rounds[at]?.points ?? null),
     figures: shown && figures(evaluation),
-    /** The last change made our squad the visitor's, other than by starting empty. */
-    madeTheirs: state.mine !== null && Object.keys(state.mine.slots).length > 0 && history.past.at(-1)?.mine === null,
+    /** The last change made our squad the visitor's, other than by starting empty or going back to his team. */
+    madeTheirs: state.mine !== null && state.team === null && Object.keys(state.mine.slots).length > 0
+      && history.past.at(-1)?.mine === null,
+    /** That change left a team kept aside behind. */
+    leftTeam: state.mine !== null && state.team === null && history.past.at(-1)?.aside != null,
+    /** The last change traded somebody in or out of the team. */
+    justTraded: trades !== null && history.past.at(-1)?.mine != null && history.past.at(-1)?.team === state.team
+      && Object.keys(history.past.at(-1)?.mine?.slots ?? {}).sort().join() !== Object.keys(shown!.slots).sort().join(),
     /** The squad on show and all its figures depend on; null while ours is being solved again. */
     swapsKey, setting,
     /** Our squad: nothing improve could find beats it ("final"), that is being checked, the check failed or ran out of

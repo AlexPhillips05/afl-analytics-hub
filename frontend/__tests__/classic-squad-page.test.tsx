@@ -209,3 +209,21 @@ test("after Round 1 it is the best squad at today's prices; a player left out of
   expect(screen.getByText("Points a round to R10")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Sam Ash,.*not in the side/ })).toBeInTheDocument();
 });
+
+test("adding a player from Round 2: no limit or money line before the team is set, then the bank", async () => {
+  const b = board({ rounds: [5, 6, 7, 8, 9, 10, 11, 12], ahead: 10 });
+  b.players[6] = player("Gill", "MID", 102, { price: 9_000_000 });
+  const rest = Object.fromEntries(Object.entries(OURS.slots).filter(([id]) => id !== "Cox"));
+  save({ mine: { slots: rest } });
+  const { unmount } = render(<SquadPage board={b} first={FIRST} />);
+  await userEvent.click(screen.getByRole("button", { name: /^Add a midfielder/ }));
+  expect(await screen.findByRole("button", { name: /^Add Sam Gill/ })).toBeInTheDocument();
+  expect(screen.queryByText(/left for 1 place/)).toBeNull();
+  unmount();
+  save({ mine: { slots: rest }, team: { round: 5, slots: OURS.slots, bank: 100_000 }, bank: 600_000 });
+  render(<SquadPage board={b} first={FIRST} />);
+  await userEvent.click(screen.getByRole("button", { name: /^Add a midfielder/ }));
+  expect(await screen.findByText(/\$600k left for 1 place; dearer players aren't listed\./)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Add Sam Cox/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Add Sam Gill/ })).toBeNull();
+});

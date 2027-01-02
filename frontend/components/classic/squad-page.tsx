@@ -10,6 +10,7 @@ import { Ground } from "@/components/classic/ground";
 import { ImprovePanel } from "@/components/classic/improve-panel";
 import { FOCUS_HOME, KeepFocus } from "@/components/classic/keep-focus";
 import { addLabel } from "@/components/classic/player-box";
+import { LoopholeAdvice, useLoophole } from "@/components/classic/loophole";
 import { PastList } from "@/components/classic/past-list";
 import { PlayerPanel } from "@/components/classic/player-panel";
 import { Panel, Sheet } from "@/components/classic/sheet";
@@ -19,7 +20,10 @@ import { SquadBar, type SquadViewName } from "@/components/classic/squad-bar";
 import { SquadKey } from "@/components/classic/squad-key";
 import { SquadList } from "@/components/classic/squad-list";
 import { SquadStatus } from "@/components/classic/squad-status";
+import { TeamSetup } from "@/components/classic/team-setup";
+import { NeedsTeam, TradesPanel } from "@/components/classic/trades-panel";
 import { useSquad } from "@/components/classic/use-squad";
+import { useTrades } from "@/components/classic/use-trades";
 import { useWide } from "@/components/classic/use-wide";
 import { Working } from "@/components/classic/working";
 import { ClassicSwitch } from "@/components/classic/classic-switch";
@@ -80,7 +84,12 @@ export function SquadPage({ board, first }: { board: ClassicSquadBoard; first: F
   const { view, read, choose } = useView();
   const wide = useWide();
   const shows = useShow(board);
-  const { act, at, empty, ours, past, played, report, shown, stuck } = squad;
+  const trading = useTrades(squad, wide);
+  const trick = useLoophole(board, squad);
+  const { act, at, empty, ours, past, played, report, shown, stage, stuck } = squad;
+  // Said on the squad for the coming round only: the one these trades are for.
+  const outs = useMemo(() => new Set(at === 0 && trading.found !== null && typeof trading.found === "object"
+    ? trading.found.best?.trades.map((t) => t.out) : []), [at, trading.found]);
   const round = past?.round ?? board.rounds[at];
   const everyRound = [...played.map((r) => r.round), ...board.rounds];
   const dim = !squad.settled && stuck === null;
@@ -120,7 +129,18 @@ export function SquadPage({ board, first }: { board: ClassicSquadBoard; first: F
   const names = useMemo(() => new Map(board.players.map((p) => [p.player_id, p.name])), [board]);
   const list = (ids: string[]) => ids.map((id) => names.get(id)).join(", ");
   const onAdd = shown ? toggleAdd : null;
+  // Changing ours makes it his squad, and a team kept meanwhile goes: never by one press.
+  const sure = () => squad.state.aside === null || window.confirm(
+    "Change our squad and make it yours? This clears the team you have kept. You can undo it.");
+  const editTeam = () => {
+    const made = squad.trades?.made ?? 0;
+    const loses = made > 0
+      ? `The ${made === 1 ? "trade" : `${made} trades`} you have made this round will count as part of it.`
+      : squad.empty.length > 0 ? "You will have to fill it and set it as your team again." : null;
+    if (!loses || window.confirm(`Edit your team? ${loses} You can undo it.`)) act({ type: "editTeam" });
+  };
   const swapTo = (slots: Squad["slots"], id: string | null) => {
+    if (!sure()) return;
     if (id) back.current = boxOf(id);
     act({ type: "swap", slots });
     setOpen(null);
@@ -128,6 +148,7 @@ export function SquadPage({ board, first }: { board: ClassicSquadBoard; first: F
   const detail = box ? (
     <PlayerPanel board={board} squad={squad} box={box} at={at} focus={wide} onClose={closePanel} onSwap={swapTo}
                  onRemove={() => {
+                   if (!sure()) return;
                    back.current = `[data-empty="${box.slot}"]`;
                    act({ type: "remove", id: box.id });
                    setOpen(null);
@@ -147,7 +168,7 @@ export function SquadPage({ board, first }: { board: ClassicSquadBoard; first: F
     day: "numeric", month: "long", timeZone: "Australia/Sydney",
   });
   // The short ones stay on one line beside what shares it on narrower screens, so the squad stays where it is.
-  const [whose, shorter] = !ours ? ["Your own squad."]
+  const [whose, shorter] = !ours ? [stage === "team" ? "Your team." : "Your own squad."]
     : stuck === "load" || stuck === "timeout" ? ["Our last squad."]
       : stuck ? ["The last squad that fitted.", "The last that fitted."]
         : board.rounds[0] > 1 ? ["Best squad at today's prices.", "Today's best squad."] : ["Our suggested 30."];
@@ -156,6 +177,9 @@ export function SquadPage({ board, first }: { board: ClassicSquadBoard; first: F
             onClick={() => { back.current = `[data-build="${at}"]`; setOpen({ build: true }); }}>
       {BUILD_AROUND}
     </button>
+    // In the bar its room is kept without it: between 800 and 1000px it has a line of its own, and the ground stays put.
+  ) : at === "bar" ? (
+    <span aria-hidden="true" className={`${PANEL_BUTTON} invisible ${className}`}>{BUILD_AROUND}</span>
   ) : null);
   return (
     <KeepFocus>
@@ -171,7 +195,9 @@ export function SquadPage({ board, first }: { board: ClassicSquadBoard; first: F
               <span className={shorter ? "hidden xl:inline" : ""}>{whose}</span>
             </span>{" "}
             <span className="hidden sm:inline">
-              {ours ? "Open a player to lock, swap or edit him." : "Open a player to swap or edit him."}{" "}
+              {ours ? "Open a player to lock, swap or edit him."
+                : stage === "team" ? "Open a player to keep, swap or edit him."
+                  : "Open a player to swap or edit him."}{" "}
             </span>
             <span className="max-sm:block sm:ml-1">
               <Link href="/about/fantasy#classic-squad" className={TEXT_BUTTON}>How it works</Link>
@@ -184,7 +210,8 @@ export function SquadPage({ board, first }: { board: ClassicSquadBoard; first: F
                 build={build("bar", "max-sm:hidden xl:hidden")}
                 onView={choose}
                 onExport={() => download(`classic-squad-${board.season}.csv`, squadCsv(squad.view, board.rounds[at]))} />
-      <SquadStatus squad={squad} priced={priced} names={names} cap={board.rules.cap} wide={wide} />
+      <SquadStatus squad={squad} priced={priced} names={names} cap={board.rules.cap} wide={wide}
+                   loophole={trick.waiting} />
       <div className="grid gap-x-6 gap-y-8 xl:grid-cols-[minmax(0,1fr)_20rem] wide:grid-cols-[minmax(0,1fr)_23.25rem]
         wide:gap-x-7">
         <div className="relative min-w-0">
@@ -211,10 +238,10 @@ export function SquadPage({ board, first }: { board: ClassicSquadBoard; first: F
               : <PastList past={past} />
             ) : view === "ground" ? (
               <Ground view={squad.view} round={round} show={shows.show} selected={selected} adding={adding}
-                      onOpen={toggle} onAdd={onAdd} />
+                      outs={outs} onOpen={toggle} onAdd={onAdd} />
             ) : (
               <SquadList board={board} view={squad.view} at={at} price={shows.show.price} selected={selected}
-                         adding={adding} onOpen={toggle} onAdd={onAdd} known={squad.swapsKnown} />
+                         adding={adding} outs={outs} onOpen={toggle} onAdd={onAdd} known={squad.swapsKnown} />
             )}
           </div>
         </div>
@@ -227,11 +254,22 @@ export function SquadPage({ board, first }: { board: ClassicSquadBoard; first: F
             </section>
           ) : null}
           <Asked squad={squad} names={names} />
-          {/* No squad fits: there is nothing to improve until that is put right. */}
-          {stuck !== null && typeof stuck === "object" ? null : (
-            <ImprovePanel board={board} squad={squad} names={names} auto={wide}
-                          onApply={(slots) => swapTo(slots, null)} />
-          )}
+          {/* One block for the keyboard's place: whichever panel takes over from the one just used gets it. */}
+          <div {...FOCUS_HOME} className="contents">
+            {stage === "team" ? (
+              <TradesPanel board={board} squad={squad} names={names} trading={trading} auto={wide} onEdit={editTeam}
+                           onApply={(slots) => swapTo(slots, null)} />
+            ) : stage === "setup" ? <TeamSetup board={board} squad={squad} /> : (
+              <>
+                {/* No squad fits: there is nothing to improve until that is put right. */}
+                {stuck !== null && typeof stuck === "object" ? null : (
+                  <ImprovePanel board={board} squad={squad} names={names} auto={wide}
+                                onApply={(slots) => swapTo(slots, null)} />
+                )}
+                {stage === "ours" ? <NeedsTeam squad={squad} /> : null}
+              </>
+            )}
+          </div>
           {report && report.cameIn.length > 0 ? (
             <div className="border-t-[1.5px] border-rule-strong bg-surface px-4 py-3 text-sm leading-6">
               <h2 className="cond text-xl leading-tight">What changed</h2>
@@ -239,6 +277,8 @@ export function SquadPage({ board, first }: { board: ClassicSquadBoard; first: F
               <p className="mt-1 text-muted"><b className="font-semibold text-ink">Out:</b> {list(report.wentOut)}</p>
             </div>
           ) : null}
+          {/* Last, as it comes and goes: nothing anybody presses is under it. */}
+          <LoopholeAdvice board={board} squad={squad} trick={trick} />
           <p className="text-xs leading-5 text-muted">
             {squad.notice === "unavailable" ? "This browser isn't saving, so your squad will be lost when you leave. "
               : null}

@@ -13,6 +13,9 @@ const POSITION_FILL: Record<string, string> = {
   DEF: "bg-pos-def", MID: "bg-pos-mid", RUC: "bg-pos-ruc", FWD: "bg-pos-fwd",
 };
 export const NOT_IN_SIDE = "Not in the side";
+/** On who a suggested trade would take out, and what it says to a screen reader. */
+export const OUT = "Out?";
+const OUT_SAID = "suggested trade out";
 
 /** What a box's coloured edge says: captain, vice-captain, or his line's emergency. */
 type Role = "C" | "VC" | "E";
@@ -22,32 +25,37 @@ const BOX_EDGE = {
   C: "shadow-[0_0_0_2.5px_var(--captain)]", VC: "shadow-[0_0_0_2.5px_var(--vice)]",
   E: "shadow-[0_0_0_2.5px_var(--emergency)]",
 };
+/** A light wash of the edge's colour inside it, so the box stands out on a light ground too. Less of it in dark mode,
+ * where more would make the grey text hard to read. */
+const TINT = "bg-[light-dark(color-mix(in_srgb,var(--edge)_18%,var(--surface)),color-mix(in_srgb,var(--edge)_13%,var(--surface)))]";
 const KEY_EDGE = { C: "ring-captain", VC: "ring-vice", E: "ring-emergency" };
-const ROW_EDGE = {
+const EDGE = {
   C: "[--edge:var(--captain)]", VC: "[--edge:var(--vice)]", E: "[--edge:var(--emergency)]",
 };
 
 /** The edge, small: for the key and the panel's buttons. */
 export function RoleEdge({ role }: { role: Role }) {
-  return <span aria-hidden="true" className={`inline-block h-3.5 w-5 shrink-0 bg-surface ring-[2.5px] ring-inset ${
-    KEY_EDGE[role]}`} />;
+  return <span aria-hidden="true" className={`inline-block h-3.5 w-5 shrink-0 ring-[2.5px] ring-inset ${TINT} ${
+    EDGE[role]} ${KEY_EDGE[role]}`} />;
 }
 
-/** The same edge round a row of the list. */
+/** The same edge and wash round a row of the list. */
 export function rowEdge(box: Box): string {
   const role = roleOf(box);
-  return role === null ? "" : `${ROW_EDGE[role]} [&>*]:shadow-[inset_0_2.5px_var(--edge),inset_0_-2.5px_var(--edge)]
+  return role === null ? "" : `${EDGE[role]} [&>*]:bg-[light-dark(color-mix(in_srgb,var(--edge)_18%,var(--ground)),color-mix(in_srgb,var(--edge)_13%,var(--ground)))]
+  [&>*]:shadow-[inset_0_2.5px_var(--edge),inset_0_-2.5px_var(--edge)]
   [&>*:first-child]:shadow-[inset_0_2.5px_var(--edge),inset_0_-2.5px_var(--edge),inset_2.5px_0_var(--edge)]
   [&>*:last-child]:shadow-[inset_0_2.5px_var(--edge),inset_0_-2.5px_var(--edge),inset_-2.5px_0_var(--edge)]`;
 }
 
 /** In the list, after a name: his role (said, as the row's edge shows it), locked, and the visitor's own
- * numbers. */
-export function BoxMarks({ box }: { box: Box }) {
+ * numbers. `out`: a suggested trade would take him out. */
+export function BoxMarks({ box, out = false }: { box: Box; out?: boolean }) {
   const role = roleOf(box);
   return (
     <>
       {role ? <span className="sr-only">{ROLE_NAME[role]}</span> : null}
+      {out ? <span className="sr-only">{OUT_SAID}</span> : null}
       {box.locked ? <LockIcon className="size-3 shrink-0" /> : null}
       {box.edited ? <PencilIcon className="size-3 shrink-0" /> : null}
     </>
@@ -90,7 +98,7 @@ function Name({ box }: { box: Box }) {
 }
 
 /** All a box says, as a sentence. `round`: the one on show. */
-function label(box: Box, round: number | undefined, show: Show): string {
+function label(box: Box, round: number | undefined, show: Show, out: boolean): string {
   const opponent = Object.values(TEAMS).find((t) => box.next?.endsWith(` ${t.code}`));
   const stat = STATS[show.stat].of(box);
   if (box.past) {
@@ -116,7 +124,8 @@ function label(box: Box, round: number | undefined, show: Show): string {
     `${money(box.price)}${change ? `, ${change > 0 ? "up" : "down"} ${money(Math.abs(change))} ${
       show.price === "next" ? `by the end of Round ${round}` : "last round"}` : ""}`,
     stat === null || show.stat === "plays" ? null : `${statName(show.stat, box)} ${stat}`,
-    box.emergency ? "emergency" : null, box.close ? "toss-up" : null, box.locked ? "locked" : null, box.edited ? "your numbers" : null,
+    box.emergency ? "emergency" : null, out ? OUT_SAID : null, box.close ? "toss-up" : null,
+    box.locked ? "locked" : null, box.edited ? "your numbers" : null,
   ].filter((x) => x !== null).join(", ");
 }
 
@@ -124,11 +133,13 @@ function label(box: Box, round: number | undefined, show: Show): string {
  * A player on the ground: his club's field capped by its guernsey, as on the tips' bars, his positions and what he
  * should score in the round on show as the jumper number (underlined once the visitor has changed his numbers), then
  * his name, that round's opponent, his price with the change chosen, and at the lower right the figure chosen. The
- * captain is edged in orange and the vice-captain in blue, an emergency in purple. One button. It lays itself out by its own width: two lines under the field from 152px, three below that; the club's code shows from 138px
+ * captain is edged and lightly tinted in orange, the vice-captain in blue, an emergency in purple. One button. It lays itself out by its own width: two lines under the field from 152px, three below that; the club's code shows from 138px
  * (146px beside two positions).
  */
-export function PlayerBox({ box, round, show, selected, onOpen }: {
+export function PlayerBox({ box, round, show, selected, out = false, onOpen }: {
   box: Box; round: number | undefined; show: Show; selected: boolean;
+  /** A suggested trade would take him out. */
+  out?: boolean;
   /** Null: nothing to open, as on a round played. */
   onOpen: ((id: string) => void) | null;
 }) {
@@ -146,17 +157,25 @@ export function PlayerBox({ box, round, show, selected, onOpen }: {
       type="button"
       data-box={box.id}
       aria-pressed={onOpen ? selected : undefined}
-      aria-label={label(box, round, show)}
+      aria-label={label(box, round, show, out)}
       title={role ? ROLE_NAME[role] : undefined}
       disabled={onOpen === null}
       onClick={() => onOpen?.(box.id)}
-      className={`group @container relative block w-(--w) shrink-0 bg-surface text-left transition-colors duration-150
-        not-disabled:hover:bg-ground
+      className={`group @container relative block w-(--w) shrink-0 text-left transition-colors duration-150 ${
+        role ? `${EDGE[role]} ${TINT}
+          not-disabled:hover:bg-[light-dark(color-mix(in_srgb,var(--edge)_18%,var(--ground)),color-mix(in_srgb,var(--edge)_13%,var(--ground)))]`
+          : "bg-surface not-disabled:hover:bg-ground"}
         focus-visible:z-[2] focus-visible:outline-2 focus-visible:outline-focus ${selected
           ? "z-[1] shadow-[0_0_0_3px_var(--ink)] focus-visible:outline-offset-[5px]"
           : `focus-visible:outline-offset-2 ${role ? BOX_EDGE[role]
             : "shadow-[inset_0_0_0_1px_var(--turf-line)]"}`}`}
     >
+      {/* Over his guernsey, clear of the score and of the edge of the box above; the box stays as it was. */}
+      {out ? (
+        <span className="absolute -top-[5px] left-1 z-[1] bg-ink px-1 text-xs leading-[14px] font-semibold text-ground">
+          {OUT}
+        </span>
+      ) : null}
       <span
         style={{ backgroundColor: club.colour, color: readableTextOn(club.colour) }}
         className="cond flex h-7 items-center gap-[3px] overflow-hidden pr-1 leading-none

@@ -10,6 +10,7 @@ import type { Answer, Ask } from "@/lib/classic-squad/messages";
 import { solve, SolverTimeout, type Highs } from "@/lib/classic-squad/solve";
 import { improvements } from "@/lib/classic-squad/swaps";
 import { bestSwaps, tidy } from "@/lib/classic-squad/tidy";
+import { suggest } from "@/lib/classic-squad/trades";
 import type { Slot, Squad } from "@/lib/classic-squad/types";
 
 import { loadHighs, pool, SMALL } from "./classic-squad-helpers";
@@ -166,6 +167,20 @@ test("improve gives way to any other question, then is started again and answere
   expect(answers.map(([name]) => name)).toEqual(["solve", "swaps", "improve"]);
 });
 
+test("trades give way to any other question, then are started again and answered", async () => {
+  const { ask, answers } = solver();
+  const trades: Ask = { kind: "trades", inputs, squad, setting, ask: { count: 2, locked: [], out: [] }, limits: {} };
+  ask("trades", trades);
+  ask("arrange", { kind: "arrange", inputs, squad, setting });
+  expect(made()[0].ended).toBe(true);
+  expect(made()[1].asked.map((a) => a.kind)).toEqual(["arrange"]);
+  made()[1].onmessage!({ data: A });
+  expect(made()[1].asked[1]).toEqual(trades);
+  made()[1].onmessage!({ data: { trades: { best: null, fewer: null, others: [] } } });
+  await settle();
+  expect(answers.map(([name]) => name)).toEqual(["arrange", "trades"]);
+});
+
 test("a dropped question lets the next one start", async () => {
   const { s, ask, answers, busy } = solver();
   ask("solve", SOLVE); ask("swaps", SWAPS);
@@ -222,6 +237,19 @@ test("a check the time cut short says so: never that nothing is worth changing",
     expect(await answer(ask("better", best), async () => slow)).toEqual({ squad: best, cut: true });
     expect(await answer(ask("improve", best), async () => slow)).toEqual({ failed: "timeout" });
   }
+});
+
+test("trades: answered as suggest gives them, and a look the time cut short says so", async () => {
+  const highs = await loadHighs();
+  const from = poor(highs);
+  const ask: Ask = { kind: "trades", inputs, squad: from, setting, ask: { count: 2, locked: [], out: [] }, limits: {} };
+  const trades = suggest(highs, inputs, from, setting, ask.ask);
+  expect(trades.best).not.toBeNull();
+  expect(await answer(ask, async () => highs)).toEqual({ trades });
+  const unsure: Highs = { solve: (lp, o) => ({ ...highs.solve(lp, o), Status: "Time limit reached" }) };
+  expect(await answer(ask, async () => unsure)).toEqual({ trades, cut: true });
+  const late: Highs = { solve: () => ({ Status: "Time limit reached", ObjectiveValue: Infinity, Columns: {} }) };
+  expect(await answer(ask, async () => late)).toEqual({ failed: "timeout" });
 });
 
 test("our squad is never one that improve can beat; a quick answer leaves that to a second question", async () => {
