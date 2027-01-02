@@ -55,6 +55,18 @@ def read_all_prices(conn, season: int) -> dict[int, dict[str, int]]:
     return out
 
 
+def read_starts(conn, seasons) -> pd.DataFrame:
+    """game_key, season, round_number, team, start_ms (epoch): one row per club per played home-and-away game. Rounds
+    as in `matches`, where a postponed Opening Round game stays Round 0."""
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT m.id, m.season, m.round_number, t.name, (extract(epoch FROM f.start_time) * 1000)::bigint
+            FROM fixtures f JOIN matches m ON m.id = f.match_id
+            JOIN teams t ON t.id IN (m.home_team_id, m.away_team_id)
+            WHERE NOT m.is_final AND m.season = ANY(%s) ORDER BY f.start_time, m.id, t.name""", (list(seasons),))
+        return pd.DataFrame(cur.fetchall(), columns=["game_key", "season", "round_number", "team", "start_ms"])
+
+
 def replace_projection(conn, season: int, after_round: int, values: pd.DataFrame, prices: pd.DataFrame,
                        magic: dict[int, float] | None = None) -> int:
     """Replace our values, projected prices and magic numbers (round -> dollars per point) as at this round (any may be

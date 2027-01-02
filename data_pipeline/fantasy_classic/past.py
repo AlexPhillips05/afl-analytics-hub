@@ -81,6 +81,35 @@ def plain_rounds(table: pd.DataFrame, naive: pd.DataFrame) -> pd.DataFrame:
     return table.assign(expected_score=table["player_id"].map(by["naive_rest_avg"]).where(table["game_key"].notna()))
 
 
+def after_the_sheets(point: dict, next_round: int, teams: dict[str, str], named: set[str], clubs: set[str],
+                     later: dict[tuple[str, int], float]) -> dict:
+    """A point's players once the next round's sides are out: that round's chance is 1 or 0 for the clubs in it, and the
+    weeks after are worked out from the sheet (`later`: (player, round) -> chance), as live."""
+    def chance(player: str, r: int, now: float) -> float:
+        if r == next_round and teams.get(player) in clubs:
+            return float(player in named)
+        return later.get((player, r), now)
+    return {**point, "players": [{**p, "games": [
+        g and {**g, "chance": round(float(chance(p["id"], r, g["chance"])), 4)}
+        for r, g in zip(point["rounds"], p["games"])]} for p in point["players"]]}
+
+
+def round_games(starts: pd.DataFrame, lists: pd.DataFrame, games: pd.DataFrame, season: int) -> dict[int, dict]:
+    """round -> player -> [his club's start (epoch ms), his time on ground %, or None if he didn't play]: everyone on a
+    club's list or who played for it, from Round 1. A club's first game of a round. `starts`: game_key, season,
+    round_number (as in matches, like the scores), team, start_ms."""
+    s = starts[(starts["season"] == season) & (starts["round_number"] >= 1)].sort_values("start_ms", kind="stable")
+    s = s.drop_duplicates(["round_number", "team"])
+    listed = lists.loc[lists["season"] == season, ["team", "player_id"]]
+    on = s.merge(games[["game_key", "team", "player_id", "time_on_ground"]], on=["game_key", "team"])
+    out: dict[int, dict] = {int(r): {} for r in sorted(s["round_number"].unique())}
+    for row in s.merge(listed, on="team").itertuples(index=False):
+        out[int(row.round_number)][row.player_id] = [int(row.start_ms), None]
+    for row in on.itertuples(index=False):
+        out[int(row.round_number)][row.player_id] = [int(row.start_ms), float(row.time_on_ground)]
+    return out
+
+
 def bye_rounds(club_games: pd.DataFrame) -> list[int]:
     """Rounds from Round 1 in which a club had no game. `club_games`: round_number, team, one season."""
     clubs = club_games[club_games["round_number"] >= 1].groupby("round_number")["team"].nunique()

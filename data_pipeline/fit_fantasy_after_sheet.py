@@ -12,6 +12,7 @@ import json
 import sys
 from contextlib import closing
 from datetime import date
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -74,25 +75,42 @@ def gate(rows: pd.DataFrame) -> dict:
     return out
 
 
+class Sheets(NamedTuple):
+    sheet: pd.DataFrame       # who played the next round, as its team sheets
+    after: pd.DataFrame       # chances_after_sheet(): every later game of the sheet's clubs
+    history: pd.DataFrame     # games known before the round
+    ahead: pd.DataFrame       # schedule_team_games() of what was left then, with each game's round and date
+    injuries: object          # the injury list as it stood
+
+
+def sheet_chances(season, after_round, as_of, games, clubs, lists, dob, cal, reports, new, places) -> Sheets | None:
+    """The next round's sides after an as-of point and the chances worked out from them; None if no club's next game is
+    in that round. `clubs`: club_games(games). Also used by build_classic_seasons.py --trades."""
+    rounds = clubs.loc[clubs["season"] == season, "round_number"]
+    history = games[games["date"] <= as_of]
+    schedule = season_schedule(games, season, as_of, {})
+    ahead = schedule_team_games(schedule).merge(schedule[["game_key", "round_number", "date"]], on="game_key")
+    now = ahead[(ahead["h"] == 1) & (ahead["round_number"] == rounds[rounds > after_round].min())]
+    if now.empty:
+        return None
+    # Only who played is taken from the sheet's round, never what he did in it.
+    sheet = now.merge(games[["game_key", "team", "player_id"]], on=["game_key", "team"]).assign(chance=1.0)
+    injuries = injury_input(reports, as_of, season, cal.injury_table)
+    after = chances_after_sheet(cal.availability, history, lists, dob, season, sheet, schedule, injuries, new, places)
+    return Sheets(sheet, after, history, ahead, injuries)
+
+
 def season_rows(season, games, lists, dob, cal, reports, new) -> pd.DataFrame:
     """Each listed player's 2nd to 6th next games at every as-of point: his chance before the next round's sheets, and
     after them. A point's clubs are those whose next game is in that round: a club with a postponed game first has no
     sheet for the round yet."""
     played = set(zip(games["game_key"], games["player_id"]))
     clubs, places, parts = club_games(games), players_per_club(season), []
-    rounds = clubs.loc[clubs["season"] == season, "round_number"]
     for after_round, as_of in as_of_points(clubs, season):
-        history = games[games["date"] <= as_of]
-        schedule = season_schedule(games, season, as_of, {})
-        ahead = schedule_team_games(schedule).merge(schedule[["game_key", "round_number", "date"]], on="game_key")
-        now = ahead[(ahead["h"] == 1) & (ahead["round_number"] == rounds[rounds > after_round].min())]
-        if now.empty:
+        out = sheet_chances(season, after_round, as_of, games, clubs, lists, dob, cal, reports, new, places)
+        if out is None:
             continue
-        # Only who played is taken from the sheet's round, never what he did in it.
-        sheet = now.merge(games[["game_key", "team", "player_id"]], on=["game_key", "team"]).assign(chance=1.0)
-        injuries = injury_input(reports, as_of, season, cal.injury_table)
-        after = chances_after_sheet(cal.availability, history, lists, dob, season, sheet, schedule, injuries, new,
-                                    places)
+        sheet, after, history, ahead, injuries = out
         states = player_states(history, lists, dob, season, as_of, cal.availability.half_life)
         before = chances_for(cal.availability, with_shares(states, new), ahead[["team", "game_key", "h"]], injuries,
                              places)
