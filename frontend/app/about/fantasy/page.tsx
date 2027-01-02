@@ -245,7 +245,8 @@ export default function AboutFantasyPage() {
         <p>
           High draft picks who are playing every week are given too few games for the rest of the season. Their chances
           of playing in 2018, 2019 and 2021 came out 6 to 17 percentage points too low, depending on how far ahead the
-          game was. Part of that comes from how we now treat players who have just been picked, which helps new players overall.
+          game was, and about 3 points too low on average from 2022 to 2026. Part of that comes from how we now treat
+          players who have just been picked, which helps new players overall. A fix we tried didn&apos;t pass its test.
         </p>
         <p>
           Season-total ranges were far too narrow before the games-played nudge (38% of real totals inside before the
@@ -675,7 +676,8 @@ export default function AboutFantasyPage() {
         </p>
         <p>
           <strong>What it doesn&apos;t do.</strong>{" "}
-          It doesn&apos;t plan your trades. It shows how many AFL Fantasy teams own a player, but doesn&apos;t use that
+          It picks one squad and doesn&apos;t trade it: for your own team, see{" "}
+          <Link href="#classic-trades" className="font-semibold underline">weekly trades</Link>. It shows how many AFL Fantasy teams own a player, but doesn&apos;t use that
           to pick him: being popular doesn&apos;t score points. It also gives no extra credit for a player
           with two positions, though he makes trades easier. The rookies are the least certain part. We know little
           about them before they play, and those picks can change once the practice matches are played.
@@ -700,6 +702,77 @@ export default function AboutFantasyPage() {
           They flatter us, because our projections were partly built on the same seasons. Starting prices were real,
           but we had real prices during the season only for 2025 and rebuilt the rest with our formula. Five seasons
           can show that the approach is sensible, not that it finds the best squad.
+        </p>
+      </Section>
+
+      <Section id="classic-trades" title="Classic weekly trades">
+        <p>
+          <strong>What it does.</strong>{" "}
+          From Round 2 it suggests who to trade out and in. Put your team in on the Classic squad page, enter the money
+          you have left, and press &ldquo;Set as my team&rdquo;. It is saved in your browser only, so after you make
+          your trades in AFL Fantasy, make the same ones here. When a new round starts, the team as you left it becomes
+          the one your trades are counted from.
+        </p>
+        <p>
+          <strong>Trades left and the bank.</strong>{" "}
+          AFL Fantasy gives you two trades a round, and three in Rounds 11 to 15, when clubs have byes. Trades you
+          don&apos;t use are lost at the end of the round. If our count differs from yours, change it with the plus and
+          minus buttons. The bank is the money you have left. What you can spend is the bank plus the price of whoever
+          you trade out, so the starting salary cap no longer matters. When a trade says it adds squad value, that
+          includes the bank.
+        </p>
+        <p>
+          <strong>How trades are chosen.</strong>{" "}
+          In the same way as our squad: points on field over the rounds left, cover from the interchange, and money,
+          counted by the strategy you choose. It looks for the best set of trades together, because selling one player
+          can pay for another, then shows the best set with one trade fewer and a few others. When nothing helps, it says to
+          hold. Keep a player and he is never traded out. Press &ldquo;Not him&rdquo; and he is never brought in.
+        </p>
+        <p>
+          <strong>How it was tested.</strong>{" "}
+          We played out 2022 to 2026 on the real scores, from four different starting squads each year, trading every
+          round. Our trades averaged about 48,300 points a season. The simple trading rule from the squad test above, given
+          the same team news, made 47,500. Ours did better in all five seasons. Some of that gain comes from
+          projections that follow the season&apos;s scores, which the simple rule didn&apos;t have.
+        </p>
+        <p>
+          <strong>Read that with care.</strong>{" "}
+          The test knew exactly who would play each round, which you won&apos;t, and these seasons have been used many
+          times to build our models. 2027 is the real test.
+        </p>
+        <p>
+          <strong>What it doesn&apos;t do.</strong>{" "}
+          It doesn&apos;t plan trades several rounds ahead, such as setting up for the byes. It looks at this
+          round&apos;s trades and what they are worth over the rest of the season. Many sets of trades come out nearly level,
+          closer than the error in our projections, so treat the first one as a suggestion.
+        </p>
+      </Section>
+
+      <Section id="loophole" title="The vice-captain loophole">
+        <p>
+          <strong>How it works.</strong>{" "}
+          Your captain&apos;s score counts twice. If he doesn&apos;t play, your vice-captain&apos;s counts twice instead.
+          So choose a vice-captain who plays early in the round and a captain who plays later. If the vice-captain scores
+          well, make someone who isn&apos;t playing your captain, and the good score is doubled. If he doesn&apos;t, leave your
+          captain as he is.
+        </p>
+        <p>
+          <strong>What you need.</strong>{" "}
+          A player in your squad who certainly isn&apos;t playing: his club has a bye, or its team sheet is out without
+          him. You also have to make the change after your vice-captain&apos;s game ends and before your captain&apos;s
+          starts. Once a player&apos;s own club has started its game, you can&apos;t make him captain. A team sheet&apos;s
+          emergencies can still be called up late, so check he hasn&apos;t been before you use one.
+        </p>
+        <p>
+          <strong>What we suggest.</strong>{" "}
+          The pair that adds the most on average, and the score to keep. That score is what we expect from your
+          captain, allowing for the chance that he misses. We only mention a loophole worth more than 2 points.
+          The gain isn&apos;t in the squad&apos;s projected points.
+        </p>
+        <p>
+          <strong>Looking back.</strong>{" "}
+          We can&apos;t see a captain you change during a round, so when you step back to that round here, its points use the
+          captains you had before it started.
         </p>
       </Section>
 

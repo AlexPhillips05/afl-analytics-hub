@@ -28,6 +28,15 @@ export const CHANGELOG: ChangeDay[] = [
     changes: [
       {
         kind: "new",
+        title: "Weekly trades for your Classic squad",
+        text: "Put in your own AFL Fantasy Classic team and, from Round 2, get suggested trades each round with the reason for "
+          + "each one, the trades and money you have left, and when to use the vice-captain loophole. Played out on "
+          + "2022 to 2026, our trades averaged about 48,300 points a season against 47,500 for a simple trading rule, "
+          + "and did better in all five. Those seasons helped build our models, so 2027 is the real test.",
+        link: { href: "/about/fantasy#classic-trades", label: "How trades are chosen" },
+      },
+      {
+        kind: "new",
         title: "Classic squad",
         text: "The best 30 players we can find under the AFL Fantasy Classic salary cap, set out on a ground or as a "
           + "list. Choose between points now and money later, lock players in or rule them out, or build your own "
