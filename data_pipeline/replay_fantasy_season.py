@@ -41,7 +41,7 @@ from fantasy_projection.aging import IDENTITY, fit_age_curve, keep_age_curve
 from fantasy_projection.availability import (AvailabilityModel, _estimator, as_of_points, club_games, design,
                                              final_point, fit_availability, player_states, training_frame)
 from fantasy_projection.calibration import (FIT_PATH, LIVE_PATH, Calibration, adjustment, load, load_between,
-                                            save)
+                                            save, with_in_season)
 from fantasy_projection.injury_effect import MAX_H, evaluate, fit_table, injury_input, table_rows
 from fantasy_projection.replay import (AGE_FIT, AGE_GATE, AVAILABILITY_FIT, AVAILABILITY_VAL, FIT_SEASONS,
                                        REPLAY_SEASONS, FrozenElo, actuals, chance_100_check, choose_sigma, choose_tau,
@@ -65,7 +65,9 @@ REPORT_PATH = FIT_PATH.parent / "fantasy_projection_report.json"
 # league level and half-weight low-minutes games failed their own tests and are off.
 # Look 6 (2026-12-31 spec): the season model blended in.
 # Look 7 (2027-01-01 Classic spec, Part A): the new-player model, after its own test (data/fantasy_new_players.json).
-REPLAY_LOOKS = 7
+# Look 8 (2027-01-02 spec): averages follow this season's scores (in_season.py) and a new player who has just been picked
+# keeps his own chance, after their own tests (data/fantasy_in_season.json, data/fantasy_new_players_picked.json).
+REPLAY_LOOKS = 8
 SIMULATIONS = 2000
 TERMS, FILL = "v4", True      # chance of playing: fit_fantasy_availability.py's choice
 JOBS = 4                      # seasons at once (each holds a copy of the games)
@@ -171,6 +173,7 @@ def fit(games, lists, dob, elo, reports, new_data=None) -> int:
     level, low_minutes = getattr(old, "level", False), getattr(old, "low_minutes", False)
     season_model = getattr(old, "season_model", False)
     new = getattr(old, "new_players", None)
+    in_season = getattr(old, "in_season", None)
     availability, avail_report = fit_availability(games, lists, dob, AVAILABILITY_FIT, AVAILABILITY_VAL, TERMS)
     availability.fill = FILL
     print(f"Availability ({TERMS}): half-life {availability.half_life}, val log loss {avail_report['val_log_loss']}")
@@ -197,6 +200,7 @@ def fit(games, lists, dob, elo, reports, new_data=None) -> int:
     adjust = SeasonBlend(between or age_curve) if season_model else between or age_curve
     if new:                                          # sigma and tau are chosen with everything the replay will use
         adjust = NewPlayerBlend(adjust, new.k_average)
+    adjust = with_in_season(adjust, in_season)
     pairs = [(r[0], r[1]) for r in records]
     sigma0, coverage0 = choose_sigma(pairs, adjust)
     print(f"Sigma (tau 0) {sigma0} (average coverage by sigma {coverage0})")
@@ -214,7 +218,10 @@ def fit(games, lists, dob, elo, reports, new_data=None) -> int:
                                        "test_result": injury_test}},
                      tau=tau, injury_table=table, between=between, level=level, low_minutes=low_minutes,
                      season_model=season_model, new_players=new,
-                     new_players_next=getattr(old, "new_players_next", False)), FIT_PATH)
+                     new_players_next=getattr(old, "new_players_next", False), in_season=in_season,
+                     in_season_next=getattr(old, "in_season_next", None),
+                     next_weight=getattr(old, "next_weight", 0.0),
+                     after_sheet=getattr(old, "after_sheet", False)), FIT_PATH)
     print(f"Saved {FIT_PATH.name}")
     return 0
 
@@ -245,6 +252,7 @@ def replay(games, lists, dob, elo, team_ids, reports, rows_only: bool = False, n
               "between": list(cal.between.parts) if getattr(cal, "between", None) else None,
               "level": level, "low_minutes": low_minutes, "season_model": season_model,
               "new_players": vars(new) if new else None, "chance_100": chance_100_check(rows),
+              "in_season": vars(cal.in_season) if getattr(cal, "in_season", None) else None,
               "metrics": metrics(rows),
               "per_season": {int(s): metrics(g)["all"] for s, g in rows.groupby("season")}}
     if not rows_only:
@@ -273,7 +281,10 @@ def replay(games, lists, dob, elo, team_ids, reports, rows_only: bool = False, n
                      tau=cal.tau, injury_table=table, development=getattr(cal, "development", None),
                      between=load_between("live", cal.age_curve), level=level, low_minutes=low_minutes,
                      season_model=season_model, new_players=new,
-                     new_players_next=getattr(cal, "new_players_next", False)), LIVE_PATH)
+                     new_players_next=getattr(cal, "new_players_next", False),
+                     in_season=getattr(cal, "in_season", None), in_season_next=getattr(cal, "in_season_next", None),
+                     next_weight=getattr(cal, "next_weight", 0.0),
+                     after_sheet=getattr(cal, "after_sheet", False)), LIVE_PATH)
     print(f"Saved {LIVE_PATH.name} (availability refitted on 2013-2026, injury table on every snapshot)")
     return 0
 

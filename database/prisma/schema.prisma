@@ -1086,14 +1086,16 @@ model FantasyClassicMagic {
 
 // Chance of playing from a club's team sheet (project_fantasy.py). A club has rows for a round only once its
 // sheet is out; a listed player without one isn't named.
+// sheet_round = round: from the sheet itself; later rounds: worked out from it (after_sheet.py).
 model FantasyNamedChance {
-  season   Int
-  round    Int
-  playerId String @map("player_id")
-  teamId   Int    @map("team_id")
-  chance   Float
-  player   Player @relation(fields: [playerId], references: [id])
-  team     Team   @relation(fields: [teamId], references: [id])
+  season     Int
+  round      Int
+  playerId   String @map("player_id")
+  teamId     Int    @map("team_id")
+  chance     Float
+  sheetRound Int    @map("sheet_round")
+  player     Player @relation(fields: [playerId], references: [id])
+  team       Team   @relation(fields: [teamId], references: [id])
 
   @@id([season, round, playerId])
   @@map("fantasy_named_chances")

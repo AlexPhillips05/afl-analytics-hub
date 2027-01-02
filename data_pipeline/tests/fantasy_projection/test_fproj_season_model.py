@@ -5,6 +5,8 @@ import pytest
 
 from fantasy_projection.aging import AgeCurve
 from fantasy_projection.calibration import Calibration, adjustment
+from fantasy_projection.in_season import InSeason, InSeasonBlend
+from fantasy_projection.new_players import NewPlayerBlend
 from fantasy_projection.season_model import (SeasonBlend, blend, next_game_multipliers, next_game_shift,
                                              season_averages)
 from fit_fantasy_season_model import gate
@@ -108,3 +110,13 @@ def test_next_game_shift_is_a_share_of_the_blends_move():
 def test_next_game_multipliers_move_the_score_by_the_shift_within_limits():
     m = next_game_multipliers([80.0, 80.0, 10.0, 0.0], ["a", "x", "a", "a"], pd.Series({"a": 8.0}))
     assert m.tolist() == pytest.approx([1.1, 1.0, 1.25, 1.0])
+
+
+def test_the_next_game_shift_is_found_through_every_wrapper():
+    players = pd.DataFrame({"player_id": ["a"], "age": 25.0, "proj_avg": [60.0], "games_so_far": [0],
+                            "season_model": [70.0], "in_average": [90.0], "in_games": [3]})
+    inner = SeasonBlend(AgeCurve())
+    plain = next_game_shift(players, inner, 2026)
+    wrapped = InSeasonBlend(NewPlayerBlend(inner, 2.0), InSeason(0.2, 0.0))
+    pd.testing.assert_series_equal(next_game_shift(players, wrapped, 2026), plain)
+    assert plain["a"] == pytest.approx(2.0) and next_game_shift(players, AgeCurve(), 2026).empty

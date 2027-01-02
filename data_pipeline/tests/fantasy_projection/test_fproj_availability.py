@@ -6,6 +6,7 @@ import pytest
 
 from fantasy_projection.availability import (AvailabilityModel, _estimator, chances_for, club_games, design, fill_places,
                                              fit_availability, gate_terms, player_states, training_frame)
+from fantasy_projection.new_players import NewPlayers, Settings, with_shares
 from tests.fantasy.helpers import synthetic_games
 from tests.fantasy_projection.helpers_injury import injured_out
 
@@ -126,3 +127,72 @@ def test_a_filling_model_fills_each_club_game():
     full = chances_for(AvailabilityModel(8.0, est, "v4", True), st, ahead, places=3)
     np.testing.assert_allclose(full.groupby("game_key")["chance"].sum(), 3.0, atol=1e-5)
     assert plain.groupby("game_key")["chance"].sum().max() < 2.9
+
+
+def test_club_chances_is_unfilled_then_filled():
+    st = pd.DataFrame({"player_id": list("abcd"), "team": "A", "missed": [0, 0, 1, 3], "share": [1.0, 0.8, 0.5, 0.2],
+                       "career_games": 50, "age": 25.0, "pre": False, "last_games": 20, "scoring": 70.0,
+                       "club_played": 4, "h": 1, "game_key": "g1", "new_share": [np.nan, np.nan, np.nan, 0.9],
+                       "new_k": 2.0})
+    many = pd.concat([st] * 50, ignore_index=True)
+    many["played"] = (np.random.default_rng(0).random(len(many)) < many["share"] * 0.9).astype(int)
+    est = _estimator().fit(design(many, "v4"), many["played"])
+    plain, full = AvailabilityModel(8.0, est, "v4"), AvailabilityModel(8.0, est, "v4", True)
+    p = full.unfilled(st)
+    np.testing.assert_array_equal(p[:3], full.chances(st)[:3])
+    assert p[3] > full.chances(st)[3]                               # a new player's moves towards his share
+    np.testing.assert_array_equal(plain.club_chances(st, 3), p)     # a model that doesn't fill
+    np.testing.assert_array_equal(full.club_chances(st, 3), fill_places(p, np.full(4, "A|g1"), 3))
+    np.testing.assert_array_equal(full.filled(st, p, 3), full.club_chances(st, 3))
+    assert full.filled(st, p, 3).sum() == pytest.approx(3.0) and len(full.filled(st.iloc[:0], p[:0], 3)) == 0
+
+
+def test_states_count_this_seasons_games_at_any_club_without_finals():
+    games, lists, dob = _world()
+    day = {r: games.loc[(games["season"] == 2024) & (games["round_number"] == r), "date"].max() for r in (4, 6)}
+    final = (games["season"] == 2024) & (games["round_number"] == 5)
+    games = games.assign(is_final=games["is_final"].astype(bool) | final)
+    moved = lists.assign(team=lists["team"].where(~((lists["season"] == 2024) & (lists["player_id"] == "A4")), "B"))
+    st = player_states(games, moved, dob, 2024, day[6], half_life=4.0).set_index("player_id")
+    assert st.loc["A1", "season_games"] == 5                                # six rounds, one of them a final
+    # A4's three games for A count, but he hasn't played for B, so he isn't "in the side".
+    assert st.loc["A4", "season_games"] == 3 and st.loc["A4", "missed"] > 0
+    pre = player_states(games, lists, dob, 2024, pd.Timestamp("2024-01-01"), half_life=4.0)
+    assert (pre["season_games"] == 0).all()
+
+
+def _with_a_debutant():
+    """_world() with N, on A's list for 2024, whose first game is Round 6."""
+    games, lists, dob = _world()
+    debut = games[(games["season"] == 2024) & (games["round_number"].between(6, 9)) & (games["player_id"] == "A1")]
+    games = pd.concat([games, debut.assign(player_id="N")], ignore_index=True)
+    lists = pd.concat([lists, pd.DataFrame([{"season": 2024, "team": "A", "player_id": "N"}])], ignore_index=True)
+    return games, lists, {**dob, "N": date(2005, 1, 1)}
+
+
+def _new(boost, k=2.0):
+    return NewPlayers(pd.DataFrame({"average": [50.0], "share": [0.2]}, index=["N"]),
+                      Settings(k_share=k, picked_boost=boost))
+
+
+def test_a_debutants_chances_rise_and_each_club_game_still_adds_up():
+    games, lists, dob = _with_a_debutant()
+    fit = training_frame(*_world(), [2022, 2023], 4.0)
+    est = _estimator().fit(design(fit, "v4"), fit["played"])
+    plain, full = (AvailabilityModel(4.0, est, "v4", fill) for fill in (False, True))
+    day = games.loc[(games["season"] == 2024) & (games["round_number"] == 6), "date"].max()
+    ahead = pd.DataFrame({"team": "A", "game_key": ["n1", "n2", "n3"], "h": [1, 2, 3]})
+    st = player_states(games, lists, dob, 2024, day, 4.0)
+    assert st.set_index("player_id").loc["N", ["missed", "season_games"]].tolist() == [0, 1]
+
+    def run(model, new):
+        return chances_for(model, with_shares(st, new), ahead, places=4).set_index(["player_id", "h"])["chance"]
+    none, pulled, boosted = (run(plain, new) for new in (None, _new(None), _new(0.9)))
+    added = np.log(boosted / (1 - boosted)) - np.log(none / (1 - none))
+    np.testing.assert_allclose(added["N"], [0.9, 0.9 / 4, 0.9 / 9])
+    assert (pulled["N"] < none["N"]).all()
+    for other in (pulled, boosted):
+        pd.testing.assert_series_equal(other.drop("N"), none.drop("N"))
+    filled = run(full, _new(0.9))
+    np.testing.assert_allclose(filled.groupby("h").sum(), 4.0, atol=1e-5)
+    assert filled["N", 1] > run(full, _new(None))["N", 1]

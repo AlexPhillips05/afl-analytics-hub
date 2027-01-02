@@ -6,8 +6,9 @@ import pandas as pd
 import pytest
 
 from fantasy_projection.aging import AgeCurve
-from fantasy_projection.new_players import (NewPlayerBlend, NewPlayerData, Settings, blend_average, blend_chance,
-                                            next_game_multipliers, player_rows, project)
+from fantasy_projection.new_players import (NewPlayerBlend, NewPlayerData, NewPlayers, Settings, blend_average,
+                                            blend_chance, just_picked, new_player_chance, next_game_multipliers,
+                                            player_rows, project, with_shares)
 
 ROUNDS, DRAFTEES = 10, 20
 
@@ -184,3 +185,45 @@ def test_next_game_multiplier_stops_after_the_games_its_check_covers():
     players = pd.DataFrame({"new_average": [60.0, 60.0], "career_games": [5, 6]})
     five, six = next_game_multipliers([50.0, 50.0], players, 10.0, 2027)
     assert five > 1 and six == 1
+
+
+def _picked_frame(**changes):
+    """A player who debuted in his club's last game (the 4th of the season), the next game ahead."""
+    return pd.DataFrame([{"new_share": 0.2, "new_k": 2.0, "new_boost": 0.9, "club_played": 4, "missed": 0,
+                          "season_games": 1, "h": 1, **changes}])
+
+
+def _odds(p):
+    return np.log(p / (1 - p))
+
+
+def test_a_new_player_just_picked_is_boosted_and_not_pulled():
+    def added(**changes):
+        return _odds(new_player_chance(np.array([0.6]), _picked_frame(**changes))[0]) - _odds(0.6)
+    assert added() == pytest.approx(0.9)                                    # a debutant one game ago
+    assert added(season_games=4) == pytest.approx(0.9 / 4)                  # three games later
+    assert [added(h=h) for h in (2, 3)] == pytest.approx([0.9 / 4, 0.9 / 9])
+    assert new_player_chance(np.array([0.6]), _picked_frame(new_boost=0.0))[0] == 0.6       # only the pull dropped
+
+
+def test_a_new_player_not_just_picked_is_pulled_as_before():
+    pulled = blend_chance([0.6], [0.2], [4], 2.0)
+    for changes in ({"missed": 1}, {"season_games": 0}, {"new_boost": np.nan}):
+        np.testing.assert_array_equal(new_player_chance(np.array([0.6]), _picked_frame(**changes)), pulled)
+    off = _picked_frame().drop(columns=["new_boost", "season_games"])       # a frame from before the step
+    np.testing.assert_array_equal(new_player_chance(np.array([0.6]), off), pulled)
+    assert pulled[0] < 0.6
+
+
+def test_a_player_who_is_not_new_is_never_touched():
+    frame = _picked_frame(new_share=np.nan)
+    assert new_player_chance(np.array([0.6]), frame)[0] == 0.6 and not just_picked(frame).any()
+
+
+def test_settings_saved_before_the_boost_leave_it_off():
+    states = pd.DataFrame({"player_id": ["a", "b"]})
+    rows = pd.DataFrame({"average": [50.0], "share": [0.3]}, index=["a"])
+    old = Settings()
+    object.__delattr__(old, "picked_boost")                                 # as an older file unpickles
+    assert with_shares(states, NewPlayers(rows, old))["new_boost"].isna().all()
+    assert with_shares(states, NewPlayers(rows, Settings(picked_boost=0.0)))["new_boost"].tolist() == [0.0, 0.0]

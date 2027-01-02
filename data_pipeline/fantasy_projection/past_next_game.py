@@ -1,8 +1,10 @@
-"""What the season model and the new-player model add to past next-game projections, as project_fantasy.py adds them to
-live ones, from what was known before each game. Pure."""
+"""What the season model, the new-player model and the in-season step add to past next-game projections, as
+project_fantasy.py adds them to live ones, from what was known before each game. Pure."""
 import numpy as np
 import pandas as pd
 
+from fantasy_projection.in_season import InSeason, before_each, row_multipliers
+from fantasy_projection.low_minutes import low_minutes_games
 from fantasy_projection.new_players import next_game_multipliers as new_player_multipliers
 from fantasy_projection.season_model import next_game_multipliers
 
@@ -44,3 +46,14 @@ def new_multipliers(expected_score, rows: pd.DataFrame, averages: dict, k: float
                                 "career_games": rows.loc[at, "career_games"]})
         out[at] = new_player_multipliers(e[at], players, k, int(season))
     return out
+
+
+def in_season_multipliers(expected_score, rows: pd.DataFrame, games: pd.DataFrame, s: InSeason) -> np.ndarray:
+    """The in-season step's multiplier per row (game_key, player_id, season, is_final). `games`: every played game; a
+    row's average so far counts only the ones before it."""
+    keys = ["game_key", "player_id"]
+    form = before_each(games, low_minutes_games(games)).set_axis(pd.MultiIndex.from_frame(games[keys]))
+    form = form.reindex(pd.MultiIndex.from_frame(rows[keys]))
+    if form["in_games"].isna().any():
+        raise ValueError(f"{int(form['in_games'].isna().sum())} next-game projections have no game")
+    return row_multipliers(expected_score, rows, form, s)

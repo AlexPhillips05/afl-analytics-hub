@@ -11,6 +11,7 @@ from fantasy.ramp import RampState
 from fantasy_projection.availability import AvailabilityModel, chances_for, player_states
 from fantasy_projection.between import add_season_features
 from fantasy_projection.development import development_features
+from fantasy_projection.in_season import so_far as average_so_far
 from fantasy_projection.level import players_per_club, points_to_add, target_average
 from fantasy_projection.low_minutes import low_minutes_games, recent_low_minutes
 from fantasy_projection.new_players import with_shares
@@ -95,6 +96,9 @@ def projection_inputs(model, availability: AvailabilityModel, games: pd.DataFram
         players["new_average"] = players["player_id"].map(new_players.rows["average"]).astype(float)
         players["career_games"] = players["player_id"].map(states.set_index("player_id")["career_games"]).fillna(0)
     flags = low_minutes_games(history)
+    form = average_so_far(history, flags, season)        # for the in-season step (in_season.py)
+    players["in_games"] = players["player_id"].map(form["in_games"]).fillna(0).astype(int)
+    players["in_average"] = players["player_id"].map(form["in_average"]).astype(float)
     players["low_recent"] = players["player_id"].isin(recent_low_minutes(history, flags))
     target = target_average(history, season) if level else None
 

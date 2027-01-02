@@ -1,7 +1,8 @@
 """Honest 2022-2026 fantasy backtest: the 2012-2021 model (fantasy_holdout_model.joblib) projects every played game,
-each player at the named position and status the final team showed. The season model's share and the new-player model
-are added as in project_fantasy.py, from what was known before each round (the season replay's inputs). Replaces every
-backtest row and clears their wet scores: run adjust_fantasy_weather.py after it. ~5 min.
+each player at the named position and status the final team showed. The season model's share, the new-player model and
+the in-season step are added as in project_fantasy.py, from what was known before each round (the season replay's
+inputs) or game. Replaces every backtest row and clears their wet scores: run adjust_fantasy_weather.py after it.
+~5 min.
 
 Usage (from the repo root, data_pipeline venv active; after train_fantasy.py and replay_fantasy_season.py --fit):
     python data_pipeline/seed_fantasy_backtest.py
@@ -31,7 +32,8 @@ from fantasy_projection.availability import as_of_points, club_games
 from fantasy_projection.calibration import FIT_PATH, adjustment, load as load_calibration
 from fantasy_projection.live import read_new_player_data
 from fantasy_projection.new_players import project
-from fantasy_projection.past_next_game import career_games, new_multipliers, season_multipliers
+from fantasy_projection.past_next_game import (career_games, in_season_multipliers, new_multipliers,
+                                               season_multipliers)
 from fantasy_projection.replay import FrozenElo
 from fantasy_projection.season_model import next_game_shift
 from replay_fantasy_season import _records
@@ -87,6 +89,9 @@ def main() -> int:
                                  "load_drafts.py before this.")
             preds = apply_ramp(preds, new_multipliers(preds["expected_score"], counted, averages,
                                                       cal.new_players.k_average))
+        in_season = getattr(cal, "in_season_next", None)
+        if in_season is not None:
+            preds = apply_ramp(preds, in_season_multipliers(preds["expected_score"], rows, games, in_season))
         ranges = load_ranges()
         if ranges is None:
             print("No range fit (data/fantasy_ranges.joblib): run fit_fantasy_ranges.py; using the simulated ranges.",
@@ -94,7 +99,7 @@ def main() -> int:
         else:
             preds = apply_ranges(preds, ranges)
         version = (model.version + ("+ramp" if ramp.adopted else "") + ("+season" if blended else "")
-                   + ("+new" if new_next else "")
+                   + ("+new" if new_next else "") + ("+in-season" if in_season is not None else "")
                    + ("+ranges" if ranges is not None and ranges.adopted else ""))
         written = replace_backtest_estimates(conn, build_estimates(rows, preds, BACKTEST, version))
     err = np.abs(preds["expected_score"] - rows["fantasy_points"])
@@ -103,8 +108,8 @@ def main() -> int:
     actual = rows["fantasy_points"]
     inside = (actual >= preds["p10"]) & (actual <= preds["p90"])
     for season, e in err.groupby(rows["season"]):
-        print(f"  {season}: MAE {e.mean():.2f} ({before[e.index].mean():.2f} without the season and new-player "
-              f"models), 10-90% coverage {inside[e.index].mean():.1%} "
+        print(f"  {season}: MAE {e.mean():.2f} ({before[e.index].mean():.2f} without the steps after the "
+              f"ramp-up), 10-90% coverage {inside[e.index].mean():.1%} "
               f"over {len(e)} player games")
     return 0
 

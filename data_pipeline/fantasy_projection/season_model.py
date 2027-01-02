@@ -139,9 +139,9 @@ class SeasonBlend:
 def next_game_shift(players: pd.DataFrame, adjust, season: int, share: float = NEXT_SHARE) -> pd.Series:
     """player_id -> points to add to his next-game projection: `share` of what the season model's blend adds to his
     season average. `players`: SeasonInputs.players; `adjust`: calibration.adjustment(). Empty without the blend."""
-    if not isinstance(adjust, SeasonBlend):              # the new-player blend wraps it (calibration.adjustment)
+    while adjust is not None and not isinstance(adjust, SeasonBlend):     # later steps wrap it (calibration.adjustment)
         adjust = getattr(adjust, "inner", None)
-    if not isinstance(adjust, SeasonBlend) or "season_model" not in players:
+    if adjust is None or "season_model" not in players:
         return pd.Series(dtype=float)
     move = np.asarray(adjust.for_players(players), float) - np.asarray(adjust.inner.for_players(players), float)
     points = share * move * players["proj_avg"].to_numpy(float) * quarter_factor(season)
