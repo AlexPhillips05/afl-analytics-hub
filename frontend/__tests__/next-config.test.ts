@@ -19,3 +19,12 @@ test("a page shared between visitors never reads cookies or request headers", ()
     expect(readFileSync(file, "utf8")).not.toContain("next/headers");
   }
 });
+
+// Next builds a page that reads nothing from the request once, at build time, and never again: its prices would stay as
+// they were at the last deployment. `next dev` doesn't show it.
+test("every data page is built per request", () => {
+  for (const path of CACHED_PAGES) {
+    const page = readFileSync(`app${path === "/" ? "" : path}/page.tsx`, "utf8");
+    expect(page, path).toMatch(/await searchParams|export const dynamic = "force-dynamic"/);
+  }
+});

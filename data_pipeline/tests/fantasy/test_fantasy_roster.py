@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from fantasy.roster import (BENCH_STATUS, EMERGENCY_STATUS, EXPECTED, SELECTED, build_roster, lineup_frame,
-                            recent_players)
+                            named_chances, recent_players, sheet_games)
 from tests.fantasy.helpers import synthetic_games
 
 FIXTURE = pd.DataFrame([{"fixture_id": "f7", "season": 2025, "round_number": 7, "is_final": False,
@@ -84,3 +84,68 @@ def test_a_final_team_counts_every_interchange_name_in_full():
                           "position": ["RK", "C", *["INT"] * 8], "team_status": "FINAL_TEAM"})
     weights = build_roster(_history(), FIXTURE, sheet).query("team == 'A'")["named_weight"].tolist()
     assert weights == [1.0] * 10
+
+
+def test_named_chances_are_for_clubs_with_a_sheet_only():
+    sheet = pd.DataFrame([("f7", "A", "A0", "RK", "FINAL_TEAM"), ("f7", "A", "A1", "INT", "FINAL_TEAM"),
+                          ("f7", "A", "A2", "EMERG", "FINAL_TEAM")],
+                         columns=["fixture_id", "team", "player_id", "position", "team_status"])
+    got = named_chances(build_roster(_history(), FIXTURE, sheet), sheet)
+    assert list(got.columns) == ["season", "round_number", "team", "player_id", "chance"]
+    assert got.values.tolist() == [[2025, 7, "A", "A0", 1.0], [2025, 7, "A", "A1", 1.0], [2025, 7, "A", "A2", 0.0]]
+    assert named_chances(build_roster(_history(), FIXTURE, sheet.iloc[:0]), sheet.iloc[:0]).empty
+
+
+def test_only_a_players_first_game_of_a_round_counts():
+    fixtures = pd.concat([FIXTURE, FIXTURE.assign(fixture_id="f7b", date=pd.Timestamp(2025, 4, 23))])
+    sheet = pd.DataFrame([("f7", "A", "A0", "RK", "FINAL_TEAM"), ("f7b", "A", "A0", "EMERG", "FINAL_TEAM"),
+                          ("f7b", "A", "A1", "C", "FINAL_TEAM")],
+                         columns=["fixture_id", "team", "player_id", "position", "team_status"])
+    got = named_chances(build_roster(_history(), fixtures, sheet), sheet)
+    assert got[["player_id", "chance"]].values.tolist() == [["A0", 1.0], ["A1", 1.0]]
+    assert got.index.tolist() == [0, 1]
+
+
+DAY = pd.Timestamp(2025, 4, 19)
+
+
+def _sheets(*rows):
+    """(roster, lineups) from (game, team, player, chance, day, is_final)."""
+    roster = pd.DataFrame(rows, columns=["game_key", "team", "player_id", "named_weight", "date", "is_final"])
+    roster = roster.assign(season=2025, round_number=7)
+    lineups = roster[["game_key", "team"]].rename(columns={"game_key": "fixture_id"})
+    return roster, lineups
+
+
+def _played(*games):
+    return pd.DataFrame(games, columns=["team", "date"])
+
+
+def _sheet_rows(roster, lineups, played=_played(("Z", DAY))):
+    got = sheet_games(roster, lineups, played)
+    assert list(got.columns) == ["team", "player_id", "chance", "round_number", "game_key", "date"]
+    return got[["game_key", "team", "player_id", "chance"]].values.tolist()
+
+
+def test_sheet_games_are_each_clubs_first_with_a_sheet():
+    later = DAY + pd.Timedelta(days=4)
+    roster, lineups = _sheets(("g2", "A", "a1", 0.0, later, False), ("g2", "A", "a2", 1.0, later, False),
+                              ("g1", "A", "a1", 1.0, DAY, False), ("g1", "B", "b1", 1.0, DAY, False))
+    assert _sheet_rows(roster, lineups) == [["g1", "A", "a1", 1.0], ["g1", "B", "b1", 1.0]]
+    assert _sheet_rows(roster, lineups[lineups["team"] == "B"]) == [["g1", "B", "b1", 1.0]]     # A: no sheet yet
+
+
+def test_a_game_already_played_leaves_only_its_club_out():
+    later = DAY + pd.Timedelta(days=4)
+    roster, lineups = _sheets(("g1", "A", "a1", 1.0, DAY, False), ("g3", "B", "b1", 1.0, DAY, False),
+                              ("g4", "B", "b2", 1.0, later, False), ("g5", "C", "c1", 1.0, DAY, False))
+    played = _played(("A", DAY), ("B", DAY), ("C", DAY - pd.Timedelta(days=7)))
+    assert _sheet_rows(roster, lineups, played) == [["g5", "C", "c1", 1.0], ["g4", "B", "b2", 1.0]]
+
+
+def test_finals_and_a_sheet_sure_of_nobody_are_left_out():
+    roster, lineups = _sheets(("g1", "A", "a1", 1.0, DAY, True), ("g2", "B", "b1", 0.6, DAY, False),
+                              ("g3", "C", "c1", 1.0, DAY, False), ("g3", "C", "c2", 0.0, DAY, False))
+    assert _sheet_rows(roster, lineups) == [["g3", "C", "c1", 1.0], ["g3", "C", "c2", 0.0]]
+    final = roster[roster["is_final"]]
+    assert _sheet_rows(final, lineups) == []

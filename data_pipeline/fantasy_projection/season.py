@@ -11,6 +11,7 @@ from fantasy.ramp import RampState
 from fantasy_projection.availability import AvailabilityModel, chances_for, player_states
 from fantasy_projection.between import add_season_features
 from fantasy_projection.development import development_features
+from fantasy_projection.in_season import so_far as average_so_far
 from fantasy_projection.level import players_per_club, points_to_add, target_average
 from fantasy_projection.low_minutes import low_minutes_games, recent_low_minutes
 from fantasy_projection.new_players import with_shares
@@ -95,6 +96,9 @@ def projection_inputs(model, availability: AvailabilityModel, games: pd.DataFram
         players["new_average"] = players["player_id"].map(new_players.rows["average"]).astype(float)
         players["career_games"] = players["player_id"].map(states.set_index("player_id")["career_games"]).fillna(0)
     flags = low_minutes_games(history)
+    form = average_so_far(history, flags, season)        # for the in-season step (in_season.py)
+    players["in_games"] = players["player_id"].map(form["in_games"]).fillna(0).astype(int)
+    players["in_average"] = players["player_id"].map(form["in_average"]).astype(float)
     players["low_recent"] = players["player_id"].isin(recent_low_minutes(history, flags))
     target = target_average(history, season) if level else None
 
@@ -157,7 +161,7 @@ def _round_table(rows: pd.DataFrame, roster: pd.DataFrame, schedule: pd.DataFram
     """One row per player per remaining round; a round without a game for his club is a bye (no game, chance 0)."""
     rounds = sorted(schedule["round_number"].unique())
     grid = roster[["player_id", "team"]].merge(pd.DataFrame({"round_number": rounds}), how="cross")
-    games = rows[["player_id", "round_number", "game_key", "opponent", "chance", "expected_score", "score_sd"]]
+    games = rows[["player_id", "round_number", "game_key", "opponent", "chance", "expected_score", "score_sd", "slot"]]
     out = grid.merge(games, on=["player_id", "round_number"], how="left")
     out["chance"] = out["chance"].fillna(0.0)
     out["game_key"] = out["game_key"].astype(object).where(out["game_key"].notna(), None)
@@ -169,7 +173,7 @@ def _no_games(season: int, after_round: int, players: pd.DataFrame) -> SeasonInp
     empty = np.zeros((len(players), 0))
     players = players.assign(chance_next=np.nan, proj_avg=np.nan)
     rounds = pd.DataFrame(columns=["player_id", "team", "round_number", "game_key", "opponent", "chance",
-                                   "expected_score", "score_sd"])
+                                   "expected_score", "score_sd", "slot"])
     return SeasonInputs(season, after_round, 0, players, empty, empty, empty, rounds)
 
 
@@ -191,20 +195,24 @@ def adjusted_expected(inputs: SeasonInputs, adjust) -> tuple[np.ndarray, float]:
     return np.maximum(expected + added, 0.0), added
 
 
-def summarise(inputs: SeasonInputs, sigma: float, adjust, n_sims: int = 2000,
-              seed: int = 0, tau: float = 0.0) -> pd.DataFrame:
-    """Season rows (SEASON_ROW_COLUMNS) from the inputs, with the player adjustment (the between-season correction, the
-    development adjustment or the age curve: anything with for_players) applied to expected scores and SDs.
-    Players are simulated in id order, so their random draws don't depend on how the database sorts clubs (the local and
-    live ones differ: GWS comes before or after Geelong)."""
+def simulated(inputs: SeasonInputs, sigma: float, adjust, n_sims: int = 2000, seed: int = 0, tau: float = 0.0,
+              keep: int = 0) -> dict[str, np.ndarray]:
+    """simulate_season for the inputs, in inputs.players order, with the player adjustment applied to expected scores
+    and SDs. Players are simulated in id order, so their random draws don't depend on how the database sorts clubs (the
+    local and live ones differ: GWS comes before or after Geelong)."""
     p = inputs.players
     mult = adjust.for_players(p)[:, None]
     expected, _ = adjusted_expected(inputs, adjust)
     order = np.argsort(p["player_id"].to_numpy(str), kind="stable")
     sim = simulate_season(p["points_so_far"].to_numpy()[order], p["games_so_far"].to_numpy()[order], expected[order],
-                          (inputs.sd * mult)[order], inputs.chance[order], sigma, n_sims, seed, tau)
+                          (inputs.sd * mult)[order], inputs.chance[order], sigma, n_sims, seed, tau, keep)
     back = np.argsort(order)
-    sim = {key: values[back] for key, values in sim.items()}
+    return {key: values[:, back] if values.ndim == 3 else values[back] for key, values in sim.items()}
+
+
+def season_rows(inputs: SeasonInputs, sim: dict[str, np.ndarray]) -> pd.DataFrame:
+    """Season rows (SEASON_ROW_COLUMNS) from simulated()."""
+    p = inputs.players
     games = p["games_so_far"].to_numpy()
     out = pd.DataFrame({
         "player_id": p["player_id"], "team": p["team"], "games_so_far": games,
@@ -217,6 +225,13 @@ def summarise(inputs: SeasonInputs, sigma: float, adjust, n_sims: int = 2000,
         "p_avg_100": sim["p_avg_100"],
     })
     return out[list(SEASON_ROW_COLUMNS)].reset_index(drop=True)
+
+
+def summarise(inputs: SeasonInputs, sigma: float, adjust, n_sims: int = 2000, seed: int = 0,
+              tau: float = 0.0) -> pd.DataFrame:
+    """Season rows from the inputs, with the player adjustment (the between-season correction, the development
+    adjustment or the age curve: anything with for_players)."""
+    return season_rows(inputs, simulated(inputs, sigma, adjust, n_sims, seed, tau))
 
 
 def round_rows(inputs: SeasonInputs, adjust) -> pd.DataFrame:

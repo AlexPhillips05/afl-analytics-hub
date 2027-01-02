@@ -6,8 +6,6 @@ from psycopg2.extras import execute_values
 
 RAW_SQUAD_COLUMNS = ("provider_id", "team", "season", "given_name", "surname", "date_of_birth", "draft_year",
                      "debut_year", "afl_position")
-RAW_FANTASY_COLUMNS = ("fantasy_id", "given_name", "surname", "squad", "positions", "status", "cost", "proj_avg",
-                       "adp", "owned_by", "games_played", "avg_points")
 BENCH_ONFIELD_EXCLUDED = ("INT", "SUB", "EMERG")
 
 
@@ -25,11 +23,6 @@ def _value(v):
 
 def read_raw_squads(conn) -> pd.DataFrame:
     return _frame(conn, f"SELECT {', '.join(RAW_SQUAD_COLUMNS)} FROM raw_afl_squads ORDER BY id", RAW_SQUAD_COLUMNS)
-
-
-def read_raw_fantasy_players(conn) -> pd.DataFrame:
-    return _frame(conn, f"SELECT {', '.join(RAW_FANTASY_COLUMNS)} FROM raw_afl_fantasy_players ORDER BY id",
-                  RAW_FANTASY_COLUMNS)
 
 
 def read_team_ids(conn) -> dict[str, int]:
@@ -88,15 +81,6 @@ def season_start_date(conn, season: int):
     with conn.cursor() as cur:
         cur.execute("SELECT min(date) FROM matches WHERE season = %s", (season,))
         return cur.fetchone()[0]
-
-
-def fetch_times(conn, season: int) -> tuple:
-    """(latest AFL Fantasy file fetch, latest squads fetch for `season`); None where there are no rows."""
-    with conn.cursor() as cur:
-        cur.execute("SELECT max(fetched_at) FROM raw_afl_fantasy_players")
-        fantasy = cur.fetchone()[0]
-        cur.execute("SELECT max(fetched_at) FROM raw_afl_squads WHERE season = %s", (season,))
-        return fantasy, cur.fetchone()[0]
 
 
 def upsert_player_details(conn, lists: pd.DataFrame) -> int:
@@ -180,19 +164,6 @@ def read_position_lists(conn) -> pd.DataFrame:
                        FROM raw_fantasy_position_lists ORDER BY season, after_round, id""")
         return pd.DataFrame(cur.fetchall(), columns=["season", "after_round", "player_name", "club", "old_positions",
                                                      "positions"])
-
-
-def replace_benchmarks(conn, season: int, round_: int, rows: pd.DataFrame) -> int:
-    values = [(season, round_, *(_value(v) for v in r)) for r in rows[[
-        "player_id", "proj_avg", "status", "cost", "adp", "owned_by"]].itertuples(index=False)]
-    with conn, conn.cursor() as cur:
-        cur.execute("DELETE FROM fantasy_benchmarks WHERE season = %s AND round = %s", (season, round_))
-        if values:
-            execute_values(cur, """
-                INSERT INTO fantasy_benchmarks (season, round, player_id, proj_avg, status, cost, adp, owned_by)
-                VALUES %s
-            """, values)
-    return len(values)
 
 
 def read_club_lists(conn) -> pd.DataFrame:

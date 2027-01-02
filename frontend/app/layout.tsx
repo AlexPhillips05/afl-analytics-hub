@@ -6,6 +6,7 @@ import { Archivo } from "next/font/google";
 import { SiteChrome } from "@/components/site-chrome";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { VIEW_SCRIPT } from "@/lib/classic-squad/view-choice";
 import { GUERNSEY_CSS } from "@/lib/guernsey";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -25,7 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     // suppressHydrationWarning: THEME_SCRIPT may add .light / .dark to <html> before React hydrates.
     <html lang="en-AU" className={`${archivo.variable} h-full`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${VIEW_SCRIPT}` }} />
         <style dangerouslySetInnerHTML={{ __html: GUERNSEY_CSS }} />
       </head>
       <body className="flex min-h-full flex-col">

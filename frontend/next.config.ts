@@ -6,7 +6,8 @@ import type { NextConfig } from "next";
 // lives in the browser, so a shared copy is safe: never read cookies or headers in these pages. A deployment starts with
 // an empty cache. The About pages are static already and must not be listed.
 export const CACHED_PAGES = [
-  "/", "/ladder", "/ladder/chances", "/ratings", "/brownlow", "/fantasy", "/fantasy/data", "/fantasy/trends", "/fantasy/list",
+  "/", "/ladder", "/ladder/chances", "/ratings", "/brownlow", "/fantasy", "/fantasy/classic",
+  "/fantasy/classic/prices", "/fantasy/data", "/fantasy/trends", "/fantasy/list",
   "/fantasy/dpp-watch", "/fantasy/with-without", "/fantasy/byes", "/fantasy/mock-draft", "/draft-room",
 ];
 const CDN = "s-maxage=300, stale-while-revalidate=60";
@@ -14,6 +15,9 @@ const CDN = "s-maxage=300, stale-while-revalidate=60";
 const nextConfig: NextConfig = {
   // Only the AWS standby's image (frontend/Dockerfile) sets this: a self-contained server. Vercel doesn't need it.
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
+  // The Classic squad solver on the server (lib/classic-squad/first.ts). Bundled, its highs.wasm is left out of the
+  // files traced for the server and it fails to load; as an ordinary package all of it is traced (Vercel, standalone).
+  serverExternalPackages: ["highs"],
   // next dev writes Next's agent rules into AGENTS.md (kept); turn off its "follow upgrade reminders" block:
   // upgrades are the developer's decision, not the CLI's (decided 2026-12-27).
   experimental: { agentUpgrade: false },

@@ -56,16 +56,11 @@ def test_match_falls_back_to_unique_name_when_the_club_differs():
     assert match_position_list(article, SEASON_LIST)[0] == {"t": ["RUC"]}
 
 
-def test_article_positions_are_the_base_and_a_fresh_file_overrides():
+def test_article_positions_are_the_base():
     lists = SEASON_LIST.iloc[:3]
-    fantasy = pd.DataFrame({"fantasy_id": [], "positions": []})
-    out = current_positions(lists, fantasy, {}, article={"n": ["DEF", "MID"]}).set_index("player_id")
+    out = current_positions(lists, {}, article={"n": ["DEF", "MID"]}).set_index("player_id")
     assert out.loc["n", "positions"] == ["DEF", "MID"] and not out.loc["n", "fallback"]
     assert out.loc["j", "positions"] == ["DEF"] and out.loc["j", "fallback"]      # not in the article: AFL position
-    lists = lists.assign(player_id=["CD_I1", "CD_I2", "CD_I3"])
-    fresh = pd.DataFrame({"fantasy_id": [1], "positions": ["MID"]})
-    out = current_positions(lists, fresh, {}, article={"CD_I1": ["DEF", "MID"]}).set_index("player_id")
-    assert out.loc["CD_I1", "positions"] == ["MID"]                                # the file's mid-season update wins
 
 
 def test_match_middle_names_suffixes_and_misspelt_surnames():

@@ -95,6 +95,14 @@
   --pos-flex: #d4d4d4;
   --pos-edge: light-dark(#141414, transparent);
 
+  /* Classic squad: the captain's, vice-captain's and emergencies' edges (the developer's colours), and the ground's turf and
+     its markings, quiet in both modes so the boxes stand on it. */
+  --captain: #f5a622;
+  --vice: #01a7fa;
+  --emergency: #b55dae;
+  --turf: light-dark(#e6e9de, #252a22);
+  --turf-line: light-dark(#b3b3a8, #4f5548);
+
   /* Fantasy data steps (the /fantasy/data grids): red, orange, yellow, green for the four bands of a share of the
      club's total (or, for fantasy points under Count, of the score; bands in lib/roles.ts). Recorded stats, so never fluoro (the model's voice). Pastel fills with ink text in light
      mode, deep fills with chalk text on the charcoal ground (each at least 4.5:1 with its text); every cell prints its
@@ -142,6 +150,11 @@
   --color-pos-fwd: var(--pos-fwd);
   --color-pos-flex: var(--pos-flex);
   --color-pos-edge: var(--pos-edge);
+  --color-captain: var(--captain);
+  --color-vice: var(--vice);
+  --color-emergency: var(--emergency);
+  --color-turf: var(--turf);
+  --color-turf-line: var(--turf-line);
   --color-share-1: var(--share-1);
   --color-share-2: var(--share-2);
   --color-share-3: var(--share-3);
@@ -327,6 +340,22 @@
   }
 }
 
+/* The Classic squad being worked out: a bar that runs across until it is done. Still for reduced motion, where the
+   seconds beside it count. */
+@keyframes working-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+.working-bar {
+  animation: working-bar 1.3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .working-bar {
+    animation: none;
+    width: 100%;
+  }
+}
+
 /* Brownlow count sheet: on a round change the vote cells fill left to right, each 18ms after the cell to its left and
    the cell above (520ms each: the pace of the seams and ladder strips), so the season's votes sweep in on a diagonal
    from the top left, as the ladder's finish strips do. The sheet remounts (keyed by season and round) to replay it.
@@ -411,4 +440,10 @@ input[type="search"]::-webkit-search-decoration {
     color-mix(in srgb, var(--ink) 28%, transparent) 0 1.5px,
     transparent 1.5px 5px
   );
+}
+
+/* /fantasy/classic for someone who last chose the list: the ground it arrives with isn't shown while the page reads that
+   (lib/classic-squad/view-choice.ts). */
+html[data-classic-view="list"] [data-view-hold] {
+  visibility: hidden;
 }

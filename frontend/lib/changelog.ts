@@ -24,6 +24,48 @@ export const SITE_LIVE = "2026-12-26";
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: "2027-01-02",
+    changes: [
+      {
+        kind: "new",
+        title: "Weekly trades for your Classic squad",
+        text: "Put in your own AFL Fantasy Classic team and, from Round 2, get suggested trades each round with the reason for "
+          + "each one, the trades and money you have left, and when to use the vice-captain loophole. Played out on "
+          + "2022 to 2026, our trades averaged about 48,300 points a season against 47,500 for a simple trading rule, "
+          + "and did better in all five. Those seasons helped build our models, so 2027 is the real test.",
+        link: { href: "/about/fantasy#classic-trades", label: "How trades are chosen" },
+      },
+      {
+        kind: "new",
+        title: "Classic squad",
+        text: "The best 30 players we can find under the AFL Fantasy Classic salary cap, set out on a ground or as a "
+          + "list. Choose between points now and money later, lock players in or rule them out, or build your own "
+          + "squad with your own projections, captains, emergencies and suggested swaps, and step through the rounds to see each one's "
+          + "projected points, or what you scored once it is played. In a test on 2022 to 2026 it averaged about 47,000 "
+          + "points a season, against 37,600 for picking on last season's averages, or 45,100 with our chances of "
+          + "playing added to them. Our projections were partly built on those seasons, so expect less.",
+        link: { href: "/fantasy/classic", label: "Classic squad" },
+      },
+      {
+        kind: "new",
+        title: "Classic prices",
+        text: "Every AFL Fantasy Classic price, the average it stands for and the average we project, with breakevens, "
+          + "who owns him and where we think each price is heading. The projected prices are a rough guide: in a test on 2025 they "
+          + "were about 15% closer than assuming a price stays put, among players whose price moved.",
+        link: { href: "/fantasy/classic/prices", label: "Classic prices" },
+      },
+      {
+        kind: "model",
+        title: "Projections that follow the season",
+        text: "Once a player has played this season, his projected average moves part of the way towards what he has averaged so "
+          + "far. In backtest on 2022 to 2026 that cut the average miss from 8.9 to 8.7 points. New players who have just been "
+          + "picked get a much fairer chance of playing the next week (72% after a first game, up from 47%; 75% did). In "
+          + "Classic squad, a team sheet now changes a player's chances for the weeks after it too.",
+        link: { href: "/about/fantasy#this-season", label: "How it works" },
+      },
+    ],
+  },
+  {
     date: "2027-01-01",
     changes: [
       {

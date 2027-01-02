@@ -28,7 +28,7 @@ test("every Fantasy page is in view in the sub-nav, from a small phone to a lapt
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     const nav = await openFantasyNav(page);
-    await expect(nav.getByRole("link")).toHaveCount(8);
+    await expect(nav.getByRole("link")).toHaveCount(9);
     expect(await nav.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     expect(await page.evaluate(sideways)).toBeLessThanOrEqual(0);
   }

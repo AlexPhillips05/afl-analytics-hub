@@ -14,9 +14,9 @@ export const metadata: Metadata = {
 // (fantasy projection report). Naive figures in brackets.
 const REPLAY = [
   { stage: "Pre-season", avg: "9.3 (11.0)", games: "4.7 (5.1)", cover: "78%", total: "81%", rank: "0.81" },
-  { stage: "Rounds 0 to 6", avg: "9.0 (10.5)", games: "3.8 (4.0)", cover: "79%", total: "82%", rank: "0.86" },
-  { stage: "Rounds 7 to 15", avg: "9.0 (10.0)", games: "2.3 (2.3)", cover: "77%", total: "82%", rank: "0.94" },
-  { stage: "Round 16 on", avg: "9.6 (10.4)", games: "0.8 (0.9)", cover: "77%", total: "84%", rank: "0.99" },
+  { stage: "Rounds 0 to 6", avg: "8.9 (10.5)", games: "3.8 (4.0)", cover: "78%", total: "82%", rank: "0.86" },
+  { stage: "Rounds 7 to 15", avg: "8.8 (10.0)", games: "2.3 (2.3)", cover: "77%", total: "82%", rank: "0.94" },
+  { stage: "Round 16 on", avg: "9.5 (10.4)", games: "0.8 (0.9)", cover: "77%", total: "84%", rank: "0.99" },
 ];
 
 const head = "pb-2 pr-4 text-right text-xs font-semibold tracking-wide text-muted uppercase";
@@ -42,7 +42,8 @@ export default function AboutFantasyPage() {
           sheet, how many frees and tackles the opponent usually concedes, his club&apos;s chance of winning, and
           whether he plays at home. Before team sheets are out, it projects the 23 players on each club&apos;s current
           list most likely to play (so a player traded in, or back from injury, can appear), and the team sheets
-          take over once they are named.
+          take over once they are named. Last, the projection moves a tenth of the way towards his average so far this
+          season, once he has played a game.
         </p>
         <p>
           It also looks at who else is playing. If a club&apos;s main ruck is out, the other ruck is projected to take
@@ -95,15 +96,29 @@ export default function AboutFantasyPage() {
           league average. Games cut short by injury are left out of his past averages. Before the season it makes up 40%
           of the projected average, rising to 70% for players projected at 100 or more, and that share halves once he has
           played two games. His next-game projection takes
-          half of the same correction: on 2022 to 2026 that helped slightly in the first six rounds. The two can still
-          differ early in a season, as a single game also depends on the opponent and on it being his first game back.
+          half of the same correction: on 2022 to 2026 that helped slightly in the first six rounds.
+        </p>
+        <p id="this-season">
+          Once the season is under way, his recent scores already feed the single-game projections. On top of that, his
+          projected average for the games still to come moves towards what he has averaged so far, leaving out games cut
+          short by injury: a tenth of the remaining gap after one game, about a sixth after five, and never more than a
+          fifth. That extra step is small because hot and cold starts mostly fade.
+        </p>
+        <p>
+          <strong>Why his next game and his average can differ.</strong>{" "}
+          The two projections answer different questions, and in past seasons they were about 3 points apart on average, and
+          5 or more apart for about one player in nine. A single game depends on the opponent, who else is playing, and whether he is
+          named on the bench or in a new role. When they were 5 or more apart and he was named on the bench, the next-game
+          projection was closer to that game&apos;s score about three times in four. With no change of role, neither was
+          reliably closer.
         </p>
         <p id="new-players">
           Players with five or fewer AFL games have little or nothing to go on, so a third model starts them off. It
           looks at how similar players went in their first seasons: where they were picked in the draft, their age
           and position, how long they have been on a list, and how they scored in the state leagues or under-18s
           the year before. Once practice matches have been played, those count too. His own games take over quickly as
-          he plays them, and his chance of playing follows his club&apos;s selections as the season goes on. His
+          he plays them, and his chance of playing follows his club&apos;s selections as the season goes on. Being
+          picked counts straight away: a player who has just made his debut usually keeps his place the next week. His
           next-game projections use it too, until he has played more than five AFL games.
         </p>
         <p>
@@ -138,9 +153,9 @@ export default function AboutFantasyPage() {
           17.3 for a simple recent-average baseline. Its 10th to 90th percentile ranges held the real score 80% of
           the time, as they aim to (79 to 83% at every level of projected score). The ranges were first simulated
           and held 76%, too narrow for middle-of-the-road players; they were refitted on 2015 to 2021 and checked
-          on 2019 and 2021 before this test. These figures include the two models described above, for season averages and
-          for new players. They changed the average miss very little overall, but for players in their first six AFL games it
-          fell from 15.9 to 15.4 points. Both were settled after seeing some results from these seasons, so the real gain
+          on 2019 and 2021 before this test. These figures include the three steps described above: the season
+          model, the new-player model and following this season&apos;s scores. They changed the average miss very little
+          overall, but for players in their first six AFL games it fell from 15.9 to 15.3 points. All three were settled after seeing some results from these seasons, so the real gain
           may be a little smaller.
         </p>
         <p>
@@ -196,7 +211,7 @@ export default function AboutFantasyPage() {
           more games matched the real order (1 is identical).
         </p>
         <p>
-          The projected season average beat the simple projection at every stage, by 0.8 to 1.7 points. Before the
+          The projected season average beat the simple projection at every stage, by 0.9 to 1.7 points. Before the
           season, the model&apos;s top 50 included on average 32 of the real top 50.
         </p>
         <p>
@@ -212,23 +227,35 @@ export default function AboutFantasyPage() {
           They had been projected 11.7 points too high on average; now it is 2.4. The model was designed after looking at
           those same seasons, so the real gain may be a little smaller.
         </p>
+        <p>
+          Following this season&apos;s scores was tested the same way. It lowered the average miss on season averages from 8.9 to 8.7
+          points for players with a game that season, and it helped in all five seasons, though barely in 2026. For the next game the
+          gain was tiny, 0.02 points. The chance of playing for a new player the week after his first game of the season went from
+          47% to 72%, and 75% of them played. The ideas came from looking at some of these seasons, so expect a little less.
+        </p>
       </Section>
 
       <Section id="weak-spots" title="Where it falls short">
         <p>
-          How many games a player will play is only a little better than the simple projection: 2.34 games off
+          How many games a player will play is only a little better than the simple projection: 2.35 games off
           against 2.43 overall and 4.70 against 5.13 before the season, but slightly worse mid-season (2.35 against
           2.30). Injuries and selection are hard to see from results alone;
           the injury list helps most once a player is on it.
         </p>
         <p>
-          Season-total ranges were far too narrow before the games-played nudge (38% of real totals inside before the
-          season); they now hold 81 to 84%. Season average ranges sit a little under target (77 to 79%), while
-          next-game ranges now hold 80%. This replay is the seventh look at 2022 to 2026, after
-          the model for new players was added; the earlier ones are in the project&apos;s records.
+          High draft picks who are playing every week are given too few games for the rest of the season. Their chances
+          of playing in 2018, 2019 and 2021 came out 6 to 17 percentage points too low, depending on how far ahead the
+          game was, and about 3 points too low on average from 2022 to 2026. Part of that comes from how we now treat
+          players who have just been picked, which helps new players overall. A fix we tried didn&apos;t pass its test.
         </p>
         <p>
-          2025 was the weakest season against the simple projection (9.5 points off against 10.3). The
+          Season-total ranges were far too narrow before the games-played nudge (38% of real totals inside before the
+          season); they now hold 81 to 84%. Season average ranges sit a little under target (77 to 78%), while
+          next-game ranges now hold 80%. This replay is the eighth look at 2022 to 2026, after
+          averages were made to follow this season&apos;s scores; the earlier ones are in the project&apos;s records.
+        </p>
+        <p>
+          2025 was the weakest season against the simple projection (9.3 points off against 10.3). The
           replay also began each season with the clubs&apos; lists as they ended it, a small hindsight in who was
           included.
         </p>
@@ -540,6 +567,212 @@ export default function AboutFantasyPage() {
           It means that with everyone on that bye out, the rest of the team would leave one starting spot empty. It counts
           players who can cover more than one position, and starts once you have enough players for a full side. A ruck
           with no backup isn&apos;t counted, because most teams carry only one.
+        </p>
+      </Section>
+
+      <Section id="classic" title="Classic prices">
+        <p>
+          <strong>What is shown.</strong>{" "}
+          Every player&apos;s price in AFL Fantasy Classic, the salary cap game, beside what we project for him. The
+          prices are AFL Fantasy&apos;s. Everything else on the page is our own working, and none of it is AFL
+          Fantasy&apos;s projections or breakevens.
+        </p>
+        <p>
+          <strong>Priced at and Value.</strong>{" "}
+          A price stands for an average: divide it by how many dollars one point is worth, known as the magic number.
+          Value is our projected average less that. It says nothing about how often he plays, so read it beside Games.
+          Many of the biggest values are cheap players we expect to play only a few games, and those are also the
+          averages we are least sure of.
+        </p>
+        <p>
+          <strong>How a price moves.</strong>{" "}
+          AFL Fantasy doesn&apos;t publish its formula, so we worked it out from every price and score of 2025. After
+          each game a price moves a quarter of the way towards what his last five scores are worth, with the latest
+          counted most. A player who doesn&apos;t play keeps his price. Given each round&apos;s real magic number, the
+          formula is typically within about $330.
+        </p>
+        <p>
+          <strong>The magic number.</strong>{" "}
+          It changes each round so that prices as a whole don&apos;t grow. When cheap players score well, they take
+          money from everyone else, and it usually falls early in a season. So a player who scores exactly what he was
+          priced at can still lose value. Our breakevens allow for that: they use the magic number of the last round
+          played, or our projected one before Round 1.
+        </p>
+        <p>
+          <strong>Projected prices.</strong>{" "}
+          These put the same simulated seasons as the rankings through the formula. They are a rough guide. We tested
+          them on 2025, the only season we have every price for and the one the formula came from, starting before its
+          first game. Among players whose price had moved, they were about 15% closer than assuming no change, both after
+          Round 6 and after Round 12, and 77% of prices landed inside the range, which is meant to hold 80%.
+        </p>
+        <p>
+          <strong>What didn&apos;t pass.</strong>{" "}
+          In the same test, breakevens based on a magic number projected for the whole season were too far out after
+          Round 5, which is why they use the last real one. We haven&apos;t tested that change on a second season.
+          Every round of 2027 is checked against the real prices, and if the formula stops matching them, the page
+          shows prices and averages only.
+        </p>
+      </Section>
+
+      <Section id="classic-squad" title="Classic squad">
+        <p>
+          <strong>What it does.</strong>{" "}
+          It picks the best 30 players we can find under the AFL Fantasy Classic salary cap, or helps you with a squad
+          of your own. The prices and the rules are AFL Fantasy&apos;s. The projections are ours.
+        </p>
+        <p>
+          <strong>What it looks for.</strong>{" "}
+          Three things, all counted in points. The first is points on field over the rounds left, with the captain
+          counted twice and later rounds counted a little less, because you may have traded a player by then. The
+          second is cover from the interchange: a bench player is worth what he should score when someone in front of
+          him misses. The third is money: a player whose price should rise helps you buy points later. For the most
+          expensive players, those priced at 85 or more, only a quarter of the price change counts, because people
+          rarely sell them.
+        </p>
+        <p>
+          <strong>The three settings.</strong>{" "}
+          Fast start ignores money and goes for points alone. Balanced counts money at what we think it will buy.
+          Build value counts it four times as much, so it gives up some points now for a squad that should be worth
+          more after the next six rounds, by our projections.
+        </p>
+        <p>
+          <strong>Round by round.</strong>{" "}
+          The arrows over the squad step through the rounds left. The big number on each player is what he should
+          score in that round if he plays. The squad&apos;s points for the round do count the chance that players miss. The
+          stat at the lower right starts as the share of AFL Fantasy teams that own him, and you can change it to
+          his chance of playing, his average, his breakeven and others. Beside his price is how far we expect it to move by the end of
+          that round, up to six rounds ahead, or how far it really moved after the last one. We choose the best captain and
+          vice-captain for every round, and you can choose your own by opening a player. The purple outlines are
+          the emergencies, one for each line: the best of the interchange for that round, unless you open
+          another player and choose him.
+        </p>
+        <p>
+          <strong>When team sheets are out.</strong>{" "}
+          A club&apos;s team sheet changes its players&apos; chances for that round and for the weeks after it. In past seasons, a
+          regular who was left out played the next week only 35% of the time. We used to still say 75% until the round was
+          over, and now we say 33%. Past team sheets aren&apos;t stored, so we tested this on who played.
+        </p>
+        <p>
+          <strong>Looking back.</strong>{" "}
+          Step back to a round that has been played and you see what the squad scored beside what we projected just
+          before the games, with the season&apos;s total. As in AFL Fantasy, a player who missed is covered from the
+          interchange, and the vice-captain counts twice if the captain missed. If a player on the field got under 50%
+          time on ground, his line&apos;s emergency comes on for him when he scored more, and it is the emergency&apos;s
+          score that counts. A captain under 50% gives the double to the vice-captain in the same way. The squad is the last one you had open
+          in this browser before the round started. If there isn&apos;t one, we use the squad on show now, so treat
+          those points as a guide.
+        </p>
+        <p>
+          <strong>Toss-ups.</strong>{" "}
+          A player with the two-arrows mark is a toss-up: someone else could come straight in for him and leave the squad less than 5
+          points a round worse off, counting money. Our projections can easily miss by more than that, so treat those picks as your
+          call.
+        </p>
+        <p>
+          <strong>Your squad and your numbers.</strong>{" "}
+          You can lock players in our squad, have it built around someone we left out, or rule players out of it. Or
+          build your own and get suggested swaps. If you disagree with a player&apos;s average or his chance of
+          playing, type in yours: his points and his projected price follow. Your squad is saved in your browser only.
+        </p>
+        <p>
+          <strong>What it doesn&apos;t do.</strong>{" "}
+          It picks one squad and doesn&apos;t trade it: for your own team, see{" "}
+          <Link href="#classic-trades" className="font-semibold underline">weekly trades</Link>. It shows how many AFL Fantasy teams own a player, but doesn&apos;t use that
+          to pick him: being popular doesn&apos;t score points. It also gives no extra credit for a player
+          with two positions, though he makes trades easier. The rookies are the least certain part. We know little
+          about them before they play, and those picks can change once the practice matches are played.
+        </p>
+        <p>
+          <strong>How it was tested.</strong>{" "}
+          We picked a squad before each season from 2022 to 2026 and played it out on the real scores, making each
+          week&apos;s trades by one fixed rule. Balanced averaged about 47,000 points a season. Picking on last
+          season&apos;s averages, then the season&apos;s own as it went, with the same trading rule, made 37,600. Adding our chances of playing to those
+          averages made 45,100, so most of the gain is knowing who will play. Balanced beat both in all five seasons.
+          Counting money did better than points alone in only three of the five, so the evidence for it is weak.
+        </p>
+        <p>
+          <strong>What wasn&apos;t tested.</strong>{" "}
+          Build value itself. The nearest setting we tried counted money twice as much as Balanced does, and it scored
+          fewer points. We have also added a last step since the test, which makes any further change our own figures
+          favour. It changes a couple of players. The projections themselves have changed a little
+          since then too, now that they follow this season&apos;s scores.
+        </p>
+        <p>
+          <strong>Read those totals with care.</strong>{" "}
+          They flatter us, because our projections were partly built on the same seasons. Starting prices were real,
+          but we had real prices during the season only for 2025 and rebuilt the rest with our formula. Five seasons
+          can show that the approach is sensible, not that it finds the best squad.
+        </p>
+      </Section>
+
+      <Section id="classic-trades" title="Classic weekly trades">
+        <p>
+          <strong>What it does.</strong>{" "}
+          From Round 2 it suggests who to trade out and in. Put your team in on the Classic squad page, enter the money
+          you have left, and press &ldquo;Set as my team&rdquo;. It is saved in your browser only, so after you make
+          your trades in AFL Fantasy, make the same ones here. When a new round starts, the team as you left it becomes
+          the one your trades are counted from.
+        </p>
+        <p>
+          <strong>Trades left and the bank.</strong>{" "}
+          AFL Fantasy gives you two trades a round, and three in Rounds 11 to 15, when clubs have byes. Trades you
+          don&apos;t use are lost at the end of the round. If our count differs from yours, change it with the plus and
+          minus buttons. The bank is the money you have left. What you can spend is the bank plus the price of whoever
+          you trade out, so the starting salary cap no longer matters. When a trade says it adds squad value, that
+          includes the bank.
+        </p>
+        <p>
+          <strong>How trades are chosen.</strong>{" "}
+          In the same way as our squad: points on field over the rounds left, cover from the interchange, and money,
+          counted by the strategy you choose. It looks for the best set of trades together, because selling one player
+          can pay for another, then shows the best set with one trade fewer and a few others. When nothing helps, it says to
+          hold. Keep a player and he is never traded out. Press &ldquo;Not him&rdquo; and he is never brought in.
+        </p>
+        <p>
+          <strong>How it was tested.</strong>{" "}
+          We played out 2022 to 2026 on the real scores, from four different starting squads each year, trading every
+          round. Our trades averaged about 48,300 points a season. The simple trading rule from the squad test above, given
+          the same team news, made 47,500. Ours did better in all five seasons. Some of that gain comes from
+          projections that follow the season&apos;s scores, which the simple rule didn&apos;t have.
+        </p>
+        <p>
+          <strong>Read that with care.</strong>{" "}
+          The test knew exactly who would play each round, which you won&apos;t, and these seasons have been used many
+          times to build our models. 2027 is the real test.
+        </p>
+        <p>
+          <strong>What it doesn&apos;t do.</strong>{" "}
+          It doesn&apos;t plan trades several rounds ahead, such as setting up for the byes. It looks at this
+          round&apos;s trades and what they are worth over the rest of the season. Many sets of trades come out nearly level,
+          closer than the error in our projections, so treat the first one as a suggestion.
+        </p>
+      </Section>
+
+      <Section id="loophole" title="The vice-captain loophole">
+        <p>
+          <strong>How it works.</strong>{" "}
+          Your captain&apos;s score counts twice. If he doesn&apos;t play, your vice-captain&apos;s counts twice instead.
+          So choose a vice-captain who plays early in the round and a captain who plays later. If the vice-captain scores
+          well, make someone who isn&apos;t playing your captain, and the good score is doubled. If he doesn&apos;t, leave your
+          captain as he is.
+        </p>
+        <p>
+          <strong>What you need.</strong>{" "}
+          A player in your squad who certainly isn&apos;t playing: his club has a bye, or its team sheet is out without
+          him. You also have to make the change after your vice-captain&apos;s game ends and before your captain&apos;s
+          starts. Once a player&apos;s own club has started its game, you can&apos;t make him captain. A team sheet&apos;s
+          emergencies can still be called up late, so check he hasn&apos;t been before you use one.
+        </p>
+        <p>
+          <strong>What we suggest.</strong>{" "}
+          The pair that adds the most on average, and the score to keep. That score is what we expect from your
+          captain, allowing for the chance that he misses. We only mention a loophole worth more than 2 points.
+          The gain isn&apos;t in the squad&apos;s projected points.
+        </p>
+        <p>
+          <strong>Looking back.</strong>{" "}
+          We can&apos;t see a captain you change during a round, so when you step back to that round here, its points use the
+          captains you had before it started.
         </p>
       </Section>
 

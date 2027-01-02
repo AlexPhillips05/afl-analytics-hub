@@ -41,12 +41,13 @@ def mean_preserving_shift(p, tau: float, steps: int = 8) -> np.ndarray:
 
 
 def simulate_season(points_so_far, games_so_far, expected, sd, chance, sigma: float, n_sims: int = 2000,
-                    seed: int = 0, tau: float = 0.0) -> dict[str, np.ndarray]:
+                    seed: int = 0, tau: float = 0.0, keep: int = 0) -> dict[str, np.ndarray]:
     """expected / sd / chance: (players, slots), NaN expected (chance 0) where a player has no game in a slot.
     Returns per player: exp_games (remaining), rest_avg (if he plays; NaN with no chance), season_avg (mean over
     simulations of season points / season games, each game played at its expected score: the random scores average out
     to it, and leaving them out cuts a player's simulation noise from about 0.25 points to 0.01), total (expected season points), 10th/90th percentiles, and p_avg_100 (the share of
-    simulated seasons averaging 100+, among those with 10+ games; NaN with none)."""
+    simulated seasons averaging 100+, among those with 10+ games; NaN with none).
+    `keep`: also return the first `keep` simulated seasons' games: `plays` and `scores` (keep, players, slots)."""
     pts0, g0 = np.asarray(points_so_far, float), np.asarray(games_so_far, float)
     exp = np.nan_to_num(np.asarray(expected, float))
     sd = np.nan_to_num(np.asarray(sd, float))
@@ -59,6 +60,9 @@ def simulate_season(points_so_far, games_so_far, expected, sd, chance, sigma: fl
         out[key] = np.full(len(exp), np.nan)
     rng = np.random.default_rng(seed)
     shift = mean_preserving_shift(chance, tau) if tau > 0 else None
+    if keep:
+        out["plays"] = np.zeros((min(keep, n_sims), *exp.shape), bool)
+        out["scores"] = np.zeros((min(keep, n_sims), *exp.shape), np.float32)
     for start in range(0, len(exp), CHUNK):
         sl = slice(start, start + CHUNK)
         m = len(exp[sl])
@@ -73,6 +77,8 @@ def simulate_season(points_so_far, games_so_far, expected, sd, chance, sigma: fl
         else:
             plays = rng.random((n_sims, m, exp.shape[1])) < chance[sl][None]
         scores = rng.normal(exp[sl][None] * mult[..., None], sd[sl][None])
+        if keep:
+            out["plays"][:, sl], out["scores"][:, sl] = plays[:keep], scores[:keep]
         pts = np.where(plays, scores, 0.0).sum(axis=2) + pts0[sl][None]
         games = plays.sum(axis=2) + g0[sl][None]
         avg = np.where(games > 0, pts / np.maximum(games, 1), np.nan)

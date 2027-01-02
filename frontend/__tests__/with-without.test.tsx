@@ -71,7 +71,7 @@ test("the table opens a row's games without him", () => {
   const [first] = screen.getAllByRole("rowheader");
   expect(first).toHaveTextContent("Jase Burgoyne");
   expect(first.closest("tr")).toHaveTextContent("+32.4+3.65% → 51%70.0102.4306");
-  expect(screen.getByRole("columnheader", { name: /^Likely to last\s↓$/ })).toHaveAttribute("aria-sort", "descending");
+  expect(screen.getByRole("columnheader", { name: "Likely to last" })).toHaveAttribute("aria-sort", "descending");
   fireEvent.click(within(first).getByRole("button"));
   expect(within(first).getByRole("button")).toHaveAttribute("aria-expanded", "true");
   const games = screen.getByRole("table", { name: "Jase Burgoyne’s games without Zak Butters" });

@@ -88,3 +88,29 @@ def build_roster(history: pd.DataFrame, fixtures: pd.DataFrame, lineups: pd.Data
                                  "status": status_from_position(r.position, final),
                                  "named_weight": r.named_weight})
     return pd.DataFrame(rows, columns=[*UPCOMING_COLUMNS, "status", "named_weight"])
+
+
+def named_chances(roster: pd.DataFrame, lineups: pd.DataFrame) -> pd.DataFrame:
+    """Chance of playing for the players on a team sheet: their weight in build_roster (1 a player, a share of the open
+    places for an extended squad's interchange, 0 an emergency). Clubs without a sheet have no rows. Only a player's
+    first game of a round counts (a club can have two)."""
+    out = roster.rename(columns={"named_weight": "chance"})
+    out = out[["season", "round_number", "team", "player_id", "chance", "game_key"]]
+    sheets = lineups[["fixture_id", "team"]].drop_duplicates().rename(columns={"fixture_id": "game_key"})
+    out = out.merge(sheets, on=["game_key", "team"]).drop(columns="game_key")
+    return out.drop_duplicates(["season", "round_number", "player_id"]).reset_index(drop=True)
+
+
+def sheet_games(roster: pd.DataFrame, lineups: pd.DataFrame, played: pd.DataFrame) -> pd.DataFrame:
+    """Each club's team sheet as fantasy_projection/after_sheet.py reads it: its first game of the round with a sheet.
+    Left out, so one club never costs the others theirs: finals, a game already in `played` (lineups fetched before
+    it), and a sheet that is sure of nobody."""
+    out = roster.rename(columns={"named_weight": "chance"})
+    out = out.loc[~out["is_final"].astype(bool),
+                  ["team", "player_id", "chance", "round_number", "game_key", "date"]]
+    sheets = lineups[["fixture_id", "team"]].drop_duplicates().rename(columns={"fixture_id": "game_key"})
+    out = out.merge(sheets, on=["game_key", "team"])
+    last = out["team"].map(played.groupby("team")["date"].max())
+    out = out[~(out["date"] <= last)].sort_values(["date", "game_key"], kind="stable")
+    out = out[out["game_key"] == out.groupby("team")["game_key"].transform("first")]
+    return out[out.groupby("team")["chance"].transform("max") >= 1].reset_index(drop=True)

@@ -927,3 +927,175 @@ def list_season(conn) -> int | None:
 
 def team_names(conn) -> set[str]:
     return {r[0] for r in _all(conn, "SELECT name FROM teams")}
+
+
+def classic_state(conn, season: int) -> tuple | None:
+    """(the latest round with Classic prices, when they were fetched), or None."""
+    rows = _all(conn, """SELECT round, max(fetched_at) FROM fantasy_classic_prices WHERE season = %s
+                         GROUP BY round ORDER BY round DESC LIMIT 1""", (season,))
+    return rows[0] if rows else None
+
+
+def classic_players(conn, season: int, price_round: int, after_round: int) -> list[tuple]:
+    """app.classic.ClassicRow's fields for every priced player."""
+    return _all(conn, """
+        WITH pos AS (
+            SELECT DISTINCT ON (player_id) player_id, positions FROM fantasy_positions
+            WHERE season = %(s)s
+            ORDER BY player_id, CASE WHEN from_round <= %(next)s THEN from_round ELSE -1000 - from_round END DESC
+        ), club AS (
+            SELECT DISTINCT ON (player_id) player_id, team_id FROM club_lists WHERE season = %(s)s
+            ORDER BY player_id, team_id
+        )
+        SELECT c.player_id, p.given_name || ' ' || p.surname, t.name, coalesce(pos.positions, '{}'), c.price, b.price,
+               v.priced_at, v.breakeven, f.expected_rest_avg, f.expected_games_remaining, c.owned_by
+        FROM fantasy_classic_prices c
+        JOIN players p ON p.id = c.player_id
+        LEFT JOIN fantasy_season_projections f ON f.player_id = c.player_id AND f.season = c.season
+            AND f.source = 'live' AND f.after_round = %(after)s
+        LEFT JOIN club ON club.player_id = c.player_id
+        JOIN teams t ON t.id = coalesce(f.team_id, club.team_id)
+        LEFT JOIN pos ON pos.player_id = c.player_id
+        LEFT JOIN fantasy_classic_prices b ON b.player_id = c.player_id AND b.season = c.season
+            AND b.round = c.round - 1
+        LEFT JOIN fantasy_classic_values v ON v.player_id = c.player_id AND v.season = c.season
+            AND v.after_round = %(after)s AND v.price = c.price
+        WHERE c.season = %(s)s AND c.round = %(r)s
+        ORDER BY p.surname, p.given_name, c.player_id
+    """, {"s": season, "r": price_round, "after": after_round, "next": after_round + 1})
+
+
+def classic_projected(conn, season: int, after_round: int, rounds: list[int]) -> dict[str, dict[int, tuple]]:
+    """player -> round -> (price, 10th, 90th percentile) once that round's games are played."""
+    out: dict[str, dict[int, tuple]] = {}
+    for player, r, *figures in _all(conn, """
+            SELECT player_id, round, price, price_p10, price_p90 FROM fantasy_classic_price_projections
+            WHERE season = %s AND after_round = %s AND round = ANY(%s)""", (season, after_round, rounds)):
+        out.setdefault(player, {})[r] = tuple(figures)
+    return out
+
+
+def squad_round_games(conn, season: int) -> list[tuple]:
+    """(round, its first bounce, its games as (home, away, start) by start time) from Round 1, home-and-away."""
+    return [(r, first, list(zip(homes, aways, starts))) for r, first, homes, aways, starts in _all(conn, """
+        SELECT f.round_number, min(f.start_time), array_agg(h.name ORDER BY f.start_time, f.id),
+               array_agg(a.name ORDER BY f.start_time, f.id), array_agg(f.start_time ORDER BY f.start_time, f.id)
+        FROM fixtures f JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id
+        WHERE f.season = %s AND NOT f.is_final AND f.round_number >= 1
+        GROUP BY f.round_number ORDER BY f.round_number""", (season,))]
+
+
+def squad_projected(conn, season: int, after_round: int) -> dict[str, dict[int, tuple]]:
+    """player -> round -> (chance of playing, expected score if he plays) for the rounds after `after_round`."""
+    out: dict[str, dict[int, tuple]] = {}
+    for player, r, chance, score in _all(conn, """
+            SELECT player_id, round, chance_of_playing, expected_score FROM fantasy_round_projections
+            WHERE season = %s AND round > %s""", (season, after_round)):
+        out.setdefault(player, {})[r] = (chance, score)
+    return out
+
+
+def squad_named(conn, season: int, after_round: int,
+                next_round: int) -> tuple[dict[int, dict[str, dict[str, float]]], set[str]]:
+    """(round -> club -> player -> chance of playing from a team sheet, the clubs whose own sheet for `next_round` is
+    out). A sheet also gives chances for the rounds after it; one the projection (after `after_round`) already knows
+    the result of no longer counts."""
+    out: dict[int, dict[str, dict[str, float]]] = {}
+    sheets: set[str] = set()
+    for r, team, player, chance, sheet_round in _all(conn, """
+            SELECT n.round, t.name, n.player_id, n.chance, n.sheet_round FROM fantasy_named_chances n
+            JOIN teams t ON t.id = n.team_id
+            WHERE n.season = %s AND n.sheet_round > %s AND n.sheet_round <= %s""", (season, after_round, next_round)):
+        out.setdefault(r, {}).setdefault(team, {})[player] = chance
+        if r == sheet_round == next_round:
+            sheets.add(team)
+    return out, sheets
+
+
+def squad_recent(conn, season: int, count: int) -> dict[str, list[float]]:
+    """Each player's latest `count` home-and-away scores this season, latest first."""
+    out: dict[str, list[float]] = {}
+    for player, score in _all(conn, """
+            SELECT player_id, fantasy_points FROM (
+                SELECT pm.player_id, pm.fantasy_points, m.date,
+                       row_number() OVER (PARTITION BY pm.player_id ORDER BY m.date DESC) AS n
+                FROM player_matches pm JOIN matches m ON m.id = pm.match_id
+                WHERE m.season = %s AND NOT m.is_final AND pm.fantasy_points IS NOT NULL) g
+            WHERE n <= %s ORDER BY player_id, n""", (season, count)):
+        out.setdefault(player, []).append(score)
+    return out
+
+
+def squad_averages(conn, season: int) -> dict[int, dict[str, float]]:
+    """season -> player -> home-and-away average, for this season and last."""
+    out: dict[int, dict[str, float]] = {}
+    for year, player, avg in _all(conn, """
+            SELECT m.season, pm.player_id, avg(pm.fantasy_points)::float
+            FROM player_matches pm JOIN matches m ON m.id = pm.match_id
+            WHERE m.season IN (%s, %s) AND NOT m.is_final AND pm.fantasy_points IS NOT NULL
+            GROUP BY m.season, pm.player_id""", (season - 1, season)):
+        out.setdefault(year, {})[player] = avg
+    return out
+
+
+def _by_round(rows: list[tuple]) -> dict[int, dict]:
+    """(round, player, figure) rows as round -> player -> figure; the first counts where a club played twice."""
+    out: dict[int, dict] = {}
+    for r, player, figure in rows:
+        out.setdefault(r, {}).setdefault(player, figure)
+    return out
+
+
+def squad_past_scores(conn, season: int, rounds: list[int]) -> dict[int, dict[str, float]]:
+    """round -> player -> what he scored."""
+    return _by_round(_all(conn, """
+        SELECT f.round_number, pm.player_id, pm.fantasy_points
+        FROM fixtures f JOIN player_matches pm ON pm.match_id = f.match_id
+        WHERE f.season = %s AND NOT f.is_final AND f.round_number = ANY(%s) AND pm.fantasy_points IS NOT NULL
+        ORDER BY f.start_time, f.id""", (season, rounds)))
+
+
+def squad_past_ground(conn, season: int, rounds: list[int]) -> dict[int, dict[str, float]]:
+    """round -> player -> his time on ground, per cent of the game."""
+    return _by_round(_all(conn, """
+        SELECT f.round_number, pm.player_id, pm.time_on_ground
+        FROM fixtures f JOIN player_matches pm ON pm.match_id = f.match_id
+        WHERE f.season = %s AND NOT f.is_final AND f.round_number = ANY(%s) AND pm.time_on_ground IS NOT NULL
+        ORDER BY f.start_time, f.id""", (season, rounds)))
+
+
+def squad_past_projected(conn, season: int, rounds: list[int]) -> dict[int, dict[str, float]]:
+    """round -> player -> our live projection, as locked at his first bounce; an emergency has none."""
+    return _by_round(_all(conn, """
+        SELECT f.round_number, e.player_id, coalesce(e.wet_expected_score, e.expected_score)
+        FROM fixtures f JOIN fantasy_estimates e ON e.fixture_id = f.id
+        WHERE f.season = %s AND NOT f.is_final AND f.round_number = ANY(%s) AND e.source = 'live'
+          AND e.status <> 'emergency'
+        ORDER BY f.start_time, f.id""", (season, rounds)))
+
+
+def squad_past_prices(conn, season: int, rounds: list[int]) -> dict[int, dict[str, int]]:
+    """round -> player -> his price for it."""
+    return _by_round(_all(conn, """SELECT round, player_id, price FROM fantasy_classic_prices
+                                   WHERE season = %s AND round = ANY(%s)""", (season, rounds)))
+
+
+def squad_prices(conn, season: int, after_round: int) -> dict[str, dict[int, float]]:
+    """player -> round -> projected price once its games are played."""
+    out: dict[str, dict[int, float]] = {}
+    for player, r, price in _all(conn, """
+            SELECT player_id, round, price FROM fantasy_classic_price_projections
+            WHERE season = %s AND after_round = %s AND round >= 1""", (season, after_round)):
+        out.setdefault(player, {})[r] = price
+    return out
+
+
+def squad_magic(conn, season: int, after_round: int) -> dict[int, float]:
+    return dict(_all(conn, "SELECT round, magic FROM fantasy_classic_magic WHERE season = %s AND after_round = %s",
+                     (season, after_round)))
+
+
+def remaining_rounds(conn, season: int, after_round: int) -> int:
+    """Rounds left to play at the season's live projection after `after_round`."""
+    return _all(conn, """SELECT coalesce(max(remaining_rounds), 0) FROM fantasy_season_projections
+                         WHERE season = %s AND source = 'live' AND after_round = %s""", (season, after_round))[0][0]

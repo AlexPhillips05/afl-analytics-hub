@@ -2,6 +2,7 @@ import { SubNav } from "@/components/sub-nav";
 
 export const FANTASY_PAGES = [
   { href: "/fantasy", label: "Rankings" },
+  { href: "/fantasy/classic", label: "Classic" },
   { href: "/fantasy/data", label: "Fantasy data" },
   { href: "/fantasy/trends", label: "Player trends" },
   { href: "/fantasy/dpp-watch", label: "DPP watch" },

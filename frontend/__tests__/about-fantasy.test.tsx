@@ -25,6 +25,10 @@ test("explains the fantasy model in sections, shows the replay table and links b
     "DPP watch",
     "With / without",
     "Bye planner",
+    "Classic prices",
+    "Classic squad",
+    "Classic weekly trades",
+    "The vice-captain loophole",
     "Fantasy data",
     "Defence vs position",
     "Wet weather"

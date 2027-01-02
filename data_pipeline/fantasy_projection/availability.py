@@ -14,7 +14,7 @@ from fantasy.load import quarter_factor
 HALF_LIVES = (4.0, 8.0, 16.0)       # club games for a game's weight in the selection share to halve
 DEFAULT_AGE = 25.0
 STATE_COLUMNS = ("player_id", "team", "missed", "share", "career_games", "age", "pre", "last_games",
-                 "scoring", "club_played")
+                 "scoring", "club_played", "season_games")
 # v2 adds the pre-season terms (spec 4), v3 scoring and finishing last season on the field, v4 scoring's extra weight
 # pre-season (both 2026-12-30 spec); a model keeps the terms it was fitted with.
 TERMS = ("v1", "v2", "v3", "v4")
@@ -38,8 +38,9 @@ def player_states(games: pd.DataFrame, lists: pd.DataFrame, dob: dict, season: i
     """Each listed player's state on `as_of` (games after it ignored): consecutive club games just missed, the
     recency-weighted share of club games played (his last-season club's games, then this season's club's), career
     games and age; `pre` (his club hasn't played this season yet), `club_played` (its games this season so far),
-    `last_games` (his games last season) and `scoring` (his average per home-and-away game last season and this season
-    so far, any club, in normal-length points; NaN with none)."""
+    `last_games` (his games last season), `season_games` (his home-and-away games this season so far, any club) and
+    `scoring` (his average per home-and-away game last season and this season so far, any club, in normal-length points;
+    NaN with none)."""
     as_of = pd.Timestamp(as_of)
     hist = games[games["date"] <= as_of]
     cg = club_games(hist)
@@ -51,6 +52,7 @@ def player_states(games: pd.DataFrame, lists: pd.DataFrame, dob: dict, season: i
         "player_id")["team"]
     ha = hist[~hist["is_final"].astype(bool) & hist["season"].isin((season - 1, season))]
     scoring = (ha["fantasy_points"] / ha["season"].map(quarter_factor)).groupby(ha["player_id"]).mean()
+    season_games = ha[ha["season"] == season].groupby("player_id").size()
     rows = []
     for r in lists[lists["season"] == season].drop_duplicates("player_id", keep="last").itertuples(index=False):
         keys = seq.get((prev_club.get(r.player_id, r.team), season - 1), []) + seq.get((r.team, season), [])
@@ -65,7 +67,8 @@ def player_states(games: pd.DataFrame, lists: pd.DataFrame, dob: dict, season: i
         last_games = int(flags[:len(keys) - len(this_season)].sum()) if len(keys) else 0
         rows.append((r.player_id, r.team, missed, share, int(career.get(r.player_id, 0)),
                      _age(dob.get(r.player_id), as_of), len(this_season) == 0, last_games,
-                     float(scoring.get(r.player_id, np.nan)), len(this_season)))
+                     float(scoring.get(r.player_id, np.nan)), len(this_season),
+                     int(season_games.get(r.player_id, 0))))
     return pd.DataFrame(rows, columns=list(STATE_COLUMNS))
 
 
@@ -164,17 +167,24 @@ class AvailabilityModel:
         # Models pickled before `terms` existed are v1.
         return self.estimator.predict_proba(design(frame, getattr(self, "terms", "v1")))[:, 1]
 
-    def club_chances(self, frame: pd.DataFrame, places) -> np.ndarray:
-        """chances(), filled to `places` per club game when the model does that. `frame` must hold every listed player of
-        each club game, from one as-of point. With `new_share` and `new_k` columns (new_players.with_shares), new
-        players' chances move towards that model's first."""
+    def unfilled(self, frame: pd.DataFrame) -> np.ndarray:
+        """chances(), with the new-player step on the rows that have its columns (new_players.with_shares)."""
         p = self.chances(frame)
         if "new_share" in frame:
-            from fantasy_projection.new_players import blend_chance
-            p = blend_chance(p, frame["new_share"], frame["club_played"], frame["new_k"])
-        if not getattr(self, "fill", False) or not len(p):
-            return p
-        return fill_places(p, (frame["team"].astype(str) + "|" + frame["game_key"].astype(str)).to_numpy(), places)
+            from fantasy_projection.new_players import new_player_chance
+            p = new_player_chance(p, frame)
+        return p
+
+    def filled(self, frame: pd.DataFrame, chance: np.ndarray, places) -> np.ndarray:
+        """`chance` filled to `places` per club game when the model does that. `frame` must hold every listed player of
+        each club game, from one as-of point."""
+        if not getattr(self, "fill", False) or not len(chance):
+            return chance
+        return fill_places(chance, (frame["team"].astype(str) + "|" + frame["game_key"].astype(str)).to_numpy(), places)
+
+    def club_chances(self, frame: pd.DataFrame, places) -> np.ndarray:
+        """unfilled(), then filled()."""
+        return self.filled(frame, self.unfilled(frame), places)
 
 
 def _estimator():

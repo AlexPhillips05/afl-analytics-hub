@@ -102,6 +102,28 @@ def write_live_estimates(conn, estimates: list[FantasyEstimate], fixture_ids: se
     return len(written), deleted
 
 
+def write_named_chances(conn, rows: pd.DataFrame) -> int:
+    """Replace the chances of the clubs in `rows` (season, round_number, team, player_id, chance, sheet_round) for the
+    sheet's round and every one after it; other clubs' rows are kept, so a club keeps its sheet once its game has
+    started. Returns the rows written."""
+    if rows.empty:
+        return 0
+    with conn, conn.cursor() as cur:
+        cur.execute("SELECT name, id FROM teams")
+        ids = dict(cur.fetchall())
+        values = [(int(r.season), int(r.round_number), r.player_id, ids[r.team], float(r.chance), int(r.sheet_round))
+                  for r in rows.itertuples(index=False)]
+        for season, team in sorted({(v[0], v[3]) for v in values}):
+            first = min(v[1] for v in values if (v[0], v[3]) == (season, team))
+            cur.execute("DELETE FROM fantasy_named_chances WHERE season = %s AND team_id = %s AND round >= %s",
+                        (season, team, first))
+        execute_values(cur, "INSERT INTO fantasy_named_chances (season, round, player_id, team_id, chance, "
+                            "sheet_round) VALUES %s "
+                            "ON CONFLICT (season, round, player_id) DO UPDATE SET team_id = EXCLUDED.team_id, "
+                            "chance = EXCLUDED.chance, sheet_round = EXCLUDED.sheet_round", values)
+    return len(values)
+
+
 def replace_backtest_estimates(conn, estimates: list[FantasyEstimate]) -> int:
     """Replace every backtest row (live rows untouched)."""
     with conn, conn.cursor() as cur:

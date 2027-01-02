@@ -8,7 +8,7 @@ from fantasy.ramp import RampTable
 from fantasy_projection.aging import IDENTITY, AgeCurve
 from fantasy_projection.level import target_average
 from fantasy_projection.season import (SEASON_ROW_COLUMNS, adjusted_expected, last_positions, league_average,
-                                       projection_inputs, round_rows, summarise)
+                                       projection_inputs, round_rows, season_rows, simulated, summarise)
 
 
 def test_inputs_shape_byes_and_new_player(world):
@@ -139,3 +139,20 @@ def test_rows_do_not_depend_on_the_order_players_are_read_in(world):
     a, b = (summarise(i, 0.12, IDENTITY, n_sims=300, tau=2.0).set_index("player_id") for i in (inputs, turned))
     assert len(a) > 1
     pd.testing.assert_frame_equal(a, b.loc[a.index])
+
+
+def test_kept_games_come_back_in_input_order_and_give_the_same_rows(world):
+    ids = world.players["player_id"].tolist()
+    sim = simulated(world, 0.1, IDENTITY, n_sims=200, tau=2.0, keep=20)
+    assert sim["plays"].shape == sim["scores"].shape == (20, *world.expected.shape)
+    pd.testing.assert_frame_equal(season_rows(world, sim), summarise(world, 0.1, IDENTITY, n_sims=200, tau=2.0))
+    assert not sim["plays"][:, ids.index("A2"), 0].any()                          # no chance of his next game
+    assert (sim["plays"][:, :, :] <= (world.chance > 0)[None]).all()
+    turned = np.arange(len(ids))[::-1]                                            # scores belong to the player, not the row
+    other = simulated(replace(world, players=world.players.iloc[turned].reset_index(drop=True),
+                              expected=world.expected[turned], sd=world.sd[turned], chance=world.chance[turned]),
+                      0.1, IDENTITY, n_sims=200, tau=2.0, keep=20)
+    np.testing.assert_array_equal(other["scores"], sim["scores"][:, turned])
+    slots = world.rounds[world.rounds["game_key"].notna()].groupby("player_id")["slot"].apply(list)
+    assert all(s == list(range(len(s))) for s in slots)                          # each player's nth game
+    assert world.rounds.loc[world.rounds["game_key"].isna(), "slot"].isna().all()    # a bye has none

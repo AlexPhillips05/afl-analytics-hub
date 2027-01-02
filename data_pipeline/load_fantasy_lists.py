@@ -1,35 +1,29 @@
-"""Load club lists (every fetched season), AFL Fantasy positions (with history) and benchmarks.
+"""Load club lists (every fetched season) and AFL Fantasy positions (with history).
 
 Lists -> club_lists and players' date of birth / draft / debut year. Positions: AFL Fantasy's 1-3 positions, else his
 line as a fallback. A season with a pre-season positions article (fetch_fantasy_position_lists.R) takes those from
 round 0; seasons without one get fallback positions only. Each in-season DPP/TPP update article adds its players' new
-positions from the round after the one it followed. The latest fixtured season: the AFL Fantasy file's positions
-override the article's once it is this season's game (a row only when a player's positions change after the season
-starts); before then the season's positions are rewritten each run. Also AFL Fantasy's projection and status (skipped
-while the file is still last season's game).
+positions from the round after the one it followed. The latest fixtured season: before it starts its positions are
+rewritten each run; after that a row is added only when a player's positions change.
 
-Usage (from the repo root, data_pipeline venv active; after fetch_squads.R, fetch_fantasy_players.R and
-fetch_fantasy_position_lists.R):
+AFL Fantasy's player file is not used for positions: fetch_fantasy_players.R stores it for Classic prices
+(load_classic_prices.py).
+
+Usage (from the repo root, data_pipeline venv active; after fetch_squads.R and fetch_fantasy_position_lists.R):
     python data_pipeline/load_fantasy_lists.py
 """
 import sys
 from contextlib import closing
-from datetime import datetime, timezone
 
 import pandas as pd
 
 from db.connection import connect
-from db.fantasy_lists import (fetch_times, insert_positions, last_on_field_positions, latest_fixtured_season,
-                              positions_before,
-                              latest_positions, next_round, read_position_lists, read_raw_fantasy_players,
-                              read_raw_squads, read_team_ids, replace_benchmarks, replace_club_lists,
-                              replace_season_positions, season_start_date, season_started, seasons_without_positions,
-                              upsert_player_details)
-from fantasy_projection.lists import (benchmarks, club_lists, current_positions, position_changes,
-                                      stale_benchmark_reason, stale_fantasy_file)
+from db.fantasy_lists import (insert_positions, last_on_field_positions, latest_fixtured_season, latest_positions,
+                              next_round, positions_before, read_position_lists, read_raw_squads, read_team_ids,
+                              replace_club_lists, replace_season_positions, season_start_date, season_started,
+                              seasons_without_positions, upsert_player_details)
+from fantasy_projection.lists import club_lists, current_positions, position_changes
 from fantasy_projection.position_lists import match_position_list, update_rows
-
-NO_FILE = pd.DataFrame(columns=["fantasy_id", "positions"])
 
 
 def article_positions(articles: pd.DataFrame, season: int, rows: pd.DataFrame) -> dict[str, list[str]]:
@@ -50,7 +44,7 @@ def load_past_article_positions(conn, lists: pd.DataFrame, articles: pd.DataFram
         rows = lists[lists["season"] == past]
         start = season_start_date(conn, past)
         before = last_on_field_positions(conn, start) if start is not None else {}
-        positions = current_positions(rows, NO_FILE, before, article_positions(articles, past, rows))
+        positions = current_positions(rows, before, article_positions(articles, past, rows))
         replace_season_positions(conn, past, 0, positions)
         print(f"{past} positions (from round 0): {int((~positions['fallback']).sum())} AFL Fantasy, "
               f"{int(positions['fallback'].sum())} on a fallback line")
@@ -78,7 +72,7 @@ def backfill_past_positions(conn, lists: pd.DataFrame, latest_season) -> None:
         rows = lists[lists["season"] == past]
         start = season_start_date(conn, past)
         before = last_on_field_positions(conn, start) if start is not None else {}
-        positions = current_positions(rows, pd.DataFrame(), before)
+        positions = current_positions(rows, before)
         added = insert_positions(conn, past, 0, positions)
         print(f"{past} positions (backtest, fallback): {added} players")
 
@@ -101,14 +95,12 @@ def main() -> int:
         current = lists[lists["season"] == season]
         print(f"Lists: {len(lists)} rows, seasons {lists['season'].min()}-{lists['season'].max()}")
         if current.empty:
-            print(f"No {season} lists yet: positions and benchmarks not loaded.")
+            print(f"No {season} lists yet: positions not loaded.")
             return 0
         round_ = next_round(conn, season)
         round_ = 0 if round_ is None else round_
-        fantasy = read_raw_fantasy_players(conn)
         started = season_started(conn, season)
-        stale = not fantasy.empty and stale_fantasy_file(fantasy, started)
-        positions = current_positions(current, NO_FILE if stale else fantasy, last_on_field_positions(conn),
+        positions = current_positions(current, last_on_field_positions(conn),
                                       article_positions(articles, season, current))
         if started:
             load_position_updates(conn, lists, articles, season)
@@ -117,20 +109,10 @@ def main() -> int:
         else:
             replace_season_positions(conn, season, round_, positions)
             load_position_updates(conn, lists, articles, season)
-            what = "pre-season, rewritten" + ("; the AFL Fantasy file is last season's game, so not used" if stale else "")
+            what = "pre-season, rewritten"
         print(f"{season} positions (from round {round_}): {what}; "
               f"{int(positions['fallback'].sum())} on a fallback line; "
               f"{int((positions['positions'].map(len) > 1).sum())} with 2+ positions")
-        if fantasy.empty:
-            print("No AFL Fantasy rows: positions fall back to lines; no benchmark.")
-        elif stale:
-            print("The AFL Fantasy file is still last season's game: benchmark skipped.")
-        elif reason := stale_benchmark_reason(*fetch_times(conn, season), pd.Timestamp(datetime.now(timezone.utc))):
-            print(f"Benchmark skipped: {reason}.")
-        else:
-            rows, unmatched = benchmarks(fantasy, set(current["player_id"]))
-            replace_benchmarks(conn, season, round_, rows)
-            print(f"Benchmark: {len(rows)} players ({unmatched} AFL Fantasy players not on a {season} list)")
     return 0
 
 

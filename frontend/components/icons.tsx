@@ -111,6 +111,18 @@ export const ArrowIcon = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 );
 
+export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M8 3v10M3 8h10" />
+  </Icon>
+);
+
+export const MinusIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3 8h10" />
+  </Icon>
+);
+
 export const SunIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M5.5 5.5h5v5h-5z" />
@@ -200,5 +212,19 @@ export const SnowflakeIcon = (p: SVGProps<SVGSVGElement>) => (
 export const BoltIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M9.5 0.5 2.5 9h4.25L5.5 15.5 13.5 6.5H8.75z" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
+/** Two arrows passing: a toss-up, somebody else would do nearly as well. */
+export const TossUpIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon strokeWidth="2" {...p}>
+    <path d="M2 5.25H13.5M10.5 2.25 13.5 5.25 10.5 8.25M14 10.75H2.5M5.5 7.75 2.5 10.75 5.5 13.75" />
+  </Icon>
+);
+
+/** A pencil: a player whose numbers the visitor changed. */
+export const PencilIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M2.5 13.5V10.5L10.5 2.5L13.5 5.5L5.5 13.5Z" />
   </Icon>
 );

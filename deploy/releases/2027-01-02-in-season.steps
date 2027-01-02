@@ -1,0 +1,6 @@
+# In-season projections: the past seasons' boards, ladders and next-game projections (this season's are unchanged until
+# its first game is played).
+pc python data_pipeline/replay_fantasy_season.py --rows
+pc python data_pipeline/seed_ladder_backtest.py
+pc python data_pipeline/seed_fantasy_backtest.py
+pc python data_pipeline/adjust_fantasy_weather.py

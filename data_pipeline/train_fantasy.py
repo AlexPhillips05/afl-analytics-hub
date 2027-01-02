@@ -50,8 +50,10 @@ RUCK_PATH = DATA_DIR / "fantasy_ruck.json"             # fit_fantasy_ruck.py: wh
 # Look 6 (2026-12-28): fit_fantasy_ruck.py scored the ruckmen's set once, on ruckmen only, before the ramp-up.
 # Look 7 (2027-01-01): seed_fantasy_backtest.py re-scored 2022-2026 with the season model's share and the new-player
 # model, as live (both adopted by their own tests first; this script's model unchanged).
-# A next run of this script is look 8.
-HOLDOUT_LOOKS = 7
+# Look 8 (2027-01-02): fit_fantasy_in_season.py scored a small move towards this season's average once (MAE 16.381 ->
+# 16.362 on players with a game this season; data/fantasy_in_season.json); this script's model unchanged.
+# A next run of this script is look 9.
+HOLDOUT_LOOKS = 8
 HOLDOUT_DRAWS = 1000
 
 

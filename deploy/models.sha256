@@ -2,7 +2,7 @@
 # data_pipeline/data/ (run it after retraining, then commit). Add a line (any checksum) for a new file a live job reads.
 bc5c0b2065d0a1ad90a707b8ef400cb33a9be7e51758149bbe24fc86e2377ee4  brownlow_model.joblib
 6792e134267e721053b6c8f3144730ae3420d15f6c04852813e5f33a6dced54b  fantasy_model.joblib
-de6894f945f657e5918ea304c2c3bb0c6f8754672897dbe5f952deaf86309858  fantasy_projection_live.joblib
+0290d2eb12a42f22c3fef42066a2d1af0db6ac1fb1d977dfa1bdb2bdbc21c4d7  fantasy_projection_live.joblib
 6b25836a51a9b2b172c39a87cec3a7cafcd410dc89ae216c1723af4c49407e95  fantasy_ramp.joblib
 42cccc771880ba4b13a2e107e382cea9506e3cd262248d9750f8807c270fd359  fantasy_ranges.joblib
 d907b1b64ae390cd3bfd6560d21dcfaee7d78cd595d71f4ac3e07fcf00426ded  fantasy_wet.json

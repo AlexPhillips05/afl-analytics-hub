@@ -6,6 +6,7 @@ import joblib
 
 from fantasy_projection.aging import AgeCurve
 from fantasy_projection.availability import AvailabilityModel
+from fantasy_projection.in_season import InSeason, InSeasonBlend
 from fantasy_projection.new_players import NewPlayerBlend, Settings
 from fantasy_projection.season_model import SeasonBlend
 
@@ -31,16 +32,26 @@ class Calibration:
     season_model: bool = False   # season_model.py blended in (2026-12-31 spec)
     new_players: Settings | None = None  # new_players.py (2027-01-01 Classic spec); None: not fitted or not adopted
     new_players_next: bool = False       # ... used for next-game projections too
+    in_season: InSeason | None = None        # in_season.py, season averages (2027-01-02 spec); None: not adopted
+    in_season_next: InSeason | None = None   # ... next-game projections
+    next_weight: float = 0.0     # same spec, candidate B: tested and not adopted, nothing reads it
+    after_sheet: bool = False    # chances after a team sheet (after_sheet.py)
 
 
 def adjustment(cal: Calibration):
     """The player adjustment to apply: the between-season correction when the fit adopted one, else the development
-    adjustment, else the age curve; then the season model's blend and the new-player model's when adopted. All have
-    for_players(players) -> multipliers. Older pickles lack all but the age curve."""
+    adjustment, else the age curve; then the season model's blend, the new-player model's and the in-season step when
+    adopted. All have for_players(players) -> multipliers. Older pickles lack all but the age curve."""
     inner = getattr(cal, "between", None) or getattr(cal, "development", None) or cal.age_curve
     inner = SeasonBlend(inner) if getattr(cal, "season_model", False) else inner
     new = getattr(cal, "new_players", None)
-    return NewPlayerBlend(inner, new.k_average) if new else inner
+    inner = NewPlayerBlend(inner, new.k_average) if new else inner
+    return with_in_season(inner, getattr(cal, "in_season", None))
+
+
+def with_in_season(adjust, settings: InSeason | None):
+    """`adjust` with the in-season step last, when there is one."""
+    return InSeasonBlend(adjust, settings) if settings else adjust
 
 
 def load_between(which: str, curve: AgeCurve, path: Path = BETWEEN_PATH):

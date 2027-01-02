@@ -2,7 +2,7 @@
 
 Run (backend venv active, from backend/):  uvicorn app.main:app --reload
 """
-from datetime import date, timezone
+from datetime import date, datetime, timezone
 from itertools import groupby
 
 import psycopg2
@@ -13,6 +13,9 @@ from app import queries
 from app.brownlow import PlayerGame, sheet_cells
 from app.byes import TOP as BYE_TOP, ByeGame, build_byes
 from app.chances import build_chances
+from app.classic import AHEAD as CLASSIC_AHEAD, ClassicRow, build_classic, is_old, prices_fit
+from app.classic_squad import (RECENT, RULES as SQUAD_RULES, RoundGames, build_past, build_squad, rounds_gone,
+                               rounds_left, season_averages, trades_for)
 from app.db import get_conn
 from app.dvp import MIN_TOG, DvpRow, build_dvp, match_ups, prepare
 from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
@@ -26,10 +29,11 @@ from app.ratings import RatingRow, build_history
 from app.schemas import (Accuracy, BrownlowBoard, BrownlowGame, BrownlowGamePlayer, BrownlowGames, BrownlowHistory,
                          BrownlowPlayer, BrownlowPoint, BrownlowRace, BrownlowSeason, BrownlowSheet,
                          BrownlowSheetPlayer, Disagreed, Game, Health, Ladder, LadderChances, LadderProjection, LadderRun, LadderTeam, MarketTip, Metrics,
+                         ClassicSquadBoard,
                          RatingHistory, Ratings, Result, RoundAccuracy, RoundInfo, RoundTips, SeasonInfo, Source,
                          TeamRating, FantasyBoard, FantasyPlayerDetail, FantasyRound, FantasySeason, TrendBoard, TrendSeason,
                          RoleBoard, RoleSeason, DvpBoard, OutOfPositionBoard, OutOfPositionSeason,
-                         PositionUpdates, WithWithoutBoard, WithWithoutPlayers, ByeBoard)
+                         PositionUpdates, WithWithoutBoard, WithWithoutPlayers, ByeBoard, ClassicBoard)
 from app.role_reasons import Games, explain, swap
 from app.roles import FIRST_SEASON as ROLE_FIRST_SEASON, STATS as ROLE_STATS, RoleGame, build_board
 from app.security import api_key_middleware
@@ -558,6 +562,68 @@ def fantasy_player(season: int, player_id: str, round: int | None = Query(None, 
     injury = queries.fantasy_injuries(conn, season, source == "live", round).get(player_id)
     return {"season": season, "player_id": player_id, "rounds": rounds, "history": history, "games": games,
             "next_game": _estimate(nxt, with_player=False) if nxt else None, "injury": _injury(injury)}
+
+
+@app.get("/api/fantasy/classic", response_model=ClassicBoard)
+def fantasy_classic(conn=Depends(get_conn)):
+    """AFL Fantasy Classic's prices for the latest season beside our projections."""
+    seasons = queries.fantasy_seasons(conn)          # newest first
+    season, source, rounds = seasons[0] if seasons else (None, None, [])
+    state = queries.classic_state(conn, season) if source == "live" else None
+    if state is None:
+        raise HTTPException(status_code=404, detail="No AFL Fantasy Classic prices yet")
+    price_round, fetched = state
+    after = rounds[-1]
+    rows = [ClassicRow(*r) for r in queries.classic_players(conn, season, price_round, after)]
+    projected = {}
+    if prices_fit(price_round, after):
+        projected = queries.classic_projected(conn, season, after, [max(after, 0) + n for n in CLASSIC_AHEAD])
+    else:                                            # worked out from another round's prices
+        rows = [r._replace(priced_at=None, breakeven=None) for r in rows]
+    return {"season": season, "round": after, "price_round": price_round, "as_at": fetched,
+            "old": is_old(fetched, price_round, after, queries.remaining_rounds(conn, season, after),
+                          datetime.now(timezone.utc)),
+            **build_classic(rows, projected, after)}
+
+
+@app.get("/api/fantasy/classic/squad", response_model=ClassicSquadBoard)
+def fantasy_classic_squad(conn=Depends(get_conn)):
+    """What the Classic squad solver needs for the latest season."""
+    seasons = queries.fantasy_seasons(conn)          # newest first
+    season, source, rounds = seasons[0] if seasons else (None, None, [])
+    state = queries.classic_state(conn, season) if source == "live" else None
+    if state is None or season not in SQUAD_RULES:
+        raise HTTPException(status_code=404, detail="No AFL Fantasy Classic squad figures yet")
+    price_round, fetched = state
+    after, now = rounds[-1], datetime.now(timezone.utc)
+    rows = [ClassicRow(*r) for r in queries.classic_players(conn, season, price_round, after)]
+    games = [RoundGames(*g) for g in queries.squad_round_games(conn, season)]
+    left = rounds_left(games, after, now)
+    gone = rounds_gone(games, left)
+    prices, magic = {}, {}
+    if prices_fit(price_round, after):
+        prices, magic = queries.squad_prices(conn, season, after), queries.squad_magic(conn, season, after)
+    else:                                            # worked out from another round's prices
+        rows = [r._replace(priced_at=None, breakeven=None) for r in rows]
+    named, sheets = queries.squad_named(conn, season, after, left[0].round) if left else ({}, set())
+    board = build_squad(rows, left, queries.squad_projected(conn, season, after), named,
+                        queries.squad_recent(conn, season, RECENT), prices, magic, sheets)
+    byes = board.pop("bye_rounds")
+    rules = {k: v for k, v in SQUAD_RULES[season].items() if k != "trades"}
+    numbers = [g.round for g in gone]
+    past, figures = build_past(gone, [p["player_id"] for p in board["players"]],
+                               queries.squad_past_projected(conn, season, numbers),
+                               queries.squad_past_scores(conn, season, numbers),
+                               queries.squad_past_prices(conn, season, [*numbers, *(n + 1 for n in numbers)]),
+                               queries.squad_past_ground(conn, season, numbers))
+    avg_season, averages = season_averages(queries.squad_averages(conn, season), season)
+    for p in board["players"]:
+        p["past"], p["season_avg"] = figures[p["player_id"]], averages.get(p["player_id"])
+    return {"season": season, "round": after, "past": past, "avg_season": avg_season,
+            "next_start": left[0].first_bounce if left else None, "as_at": fetched,
+            "rules": {**rules, "bye_rounds": byes},
+            "trades": trades_for([g.round for g in left], SQUAD_RULES[season]["trades"]),
+            "old": is_old(fetched, price_round, after, queries.remaining_rounds(conn, season, after), now), **board}
 
 
 @app.get("/api/fantasy/round", response_model=FantasyRound)
