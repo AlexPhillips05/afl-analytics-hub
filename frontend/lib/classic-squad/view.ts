@@ -4,6 +4,7 @@ import type { ClassicSquadBoard, ClassicSquadFixture, ClassicSquadPlayer } from 
 import { expectedGain } from "@/lib/classic-squad/edits";
 import { emergencies, type Emergencies } from "@/lib/classic-squad/emergencies";
 import type { Evaluation } from "@/lib/classic-squad/evaluate";
+import type { Runner } from "@/lib/classic-squad/loophole";
 import type { SquadState } from "@/lib/classic-squad/state";
 import { CLOSE } from "@/lib/classic-squad/swaps";
 import type { Best } from "@/lib/classic-squad/tidy";
@@ -157,4 +158,31 @@ export function openPlaces(rules: Pick<Rules, "squad">, squad: Squad): Slot[] {
     const places = slot === "UTIL" ? 1 : rules.squad[slot];
     return new Array<Slot>(Math.max(0, places - taken.filter((s) => s === slot).length)).fill(slot);
   });
+}
+
+/** The vice-captain loophole could work in the coming round: somebody may be known not to be playing, and every game's
+ * start is known (an older API has none). Never so before Round 1's team sheets. */
+export function loopholeRound(board: ClassicSquadBoard): boolean {
+  if (board.rounds.length === 0) return false;
+  const games = Object.values(board.fixtures).map((f) => f[0]);
+  return (board.sheets.length > 0 || games.includes(null)) && games.every((g) => g === null || Boolean(g?.start));
+}
+
+/** The squad in the coming round, as the loophole needs them. Byes come first: one of them can be made captain at any
+ * time, where somebody left out locks when his club plays. */
+export function runners(board: ClassicSquadBoard, inputs: SquadInputs, squad: Squad): Runner[] {
+  const priced = new Map(board.players.map((p) => [p.player_id, p]));
+  const men = inputs.players.flatMap((p): Runner[] => {
+    const at = priced.get(p.id);
+    const slot = squad.slots[p.id];
+    if (!at || !slot) return [];
+    const fixture = board.fixtures[at.team]?.[0];
+    const start = fixture?.start ? Date.parse(fixture.start) : null;
+    const chance = p.games[0]?.chance ?? 0;
+    // By the sheet, not by the visitor's own number; one he says will play isn't certain either.
+    const left = board.sheets.includes(at.team) && at.games[0]?.[0] === 0 && chance === 0;
+    return [{ id: p.id, slot, positions: p.positions, chance, score: p.games[0]?.score ?? 0, start,
+      out: fixture === null || (left && start !== null) }];
+  });
+  return men.sort((a, b) => Number(b.start === null) - Number(a.start === null));
 }

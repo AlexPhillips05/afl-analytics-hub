@@ -4,6 +4,7 @@ import type { Answer, Ask } from "@/lib/classic-squad/messages";
 import { clock, solve, SolverTimeout, whyNot, type Highs } from "@/lib/classic-squad/solve";
 import { alternatives, arrange, improvements } from "@/lib/classic-squad/swaps";
 import { bestSwaps, tidy } from "@/lib/classic-squad/tidy";
+import { suggest } from "@/lib/classic-squad/trades";
 
 /** `load` gives the HiGHS instance; it isn't called for a question that doesn't need one. */
 export async function answer(ask: Ask, load: () => Promise<Highs>): Promise<Answer> {
@@ -21,6 +22,10 @@ export async function answer(ask: Ask, load: () => Promise<Highs>): Promise<Answ
     if (ask.kind === "improve") {
       const changes = improvements(highs, inputs, ask.squad, setting, { ...ask.limits, onCut });
       return cut ? { changes, cut } : { changes };
+    }
+    if (ask.kind === "trades") {
+      const trades = suggest(highs, inputs, ask.squad, setting, ask.ask, { ...ask.limits, onCut });
+      return cut ? { trades, cut } : { trades };
     }
     if (ask.kind === "better") {
       const squad = better(highs, inputs, ask.squad, setting, { ...ask.limits, onCut });

@@ -28,6 +28,17 @@ export function isSquad(v: unknown): boolean {
   return slots.every(isSlot) && slots.filter((s) => s === "UTIL").length <= 1;
 }
 
+const isTeam = (v: unknown) => isObject(v) && isSquad(v) && Number.isInteger(v.round) && (v.round as number) >= 2
+  && Number.isFinite(v.bank) && (v.bank as number) >= 0
+  && (v.allowed === undefined || (Number.isInteger(v.allowed) && (v.allowed as number) >= 0));
+
+/** The fields a team from Round 2 needs, where there are any. */
+function areTeamFields({ team, bank, aside, hold = [], avoid = [] }: Record<string, unknown>): boolean {
+  return (team === undefined || team === null || isTeam(team)) && (bank === undefined || Number.isFinite(bank))
+    && (aside === undefined || aside === null || isSquad(aside))
+    && isStrings(hold) && isStrings(avoid) && !hold.some((id) => avoid.includes(id));
+}
+
 export function parseSquad(v: unknown): SquadState | null {
   if (!isObject(v) || v.version !== 1 || !(v.mine === null || isSquad(v.mine))) return null;
   if (typeof v.setting !== "string" || !Object.keys(SETTINGS).includes(v.setting)) return null;
@@ -36,7 +47,10 @@ export function parseSquad(v: unknown): SquadState | null {
   if (!isObject(v.names) || !isStrings(Object.values(v.names))) return null;
   if (v.captains !== undefined && !isCaptains(v.captains)) return null;
   if (v.emergencies !== undefined && !isEmergencies(v.emergencies)) return null;
-  return { captains: {}, emergencies: {}, ...v } as SquadState;      // saved before these could be chosen: none
+  if (!areTeamFields(v)) return null;
+  // Saved before these could be chosen: none.
+  const { captains, emergencies, team, bank, aside, hold, avoid } = emptyState;
+  return { captains, emergencies, team, bank, aside, hold, avoid, ...v } as SquadState;
 }
 
 export function readSquad(season: number, store: KeyValueStore | null = browserStore()):

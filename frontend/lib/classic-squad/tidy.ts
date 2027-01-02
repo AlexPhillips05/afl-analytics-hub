@@ -217,3 +217,22 @@ export function tidy(inputs: SquadInputs, squad: Squad, setting: Setting, limits
     now = best.squad;
   }
 }
+
+/** `squad`, a few players away from `from`, with the swaps that still help made, never more than `count` away. The
+ * solver only estimates bench cover, so trades it finds can often be bettered a little, or none found where there is
+ * one. Once all are used, only players bought can go again. `more`: whether there is time for another swap. */
+export function polish(inputs: SquadInputs, from: Squad, squad: Squad, setting: Setting,
+                       { count, out, locked }: { count: number; out: string[]; locked: string[] },
+                       more: () => boolean = () => true): Squad {
+  const swaps = swapper(inputs, setting, out, inputs.rules.cap);
+  for (let now = squad; ;) {
+    const ids = Object.keys(now.slots);
+    const kept = ids.filter((id) => id in from.slots);
+    const best = Object.entries(swaps(now, ids.length - kept.length >= count ? kept : locked))
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .reduce<Found | null>((b, [, f]) => (f && f.total > (b?.total ?? ADDS) ? f : b), null);
+    if (!best) return now;
+    now = best.squad;
+    if (!more()) return now;
+  }
+}

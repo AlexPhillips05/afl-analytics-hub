@@ -8,7 +8,7 @@ import { emptyState, type SquadState } from "@/lib/classic-squad/state";
 import type { Best } from "@/lib/classic-squad/tidy";
 import type { Slot, Squad } from "@/lib/classic-squad/types";
 import { SETTINGS } from "@/lib/classic-squad/value";
-import { type Box, openPlaces, rows } from "@/lib/classic-squad/view";
+import { type Box, loopholeRound, openPlaces, rows, runners } from "@/lib/classic-squad/view";
 import { parseCsv } from "@/lib/draft/csv";
 
 type Games = ClassicSquadPlayer["games"];
@@ -266,4 +266,42 @@ test("the visitor's captain is marked and on field in his round only", () => {
   };
   expect(marks(0)).toEqual([["a", "C"], ["b", "VC"], ["c", null]]);
   expect(marks(1)).toEqual([["a", "VC"], ["c", "C"], ["b", null]]);
+});
+
+const AT = "2027-05-06T17:30:00+08:00";
+const starts = (first: string | undefined) => fixture("Footscray", true).map((f, i) => (i ? f : { ...f, start: first }));
+const runs = (b: ClassicSquadBoard, slots: Squad["slots"], edits: SquadState["edits"] = {}) =>
+  runners(b, toInputs(b, edits), { slots });
+
+test("who isn't playing in the round, byes first: a bye, or a team sheet without him", () => {
+  const left = (first: [number, number] | null): Games => flat(70).map((g, i) => (i ? g : first));
+  const b = board([player("in", ["MID"], 70), player("left", ["DEF"], 70, { games: left([0, 70]) }),
+    player("doubt", ["RUC"], 70, { games: left([0.3, 70]) }),
+    player("bye", ["FWD"], 70, { team: "Adelaide", games: left(null) }),
+    player("unnamed", ["DEF"], 70, { team: "Sydney", games: left([0, 70]) })], {
+    sheets: ["Geelong"], fixtures: { Geelong: starts(AT), Sydney: starts(AT),
+      Adelaide: starts(AT).map((f, i) => (i ? f : null)) },
+  });
+  const slots: Squad["slots"] = { in: "MID", left: "DEF", doubt: "RUC", bye: "FWD", unnamed: "UTIL" };
+  const start = Date.parse(AT);
+  expect(runs(b, slots)).toEqual([
+    { id: "bye", slot: "FWD", positions: ["FWD"], chance: 0, score: 0, start: null, out: true },
+    { id: "in", slot: "MID", positions: ["MID"], chance: 1, score: 70, start, out: false },
+    { id: "left", slot: "DEF", positions: ["DEF"], chance: 0, score: 70, start, out: true },
+    { id: "doubt", slot: "RUC", positions: ["RUC"], chance: 0.3, score: 70, start, out: false },
+    { id: "unnamed", slot: "UTIL", positions: ["DEF"], chance: 0, score: 70, start, out: false },
+  ]);
+  // The visitor knows better, or only thinks so: neither is certain.
+  const out = (edits: SquadState["edits"]) => runs(b, slots, edits).filter((m) => m.out).map((m) => m.id);
+  expect(out({ left: { chance: 0.5 }, in: { chance: 0 } })).toEqual(["bye"]);
+});
+
+test("a round the loophole could work in: a sheet out or a bye, and every start known", () => {
+  const sydney = { Sydney: starts(AT) };
+  const may = (over: Partial<ClassicSquadBoard>) => loopholeRound(board([], { fixtures: sydney, ...over }));
+  expect(may({})).toBe(false);
+  expect(may({ sheets: ["Sydney"] })).toBe(true);
+  expect(may({ fixtures: { ...sydney, Geelong: [null] } })).toBe(true);
+  expect(may({ fixtures: { Sydney: starts(undefined), Geelong: [null] } })).toBe(false);          // an older API
+  expect(may({ fixtures: { ...sydney, Geelong: [null] }, rounds: [] })).toBe(false);
 });

@@ -12,6 +12,7 @@ const player = (id: string, positions: string[], price = 500_000): ClassicSquadP
   gain: 0, games: [],
 });
 const board: Priced = {
+  rounds: [1, 2],
   rules: { cap: 2_000_000, squad: { DEF: 2, MID: 2, RUC: 1, FWD: 1 } },
   players: [player("d1", ["DEF"]), player("d2", ["DEF"]), player("dm", ["DEF", "MID"]), player("m1", ["MID"]),
     player("r1", ["RUC"]), player("dear", ["FWD"], 1_000_001), player("exact", ["FWD"], 1_000_000)],

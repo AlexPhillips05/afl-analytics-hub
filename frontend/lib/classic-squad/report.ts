@@ -1,7 +1,7 @@
 // The four figures over a squad, and what changed between our last squad and this one, in words. Pure.
 import type { Evaluation } from "@/lib/classic-squad/evaluate";
 import type { Impossible } from "@/lib/classic-squad/solve";
-import { AHEAD, type Line, type Squad } from "@/lib/classic-squad/types";
+import { AHEAD, type Line, type Slot, type Squad } from "@/lib/classic-squad/types";
 import { money } from "@/lib/classic";
 
 export type Figures = {
@@ -55,6 +55,23 @@ export function whyText(why: Impossible, names: Map<string, string>): string {
     case "cap":                                                // rounded up, as "$0k short" says nothing
       return `${money(Math.ceil(why.short / 1000) * 1000)} short, even with the cheapest players in the other places.`;
   }
+}
+
+/** What another squad adds, in the words and figures of the bar, which will move by just that. Where the gain is all
+ * after them (a bye, say) those would make it look like a loss, so then `total` is said, over every round left. */
+export function gainText(now: { squad: Squad; figures: Figures }, then: { squad: Squad; figures: Figures },
+                         total: number, priced: boolean): string {
+  const gains = Math.round(then.figures.points) > Math.round(now.figures.points)
+    || (priced && then.figures.worth - now.figures.worth >= 1000);
+  return gains ? compare(now, then, priced).cost : `${signed(total)} points a round over the rest of the season`;
+}
+
+const PLACE: Record<Slot, string> = { DEF: "DEF", MID: "MID", RUC: "RUC", FWD: "FWD", UTIL: "the utility" };
+/** Who has to change position in his team for these trades to fit: "Move Colby McKercher to DEF first." */
+export function movesText(from: Squad["slots"], to: Squad["slots"], names: Map<string, string>): string | null {
+  const moved = Object.keys(from).filter((id) => id in to && to[id] !== from[id])
+    .map((id) => `${names.get(id) ?? "a player"} to ${PLACE[to[id]]}`);
+  return moved.length === 0 ? null : `Move ${[moved.slice(0, -1).join(", "), moved.at(-1)].filter(Boolean).join(" and ")} first.`;
 }
 
 const BY_ONE = { minimumFractionDigits: 1, maximumFractionDigits: 1 };

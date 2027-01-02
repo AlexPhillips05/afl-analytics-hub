@@ -5,6 +5,8 @@ import { AHEAD, type Setting, type SquadInputs, type SquadPlayer } from "@/lib/c
 export const KEEP = 0.926;
 /** Priced at this average or more: a player people rarely sell. */
 export const ELITE = 85;
+/** What a dollar left in the bank is worth against a dollar of price change (npm run trades:check). */
+export const CASH = 0;
 
 export const keepWeights = (rounds: number): number[] => Array.from({ length: rounds }, (_, i) => KEEP ** i);
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
