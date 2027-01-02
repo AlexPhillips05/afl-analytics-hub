@@ -41,6 +41,15 @@ from fantasy_projection.season_model import next_game_multipliers, next_game_shi
 from train_fantasy import MODEL_PATH
 
 
+def _store_named_chances(conn, roster, lineups) -> None:
+    """Only the Classic squad page reads them, so an error is reported and the rest of the run carries on."""
+    try:
+        write_named_chances(conn, named_chances(roster, lineups))
+    except Exception as e:  # noqa: BLE001  (they must never stop the projections, tips or ladder)
+        conn.rollback()
+        print(f"Warning: team sheet chances weren't stored ({type(e).__name__}: {e})", file=sys.stderr)
+
+
 def main() -> int:
     try:
         model = load(MODEL_PATH)
@@ -110,7 +119,7 @@ def main() -> int:
                    + ("+new" if new is not None else "")
                    + ("+ranges" if ranges is not None and ranges.adopted else ""))
         written, deleted = write_live_estimates(conn, build_estimates(rows, preds, LIVE, version), open_ids, now)
-        write_named_chances(conn, named_chances(roster, lineups))
+        _store_named_chances(conn, roster, lineups)
         top = read_top_estimates(conn, open_ids)
     named = sorted(set(lineups["team"])) if len(lineups) else []
     first = fixtures.iloc[0]
