@@ -628,6 +628,7 @@ export type ClassicPlayer = {
   value: number | null; // avg - priced_at
   games: number | null;
   breakeven: number | null;
+  owned?: number | null; // % of AFL Fantasy's teams with him
   ahead: (ClassicAhead | null)[]; // one per ClassicBoard.ahead
 };
 export type ClassicBoard = {
@@ -640,3 +641,50 @@ export type ClassicBoard = {
   players: ClassicPlayer[];
 };
 export const getClassic = () => get<ClassicBoard>("/api/fantasy/classic", {});
+
+/** What the Classic squad solver needs (lib/classic-squad), for the latest season. */
+export type ClassicSquadPlayer = {
+  player_id: string; name: string; team: string; positions: string[];
+  price: number; // AFL Fantasy's
+  avg: number | null; // our projected average over the games left
+  owned?: number | null; // % of AFL Fantasy's teams with him
+  recent: number[]; // his latest scores this season, latest first
+  last_change?: number | null; // the real price change after the last round
+  breakeven?: number | null; // the score that keeps his price the same
+  season_avg?: number | null; // home-and-away average in the board's `avg_season`
+  gain: number | null; // projected price change by the end of round `ahead`
+  gains?: (number | null)[]; // the same by the end of each of the next six `rounds`; [] when price figures are off
+  games: ([chance: number, score: number] | null)[]; // one per `rounds`: score if he plays; null on a bye
+  // One per `past.rounds`: his price for it, its real change after it, what we projected, what he scored, his time on ground
+  // (%; missing from an older API).
+  past?: [price: number | null, change: number | null, projected: number | null, scored: number | null,
+    ground?: number | null][];
+};
+export type ClassicSquadFixture = { opponent: string; home: boolean };
+export type ClassicSquadBoard = {
+  season: number;
+  round: number; // the projection: after this round (-1 = pre-season)
+  as_at: string;
+  old: boolean; // the prices have missed a round
+  rules: {
+    cap: number;
+    squad: Record<string, number>; // places in each line, bench included; one utility besides
+    field: Record<string, number>; // of them on field
+    bye_rounds: number[]; // rounds left when only the best `bye_best` scores count
+    bye_best: number;
+  };
+  rounds: number[]; // still to start
+  next_start?: string | null; // the first bounce of the first of them
+  avg_season?: number; // last season until this one has scores
+  past?: { // the rounds started, from Round 1; `scored`: their scores are in
+    rounds: { round: number; bye: boolean; scored: boolean }[];
+    fixtures: Record<string, (ClassicSquadFixture | null)[]>;
+  };
+  ahead: number | null; // null: price figures are off
+  magic: number | null; // dollars per point of average, now
+  magic_ahead: number[]; // projected, one per `rounds`; [] when not known
+  sheets: string[]; // clubs whose team sheet is out for the first of `rounds`
+  fixtures: Record<string, (ClassicSquadFixture | null)[]>; // club -> one per `rounds`; null on a bye
+  players: ClassicSquadPlayer[];
+};
+export const getClassicSquad = () => get<ClassicSquadBoard>("/api/fantasy/classic/squad", {});

@@ -33,6 +33,23 @@ test("captains: the vice-captain's score counts when the captain misses", () => 
   expect(got).toEqual({ points: 0.5 * 120 + 0.5 * 100, captain: "a", vice: "b" });
 });
 
+test("captains: the visitor's choice counts, unless he can't play; the best of the rest goes with him", () => {
+  const men = [{ id: "a", chance: 1, score: 120 }, { id: "b", chance: 0.5, score: 100 }, { id: "c", chance: 0, score: 90 }];
+  expect(captains(men, { captain: "b" })).toEqual({ points: 0.5 * 100 + 0.5 * 120, captain: "b", vice: "a" });
+  expect(captains(men, { vice: "a" })).toEqual({ points: 0.5 * 100 + 0.5 * 120, captain: "b", vice: "a" });
+  expect(captains(men, { captain: "c" })).toEqual(captains(men));
+  expect(captains(men, { captain: "gone", vice: "c" })).toEqual(captains(men));
+});
+
+test("a chosen captain changes his round's points only", () => {
+  const { inputs, squad } = small();
+  const ours = evaluate(inputs, squad, POINTS);
+  const two = { ...inputs, rounds: [1, 2], players: inputs.players.map((p) => ({ ...p, games: [p.games[0], p.games[0]] })) };
+  const got = evaluate(two, squad, POINTS, undefined, { 2: { captain: "m2" } }).rounds;
+  expect(got[0]).toEqual(ours.rounds[0]);
+  expect(got[1]).toEqual({ round: 2, points: ours.rounds[0].points - 50, captain: "m2", vice: "m1" });
+});
+
 function small(over: Partial<SquadInputs> = {}): { inputs: SquadInputs; squad: Squad } {
   const players = [player("d1", ["DEF"], 1, 80, {}, 0.5, 1), player("d2", ["DEF"], 1, 60, {}, 1, 1),
     player("m1", ["MID"], 1, 100, {}, 1, 1), player("m2", ["MID"], 1, 50, {}, 1, 1),

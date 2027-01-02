@@ -19,13 +19,25 @@ export type Limits = {
   cap?: number;                     // instead of the rules': a traded squad's value plus the bank
   /** Solve once, with the cover this squad needs: for small questions about a squad already solved. */
   like?: Squad;
+  budget?: number;                  // seconds for all of a question's passes, instead of BUDGET
+  /** Throw SolverTimeout rather than give a squad the time cut short: for an answer that will be kept. */
+  whole?: boolean;
+  /** Called when the time cut an answer short, so there may be a better one. */
+  onCut?: () => void;
 };
 /** A regular's typical chance of playing, for what bench cover is worth inside the solver. */
 const TYPICAL = 0.88;
 const PASSES = 4;
 /** Seconds for all of a question's passes. Only an answer cut off by the limit can differ between machines. */
 const BUDGET = 20;
-const OPTIONS = { mip_rel_gap: 0, mip_abs_gap: 1e-4, time_limit: BUDGET };
+/** The same when the visitor tries again after it ran out. */
+export const LONGER = 60;
+/** Seconds left of a budget that starts now. */
+export function clock(budget: number = BUDGET): () => number {
+  const start = performance.now();
+  return () => budget - (performance.now() - start) / 1000;
+}
+const OPTIONS = { mip_rel_gap: 0, mip_abs_gap: 1e-4 };
 
 /** HiGHS stopped, usually at the time limit, before it found a squad or showed there is none. */
 export class SolverTimeout extends Error {
@@ -165,17 +177,23 @@ function unpickable(inputs: SquadInputs, limits: Limits): string[] {
  * Solved a few times, each with the cover the last squad turned out to need; the one with the best figures is kept. */
 export function solve(highs: Highs, inputs: SquadInputs, setting: Setting, limits: Limits = {}): Squad | null {
   if (unpickable(inputs, limits).length > 0 || tooFewLeft(inputs, limits)) return null;
-  const start = performance.now();
+  const time = clock(limits.budget);
   let best: { squad: Squad; total: number } | null = null;
   let cover = limits.like ? coverFor(inputs, fieldOf(inputs, limits.like)) : typicalCover(inputs.rules);
   const seen = new Set<string>();
   for (let pass = 0; pass < (limits.like ? 1 : PASSES); pass += 1) {
-    const left = BUDGET - (performance.now() - start) / 1000;
-    if (best && left < 1) break;
+    const left = time();
+    if (best && left < 1) {
+      if (limits.whole) throw new SolverTimeout("no time for another pass");
+      limits.onCut?.();
+      break;
+    }
     const { lp, cols } = build(inputs, setting, limits, cover);
     const result = highs.solve(lp, { ...OPTIONS, time_limit: left });
     const on = cols.filter((c) => c.slot !== "CAPTAIN" && (result.Columns[c.name]?.Primal ?? 0) > 0.5);
     if (result.Status === "Infeasible") break;
+    if (limits.whole && result.Status !== "Optimal") throw new SolverTimeout(result.Status);
+    if (result.Status !== "Optimal") limits.onCut?.();
     if (on.length === 0) {                                     // no squad before it stopped
       if (best) break;
       throw new SolverTimeout(result.Status);
@@ -194,6 +212,7 @@ export function solve(highs: Highs, inputs: SquadInputs, setting: Setting, limit
 export type Impossible =
   | { kind: "player"; ids: string[] }                          // locked, but ruled out or not in the list
   | { kind: "line"; line: Line; locked: number; places: number }
+  | { kind: "few"; line: Line; left: number; places: number }   // the rest are ruled out
   | { kind: "positions" }
   | { kind: "cap"; short: number };
 
@@ -201,6 +220,12 @@ export type Impossible =
 export function whyNot(highs: Highs, inputs: SquadInputs, limits: Limits): Impossible {
   const ids = unpickable(inputs, limits);
   if (ids.length > 0) return { kind: "player", ids };
+  const out = new Set(limits.out ?? []);
+  for (const line of LINES) {
+    const left = inputs.players.filter((p) => !out.has(p.id) && p.positions.includes(line)).length;
+    const places = inputs.rules.squad[line];
+    if (left < places) return { kind: "few", line, left, places };
+  }
   const locked = new Set(limits.locked ?? []);
   const mine = inputs.players.filter((p) => locked.has(p.id));
   for (const line of LINES) {
@@ -210,7 +235,7 @@ export function whyNot(highs: Highs, inputs: SquadInputs, limits: Limits): Impos
   }
   if (tooFewLeft(inputs, limits)) return { kind: "positions" };
   const { lp } = build(inputs, { money: 0, elite: 0 }, limits, typicalCover(inputs.rules), true);
-  const result = highs.solve(lp, OPTIONS);
+  const result = highs.solve(lp, { ...OPTIONS, time_limit: limits.budget ?? BUDGET });
   if (result.Status === "Infeasible") return { kind: "positions" };
   if (result.Status !== "Optimal") throw new SolverTimeout(result.Status);
   const short = Math.round(result.ObjectiveValue * 1000 - (limits.cap ?? inputs.rules.cap));

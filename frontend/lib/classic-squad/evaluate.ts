@@ -6,7 +6,7 @@ import {
 } from "@/lib/classic-squad/types";
 import { keepWeights, moneyValue, perRound } from "@/lib/classic-squad/value";
 
-type Man = { id: string; chance: number; score: number };
+export type Man = { id: string; chance: number; score: number };
 export type RoundFigures = { round: number; points: number; captain: string | null; vice: string | null };
 export type Evaluation = {
   rounds: RoundFigures[];
@@ -29,11 +29,11 @@ export function usage(men: { chance: number }[], places: number): number[] {
   });
 }
 
-const byScore = (a: Man, b: Man) => b.score - a.score || (a.id < b.id ? -1 : 1);
+export const byScore = (a: Man, b: Man) => b.score - a.score || (a.id < b.id ? -1 : 1);
 
 /** Expected points of the best `best` scores among the lines' on-field players. Exact: the better men who play are
  * counted by line, as each line has only so many places. */
-function bestOf(lines: Record<Line, Man[]>, field: Record<Line, number>, best: number): number {
+export function bestOf(lines: Record<Line, Man[]>, field: Record<Line, number>, best: number): number {
   const men = LINES.flatMap((line) => lines[line].map((m) => ({ ...m, line }))).sort(byScore);
   // better[line][k]: chance that k better men in the line play; the last entry is a full field or more.
   const better = Object.fromEntries(LINES.map((l) =>
@@ -68,12 +68,19 @@ function side(lines: Record<Line, Man[]>, field: Record<Line, number>, best: num
   }, 0);
 }
 
-/** The captain's extra points, the vice-captain's when he misses: the best pair. */
-export function captains(men: Man[]): { points: number; captain: string | null; vice: string | null } {
+/** The visitor's captain and vice-captain for a round, where they chose them. */
+export type Chosen = { captain?: string; vice?: string };
+
+/** The captain's extra points, the vice-captain's when he misses: the best pair, or the best with those the visitor
+ * chose. One who can't play that round doesn't count. */
+export function captains(men: Man[], chosen: Chosen = {}):
+  { points: number; captain: string | null; vice: string | null } {
   const sorted = [...men].filter((m) => m.chance > 0).sort(byScore);
+  const c1 = sorted.find((m) => m.id === chosen.captain);
+  const v1 = sorted.find((m) => m.id === chosen.vice && m !== c1);
   let out = { points: 0, captain: null as string | null, vice: null as string | null };
-  for (const c of sorted) {
-    const v = sorted.filter((m) => m.id !== c.id)
+  for (const c of c1 ? [c1] : sorted.length > 1 ? sorted.filter((m) => m !== v1) : sorted) {
+    const v = v1 && v1 !== c ? v1 : sorted.filter((m) => m.id !== c.id)
       .reduce<Man | null>((b, m) => (b === null || m.chance * m.score > b.chance * b.score ? m : b), null);
     const points = c.chance * c.score + (v ? (1 - c.chance) * v.chance * v.score : 0);
     if (points > out.points + 1e-9) out = { points, captain: c.id, vice: v?.id ?? null };
@@ -82,7 +89,8 @@ export function captains(men: Man[]): { points: number; captain: string | null; 
 }
 
 export function evaluate(inputs: SquadInputs, squad: Squad, setting: Setting,
-                         byId: Map<string, SquadPlayer> = new Map(inputs.players.map((p) => [p.id, p]))): Evaluation {
+                         byId: Map<string, SquadPlayer> = new Map(inputs.players.map((p) => [p.id, p])),
+                         chosen: Record<string, Chosen> = {}): Evaluation {
   const keep = keepWeights(inputs.rounds.length);
   // In id order, so the order of the slots can't change a last digit.
   const men = Object.entries(squad.slots).sort(([a], [b]) => (a < b ? -1 : 1))
@@ -111,7 +119,7 @@ export function evaluate(inputs: SquadInputs, squad: Squad, setting: Setting,
       }
       if (to) lines[to] = [...lines[to], man];
     }
-    const c = captains(all);
+    const c = captains(all, chosen[round]);
     return { round, points: points + c.points, captain: c.captain, vice: c.vice };
   });
   const scale = perRound(inputs);

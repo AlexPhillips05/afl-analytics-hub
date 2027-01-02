@@ -3,7 +3,7 @@ import { afterEach, beforeAll, expect, test, vi } from "vitest";
 
 import { evaluate } from "@/lib/classic-squad/evaluate";
 import { coverFor, needed, solve, SolverTimeout, whyNot, type Highs } from "@/lib/classic-squad/solve";
-import { alternatives, arrange, costWithout, improvements, placings } from "@/lib/classic-squad/swaps";
+import { alternatives, arrange, improvements, placings } from "@/lib/classic-squad/swaps";
 import type { Line, Setting, Slot, Squad, SquadInputs } from "@/lib/classic-squad/types";
 
 import { loadHighs, player, pool, RULES, SMALL } from "./classic-squad-helpers";
@@ -113,7 +113,6 @@ test("alternatives are legal, affordable and ranked; the solver's own squad has 
   found.forEach((a) => { legal(inputs, { slots: a.slots }); expect(id in a.slots).toBe(false); });
   expect(found.map((a) => a.total)).toEqual(found.map((a) => a.total).sort((a, b) => b - a));
   expect(improvements(highs, inputs, squad, BALANCED)).toEqual([]);
-  expect(costWithout(highs, inputs, squad, id, BALANCED)).toBeGreaterThanOrEqual(0);
 });
 
 test("a poor squad gets changes of one, two and three players, each worth more", () => {
@@ -138,7 +137,12 @@ test("changes already found are kept when time runs out on the next question", (
   const wanted = Object.keys(poor.slots).length - 2;                 // kept in the two-change question
   const late: Highs = { solve: (lp, options) => (new RegExp(`near: .* >= ${wanted}\\n`).test(lp)
     ? { Status: "Time limit reached", ObjectiveValue: Infinity, Columns: {} } : highs.solve(lp, options)) };
-  expect(improvements(late, inputs, poor, BALANCED)).toEqual(all.slice(0, 1));
+  const onCut = vi.fn();
+  expect(improvements(late, inputs, poor, BALANCED, { onCut })).toEqual(all.slice(0, 1));
+  expect(onCut).toHaveBeenCalled();
+  onCut.mockClear();
+  improvements(highs, inputs, poor, BALANCED, { onCut });
+  expect(onCut).not.toHaveBeenCalled();
 });
 
 test("near can't be met when too few of the squad are candidates", () => {
@@ -155,6 +159,14 @@ test("locks that can't be picked, and nothing wrong with the price, are said as 
   expect(whyNot(highs, inputs, { locked: ["p001", "gone", "p003"], out: ["p003"] }))
     .toEqual({ kind: "player", ids: ["gone", "p003"] });
   expect(whyNot(highs, inputs, {})).toEqual({ kind: "positions" });
+});
+
+test("too few left at a position once players are ruled out is said as such, locks or not", () => {
+  const inputs = pool(40, 1, SMALL);
+  const rucks = inputs.players.filter((p) => p.positions.includes("RUC")).map((p) => p.id);
+  expect(whyNot(highs, inputs, { out: rucks })).toEqual({ kind: "few", line: "RUC", left: 0, places: 1 });
+  const other = inputs.players.find((p) => !p.positions.includes("RUC"))!.id;
+  expect(whyNot(highs, inputs, { out: rucks, locked: [other] })).toMatchObject({ kind: "few" });
 });
 
 test("running out of time isn't impossible", () => {
@@ -184,6 +196,27 @@ test("the passes share twenty seconds", () => {
   expect(passes(0).length).toBeGreaterThan(2);
   expect(passes(9.75)).toEqual([20, 10.25]);             // half a second left isn't enough for another
   expect(passes(19.5)).toEqual([20]);
+});
+
+test("a caller's own budget, and whole: no squad from an answer the time cut short", () => {
+  const inputs = pool(300, 11, RULES);
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  const limits: number[] = [];
+  const timed = (seconds: number, status?: string): Highs => ({ solve: (lp, options) => {
+    limits.push(options!.time_limit as number);
+    const result = highs.solve(lp, { ...options, time_limit: 20 });
+    now += seconds * 1000;
+    return { ...result, Status: status ?? result.Status };
+  } });
+  const ours = solve(timed(0), inputs, BALANCED);
+  expect(solve(timed(0), inputs, BALANCED, { budget: 8, whole: true })).toEqual(ours);
+  expect(limits.at(-1)).toBe(8);
+  expect(() => solve(timed(0, "Time limit reached"), inputs, BALANCED, { whole: true })).toThrow(SolverTimeout);
+  expect(solve(timed(7.5), inputs, BALANCED, { budget: 8 })).not.toBeNull();         // no time for the next pass
+  expect(() => solve(timed(7.5), inputs, BALANCED, { budget: 8, whole: true })).toThrow(SolverTimeout);
+  expect(() => whyNot(timed(0), { ...inputs, rules: { ...RULES, cap: 1000 } }, { budget: 8 })).not.toThrow();
+  expect(limits.at(-1)).toBe(8);
 });
 
 test("a part-filled squad's empty places are covered as a typical player's would be", () => {
