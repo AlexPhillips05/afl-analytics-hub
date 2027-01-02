@@ -15,7 +15,7 @@ from app.byes import TOP as BYE_TOP, ByeGame, build_byes
 from app.chances import build_chances
 from app.classic import AHEAD as CLASSIC_AHEAD, ClassicRow, build_classic, is_old, prices_fit
 from app.classic_squad import (RECENT, RULES as SQUAD_RULES, RoundGames, build_past, build_squad, rounds_gone,
-                               rounds_left, season_averages)
+                               rounds_left, season_averages, trades_for)
 from app.db import get_conn
 from app.dvp import MIN_TOG, DvpRow, build_dvp, match_ups, prepare
 from app.fantasy import (BENCH_LIMITS, POSITIONS, DEFAULT_BENCH, DEFAULT_LEAGUE_SIZE, DEFAULT_STARTERS, LEAGUE_SIZES,
@@ -609,6 +609,7 @@ def fantasy_classic_squad(conn=Depends(get_conn)):
     board = build_squad(rows, left, queries.squad_projected(conn, season, after), named,
                         queries.squad_recent(conn, season, RECENT), prices, magic, sheets)
     byes = board.pop("bye_rounds")
+    rules = {k: v for k, v in SQUAD_RULES[season].items() if k != "trades"}
     numbers = [g.round for g in gone]
     past, figures = build_past(gone, [p["player_id"] for p in board["players"]],
                                queries.squad_past_projected(conn, season, numbers),
@@ -619,7 +620,9 @@ def fantasy_classic_squad(conn=Depends(get_conn)):
     for p in board["players"]:
         p["past"], p["season_avg"] = figures[p["player_id"]], averages.get(p["player_id"])
     return {"season": season, "round": after, "past": past, "avg_season": avg_season,
-            "next_start": left[0].first_bounce if left else None, "as_at": fetched, "rules": {**SQUAD_RULES[season], "bye_rounds": byes},
+            "next_start": left[0].first_bounce if left else None, "as_at": fetched,
+            "rules": {**rules, "bye_rounds": byes},
+            "trades": trades_for([g.round for g in left], SQUAD_RULES[season]["trades"]),
             "old": is_old(fetched, price_round, after, queries.remaining_rounds(conn, season, after), now), **board}
 
 

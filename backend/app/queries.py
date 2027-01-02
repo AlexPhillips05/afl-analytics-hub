@@ -976,11 +976,11 @@ def classic_projected(conn, season: int, after_round: int, rounds: list[int]) ->
 
 
 def squad_round_games(conn, season: int) -> list[tuple]:
-    """(round, its first bounce, its games as (home, away) by start time) from Round 1, home-and-away."""
-    return [(r, first, list(zip(homes, aways))) for r, first, homes, aways in _all(conn, """
+    """(round, its first bounce, its games as (home, away, start) by start time) from Round 1, home-and-away."""
+    return [(r, first, list(zip(homes, aways, starts))) for r, first, homes, aways, starts in _all(conn, """
         SELECT f.round_number, min(f.start_time), array_agg(h.name ORDER BY f.start_time, f.id),
-               array_agg(a.name ORDER BY f.start_time, f.id) FROM fixtures f
-        JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id
+               array_agg(a.name ORDER BY f.start_time, f.id), array_agg(f.start_time ORDER BY f.start_time, f.id)
+        FROM fixtures f JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id
         WHERE f.season = %s AND NOT f.is_final AND f.round_number >= 1
         GROUP BY f.round_number ORDER BY f.round_number""", (season,))]
 

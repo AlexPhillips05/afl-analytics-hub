@@ -660,7 +660,7 @@ export type ClassicSquadPlayer = {
   past?: [price: number | null, change: number | null, projected: number | null, scored: number | null,
     ground?: number | null][];
 };
-export type ClassicSquadFixture = { opponent: string; home: boolean };
+export type ClassicSquadFixture = { opponent: string; home: boolean; start?: string };
 export type ClassicSquadBoard = {
   season: number;
   round: number; // the projection: after this round (-1 = pre-season)
@@ -674,6 +674,7 @@ export type ClassicSquadBoard = {
     bye_best: number;
   };
   rounds: number[]; // still to start
+  trades?: number[]; // allowed before each of `rounds`
   next_start?: string | null; // the first bounce of the first of them
   avg_season?: number; // last season until this one has scores
   past?: { // the rounds started, from Round 1; `scored`: their scores are in

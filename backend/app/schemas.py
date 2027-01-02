@@ -882,6 +882,7 @@ class ClassicSquadPlayer(BaseModel):
 class ClassicSquadFixture(BaseModel):
     opponent: str
     home: bool
+    start: datetime
 
 
 class ClassicSquadPastRound(BaseModel):
@@ -902,6 +903,7 @@ class ClassicSquadBoard(BaseModel):
     old: bool                    # the prices have missed a round
     rules: ClassicSquadRules
     rounds: list[int]            # still to start
+    trades: list[int]            # allowed before each of `rounds`
     next_start: datetime | None  # the first bounce of the first of them
     avg_season: int              # the season of the players' season_avg: last season until this one has scores
     past: ClassicSquadPast

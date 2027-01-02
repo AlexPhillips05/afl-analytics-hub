@@ -1,13 +1,16 @@
 """What the Classic squad solver (frontend/lib/classic-squad) needs: each player's price and, round by round, his chance
 of playing and what he should score. Prices and ownership are AFL Fantasy's; everything else is ours."""
+from collections.abc import Iterable
 from datetime import datetime
 from typing import NamedTuple
 
 from app.classic import ClassicRow
 
 # Each season's rules (AFL Fantasy's 2027 guidelines). squad: in the line, bench included; one utility besides.
+# trades: a round, more in the mid-season bye rounds.
 RULES = {2027: {"cap": 18_400_000, "squad": {"DEF": 8, "MID": 10, "RUC": 3, "FWD": 8},
-                "field": {"DEF": 6, "MID": 8, "RUC": 2, "FWD": 6}, "bye_best": 18}}
+                "field": {"DEF": 6, "MID": 8, "RUC": 2, "FWD": 6}, "bye_best": 18,
+                "trades": {"usual": 2, "bye": 3, "bye_rounds": range(11, 16)}}}
 CLUBS = 18
 AHEAD = 6                            # the rounds the expected price change covers
 RECENT = 4                           # with his next game, the five scores a price is made of
@@ -16,11 +19,11 @@ RECENT = 4                           # with his next game, the five scores a pri
 class RoundGames(NamedTuple):
     round: int
     first_bounce: datetime
-    games: list[tuple[str, str]]     # (home, away), by start time
+    games: list[tuple[str, str, datetime]]     # (home, away, start), by start time
 
     @property
     def clubs(self) -> set[str]:
-        return {club for game in self.games for club in game}
+        return {club for game in self.games for club in game[:2]}
 
 
 def rounds_left(games: list[RoundGames], after_round: int, now: datetime) -> list[RoundGames]:
@@ -31,6 +34,11 @@ def rounds_left(games: list[RoundGames], after_round: int, now: datetime) -> lis
 def rounds_gone(games: list[RoundGames], left: list[RoundGames]) -> list[RoundGames]:
     """Rounds from Round 1 that have started, one under way included."""
     return [g for g in games if g.round >= 1 and g not in left]
+
+
+def trades_for(rounds: Iterable[int], trades: dict) -> list[int]:
+    """Trades allowed before each round. They don't carry over; before Round 1 any change is free."""
+    return [0 if r == 1 else trades["bye"] if r in trades["bye_rounds"] else trades["usual"] for r in rounds]
 
 
 def build_past(gone: list[RoundGames], players: list[str], projected: dict[int, dict[str, float]],
@@ -59,9 +67,9 @@ def _fixtures(clubs: set[str], left: list[RoundGames]) -> dict[str, list[dict | 
     """club -> its game in each round left; None on a bye. Playing twice in a round, its first game counts."""
     out: dict[str, list[dict | None]] = {club: [None] * len(left) for club in clubs.union(*(g.clubs for g in left))}
     for i, g in enumerate(left):
-        for home, away in g.games:
-            out[home][i] = out[home][i] or {"opponent": away, "home": True}
-            out[away][i] = out[away][i] or {"opponent": home, "home": False}
+        for home, away, start in g.games:
+            out[home][i] = out[home][i] or {"opponent": away, "home": True, "start": start}
+            out[away][i] = out[away][i] or {"opponent": home, "home": False, "start": start}
     return out
 
 

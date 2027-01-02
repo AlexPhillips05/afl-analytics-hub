@@ -4,13 +4,21 @@ import psycopg2
 import pytest
 
 from app.classic import ClassicRow
-from app.classic_squad import RoundGames, build_past, build_squad, rounds_gone, rounds_left, season_averages
+from app.classic_squad import (RULES, RoundGames, build_past, build_squad, rounds_gone, rounds_left,
+                               season_averages, trades_for)
 from tests.test_classic_api import classic_client  # noqa: F401  (fixture)
 from tests.test_fantasy_api import fantasy_client  # noqa: F401  (fixture)
 
 NOW = datetime(2027, 4, 1, tzinfo=timezone.utc)
 PAIRS = [(f"t{i}", f"t{i + 1}") for i in range(0, 18, 2)]      # (home, away); t0 v t1 is off in Round 5
-GAMES = [RoundGames(r, NOW + timedelta(days=7 * (r - 3) + 1), PAIRS[1:] if r == 5 else PAIRS) for r in range(1, 12)]
+
+
+def bounce(r):
+    return NOW + timedelta(days=7 * (r - 3) + 1)
+
+
+GAMES = [RoundGames(r, bounce(r), [(h, a, bounce(r)) for h, a in (PAIRS[1:] if r == 5 else PAIRS)])
+         for r in range(1, 12)]
 
 
 def row(player, team="t1", positions=("MID",), priced_at=50.0):
@@ -35,18 +43,27 @@ def test_games_byes_and_a_round_he_has_no_projection_for():
 
 
 def test_fixtures_give_each_clubs_opponent_per_round():
-    games = [RoundGames(3, NOW + timedelta(days=1), [("t1", "t2")]),
-             RoundGames(4, NOW + timedelta(days=8), [("t3", "t1"), ("t1", "t2")]),      # t1 twice: its first counts
-             RoundGames(5, NOW + timedelta(days=15), [("t2", "t3")])]
+    one, two, three, four = (NOW + timedelta(days=d) for d in (1, 8, 9, 15))
+    games = [RoundGames(3, one, [("t1", "t2", one)]),
+             RoundGames(4, two, [("t3", "t1", two), ("t1", "t2", three)]),      # t1 twice: its first counts
+             RoundGames(5, four, [("t2", "t3", four)])]
     board = build_squad([row("a")], games, {}, {}, {}, {}, {})
-    assert board["fixtures"]["t1"] == [{"opponent": "t2", "home": True}, {"opponent": "t3", "home": False}, None]
-    assert board["fixtures"]["t2"] == [{"opponent": "t1", "home": False}, {"opponent": "t1", "home": False},
-                                       {"opponent": "t3", "home": True}]
+    assert board["fixtures"]["t1"] == [{"opponent": "t2", "home": True, "start": one},
+                                       {"opponent": "t3", "home": False, "start": two}, None]
+    assert board["fixtures"]["t2"] == [{"opponent": "t1", "home": False, "start": one},
+                                       {"opponent": "t1", "home": False, "start": three},
+                                       {"opponent": "t3", "home": True, "start": four}]
 
 
 def test_a_club_with_no_game_left_still_has_its_byes():
-    games = [RoundGames(3, NOW + timedelta(days=1), [("t2", "t3")])]
+    games = [RoundGames(3, bounce(3), [("t2", "t3", bounce(3))])]
     assert build_squad([row("a")], games, {}, {}, {}, {}, {})["fixtures"]["t1"] == [None]
+
+
+def test_trades_two_a_round_three_in_the_mid_season_byes_and_51_in_all():
+    rules = RULES[2027]["trades"]
+    assert trades_for([1, 2, 10, 11, 15, 16], rules) == [0, 2, 2, 3, 3, 2]
+    assert sum(trades_for(range(1, 25), rules)) == 51
 
 
 def test_a_team_sheet_sets_the_next_rounds_chance_for_its_club_only():
@@ -108,7 +125,7 @@ def test_a_round_gone_has_its_price_the_real_change_what_we_projected_the_score_
     board, players = build_past(gone, ["a", "b"], {4: {"a": 90.26}}, {4: {"a": 101.0, "b": 50.0}},
                                 {4: {"a": 500_000}, 5: {"a": 512_000, "b": 300_000}}, {4: {"a": 81.0, "b": 34.0}})
     assert board["rounds"] == [{"round": 4, "bye": False, "scored": True}, {"round": 5, "bye": True, "scored": False}]
-    assert board["fixtures"]["t1"] == [{"opponent": "t0", "home": False}, None]
+    assert board["fixtures"]["t1"] == [{"opponent": "t0", "home": False, "start": bounce(4)}, None]
     assert players == {"a": [(500_000, 12_000, 90.3, 101.0, 81.0), (512_000, None, None, None, None)],
                        "b": [(None, None, None, 50.0, 34.0), (300_000, None, None, None, None)]}
 
@@ -155,8 +172,11 @@ def test_the_board(squad_client):
     # Sydney has no Round 2 game in this world: a bye.
     assert one["games"] == [None, [0.9, 107.0]] and one["recent"] == [120.0] and one["gain"] == 8_400
     assert one["last_change"] == 12_000 and len(one["gains"]) == 2
-    assert body["fixtures"][one["team"]] == [None, {"opponent": "Geelong", "home": False}]
-    assert body["fixtures"]["Geelong"][1] == {"opponent": one["team"], "home": True}
+    assert body["trades"] == [2, 2] and "trades" not in body["rules"]
+    bye, away = body["fixtures"][one["team"]]
+    assert bye is None and away == {"opponent": "Geelong", "home": False, "start": away["start"]}
+    assert body["fixtures"]["Geelong"][1] == {"opponent": one["team"], "home": True, "start": away["start"]}
+    assert away["start"] > body["next_start"]                       # Round 3, a week after Round 2
 
 
 def test_the_round_gone(squad_client, test_url):
