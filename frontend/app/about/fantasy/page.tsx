@@ -14,9 +14,9 @@ export const metadata: Metadata = {
 // (fantasy projection report). Naive figures in brackets.
 const REPLAY = [
   { stage: "Pre-season", avg: "9.3 (11.0)", games: "4.7 (5.1)", cover: "78%", total: "81%", rank: "0.81" },
-  { stage: "Rounds 0 to 6", avg: "9.0 (10.5)", games: "3.8 (4.0)", cover: "79%", total: "82%", rank: "0.86" },
-  { stage: "Rounds 7 to 15", avg: "9.0 (10.0)", games: "2.3 (2.3)", cover: "77%", total: "82%", rank: "0.94" },
-  { stage: "Round 16 on", avg: "9.6 (10.4)", games: "0.8 (0.9)", cover: "77%", total: "84%", rank: "0.99" },
+  { stage: "Rounds 0 to 6", avg: "8.9 (10.5)", games: "3.8 (4.0)", cover: "78%", total: "82%", rank: "0.86" },
+  { stage: "Rounds 7 to 15", avg: "8.8 (10.0)", games: "2.3 (2.3)", cover: "77%", total: "82%", rank: "0.94" },
+  { stage: "Round 16 on", avg: "9.5 (10.4)", games: "0.8 (0.9)", cover: "77%", total: "84%", rank: "0.99" },
 ];
 
 const head = "pb-2 pr-4 text-right text-xs font-semibold tracking-wide text-muted uppercase";
@@ -42,7 +42,8 @@ export default function AboutFantasyPage() {
           sheet, how many frees and tackles the opponent usually concedes, his club&apos;s chance of winning, and
           whether he plays at home. Before team sheets are out, it projects the 23 players on each club&apos;s current
           list most likely to play (so a player traded in, or back from injury, can appear), and the team sheets
-          take over once they are named.
+          take over once they are named. Last, the projection moves a tenth of the way towards his average so far this
+          season, once he has played a game.
         </p>
         <p>
           It also looks at who else is playing. If a club&apos;s main ruck is out, the other ruck is projected to take
@@ -95,15 +96,29 @@ export default function AboutFantasyPage() {
           league average. Games cut short by injury are left out of his past averages. Before the season it makes up 40%
           of the projected average, rising to 70% for players projected at 100 or more, and that share halves once he has
           played two games. His next-game projection takes
-          half of the same correction: on 2022 to 2026 that helped slightly in the first six rounds. The two can still
-          differ early in a season, as a single game also depends on the opponent and on it being his first game back.
+          half of the same correction: on 2022 to 2026 that helped slightly in the first six rounds.
+        </p>
+        <p id="this-season">
+          Once the season is under way, his recent scores already feed the single-game projections. On top of that, his
+          projected average for the games still to come moves towards what he has averaged so far, leaving out games cut
+          short by injury: a tenth of the remaining gap after one game, about a sixth after five, and never more than a
+          fifth. That extra step is small because hot and cold starts mostly fade.
+        </p>
+        <p>
+          <strong>Why his next game and his average can differ.</strong>{" "}
+          The two projections answer different questions, and in past seasons they were about 3 points apart on average, and
+          5 or more apart for about one player in nine. A single game depends on the opponent, who else is playing, and whether he is
+          named on the bench or in a new role. When they were 5 or more apart and he was named on the bench, the next-game
+          projection was closer to that game&apos;s score about three times in four. With no change of role, neither was
+          reliably closer.
         </p>
         <p id="new-players">
           Players with five or fewer AFL games have little or nothing to go on, so a third model starts them off. It
           looks at how similar players went in their first seasons: where they were picked in the draft, their age
           and position, how long they have been on a list, and how they scored in the state leagues or under-18s
           the year before. Once practice matches have been played, those count too. His own games take over quickly as
-          he plays them, and his chance of playing follows his club&apos;s selections as the season goes on. His
+          he plays them, and his chance of playing follows his club&apos;s selections as the season goes on. Being
+          picked counts straight away: a player who has just made his debut usually keeps his place the next week. His
           next-game projections use it too, until he has played more than five AFL games.
         </p>
         <p>
@@ -138,9 +153,9 @@ export default function AboutFantasyPage() {
           17.3 for a simple recent-average baseline. Its 10th to 90th percentile ranges held the real score 80% of
           the time, as they aim to (79 to 83% at every level of projected score). The ranges were first simulated
           and held 76%, too narrow for middle-of-the-road players; they were refitted on 2015 to 2021 and checked
-          on 2019 and 2021 before this test. These figures include the two models described above, for season averages and
-          for new players. They changed the average miss very little overall, but for players in their first six AFL games it
-          fell from 15.9 to 15.4 points. Both were settled after seeing some results from these seasons, so the real gain
+          on 2019 and 2021 before this test. These figures include the three steps described above: the season
+          model, the new-player model and following this season&apos;s scores. They changed the average miss very little
+          overall, but for players in their first six AFL games it fell from 15.9 to 15.3 points. All three were settled after seeing some results from these seasons, so the real gain
           may be a little smaller.
         </p>
         <p>
@@ -196,7 +211,7 @@ export default function AboutFantasyPage() {
           more games matched the real order (1 is identical).
         </p>
         <p>
-          The projected season average beat the simple projection at every stage, by 0.8 to 1.7 points. Before the
+          The projected season average beat the simple projection at every stage, by 0.9 to 1.7 points. Before the
           season, the model&apos;s top 50 included on average 32 of the real top 50.
         </p>
         <p>
@@ -212,23 +227,34 @@ export default function AboutFantasyPage() {
           They had been projected 11.7 points too high on average; now it is 2.4. The model was designed after looking at
           those same seasons, so the real gain may be a little smaller.
         </p>
+        <p>
+          Following this season&apos;s scores was tested the same way. It lowered the average miss on season averages from 8.9 to 8.7
+          points for players with a game that season, and it helped in all five seasons, though barely in 2026. For the next game the
+          gain was tiny, 0.02 points. The chance of playing for a new player the week after his first game of the season went from
+          47% to 72%, and 75% of them played. The ideas came from looking at some of these seasons, so expect a little less.
+        </p>
       </Section>
 
       <Section id="weak-spots" title="Where it falls short">
         <p>
-          How many games a player will play is only a little better than the simple projection: 2.34 games off
+          How many games a player will play is only a little better than the simple projection: 2.35 games off
           against 2.43 overall and 4.70 against 5.13 before the season, but slightly worse mid-season (2.35 against
           2.30). Injuries and selection are hard to see from results alone;
           the injury list helps most once a player is on it.
         </p>
         <p>
-          Season-total ranges were far too narrow before the games-played nudge (38% of real totals inside before the
-          season); they now hold 81 to 84%. Season average ranges sit a little under target (77 to 79%), while
-          next-game ranges now hold 80%. This replay is the seventh look at 2022 to 2026, after
-          the model for new players was added; the earlier ones are in the project&apos;s records.
+          High draft picks who are playing every week are given too few games for the rest of the season. Their chances
+          of playing in 2018, 2019 and 2021 came out 6 to 17 percentage points too low, depending on how far ahead the
+          game was. Part of that comes from how we now treat players who have just been picked, which helps new players overall.
         </p>
         <p>
-          2025 was the weakest season against the simple projection (9.5 points off against 10.3). The
+          Season-total ranges were far too narrow before the games-played nudge (38% of real totals inside before the
+          season); they now hold 81 to 84%. Season average ranges sit a little under target (77 to 78%), while
+          next-game ranges now hold 80%. This replay is the eighth look at 2022 to 2026, after
+          averages were made to follow this season&apos;s scores; the earlier ones are in the project&apos;s records.
+        </p>
+        <p>
+          2025 was the weakest season against the simple projection (9.3 points off against 10.3). The
           replay also began each season with the clubs&apos; lists as they ended it, a small hindsight in who was
           included.
         </p>
@@ -620,6 +646,12 @@ export default function AboutFantasyPage() {
           another player and choose him.
         </p>
         <p>
+          <strong>When team sheets are out.</strong>{" "}
+          A club&apos;s team sheet changes its players&apos; chances for that round and for the weeks after it. In past seasons, a
+          regular who was left out played the next week only 35% of the time. We used to still say 75% until the round was
+          over, and now we say 33%. Past team sheets aren&apos;t stored, so we tested this on who played.
+        </p>
+        <p>
           <strong>Looking back.</strong>{" "}
           Step back to a round that has been played and you see what the squad scored beside what we projected just
           before the games, with the season&apos;s total. As in AFL Fantasy, a player who missed is covered from the
@@ -660,7 +692,8 @@ export default function AboutFantasyPage() {
           <strong>What wasn&apos;t tested.</strong>{" "}
           Build value itself. The nearest setting we tried counted money twice as much as Balanced does, and it scored
           fewer points. We have also added a last step since the test, which makes any further change our own figures
-          favour. It changes a couple of players.
+          favour. It changes a couple of players. The projections themselves have changed a little
+          since then too, now that they follow this season&apos;s scores.
         </p>
         <p>
           <strong>Read those totals with care.</strong>{" "}

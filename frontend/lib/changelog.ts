@@ -45,6 +45,15 @@ export const CHANGELOG: ChangeDay[] = [
           + "were about 15% closer than assuming a price stays put, among players whose price moved.",
         link: { href: "/fantasy/classic/prices", label: "Classic prices" },
       },
+      {
+        kind: "model",
+        title: "Projections that follow the season",
+        text: "Once a player has played this season, his projected average moves part of the way towards what he has averaged so "
+          + "far. In backtest on 2022 to 2026 that cut the average miss from 8.9 to 8.7 points. New players who have just been "
+          + "picked get a much fairer chance of playing the next week (72% after a first game, up from 47%; 75% did). In "
+          + "Classic squad, a team sheet now changes a player's chances for the weeks after it too.",
+        link: { href: "/about/fantasy#this-season", label: "How it works" },
+      },
     ],
   },
   {
